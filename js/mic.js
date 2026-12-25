@@ -16,7 +16,7 @@
     return '<div class="mhelp"><p><b>' + t('mw_' + kind) + '</b></p>' + (kind === 'unsup' ? '' : '<ol class="todo">' + t(k).split('|').map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ol>') + '</div>';
   }
   var Rec = window.MicPick = {
-    why: why,
+    why: why, device: device,
     // the chosen microphone, or the default one if it is not plugged in any more
     stream: function () {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('unsupported'));

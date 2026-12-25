@@ -1,0 +1,46 @@
+/* A piano over Bluetooth, straight from the browser (Bluetooth LE MIDI through Web Bluetooth: Chrome and Edge, not Safari).
+   Ble.connect(all) opens the browser's own list of devices; the notes go to Ble.onmidi([status, a, b], time in ms).
+   Audio Bluetooth (speaker, headphones) is a different thing and carries no keys. */
+(function () {
+  'use strict';
+  var SVC = '03b80e5a-ede8-4b33-a751-6ce34ec4c700', CHR = '7772e5db-3868-4112-a1a9-f2669d106bf3', dev = null, on = false, off0 = null, last = 0, run = 0, wait = 0;
+  // one packet: a header byte, then messages, each with a time byte in front; a message may leave out its status byte
+  function parse(b, now) {
+    var hi = (b[0] & 0x3f) << 7, i = 1, lo = -1, st = run, len, at = now, out = [];
+    while (i < b.length) {
+      if (b[i] & 0x80) {                                        // time byte, then maybe a status byte
+        var l = b[i++] & 0x7f; if (l < lo) hi += 128; lo = l; at = clock((hi + l) & 0x1fff, now);
+        if (b[i] & 0x80) { st = b[i++]; if (st === 0xf0) { while (i < b.length && !(b[i] & 0x80)) i++; st = 0; continue; } if (st >= 0xf8) { st = run; continue; } if (st >= 0xf0) { while (i < b.length && !(b[i] & 0x80)) i++; st = run = 0; continue; } run = st; }
+      }
+      if (!st) { i++; continue; }
+      len = (st & 0xe0) === 0xc0 ? 1 : 2; if (i + len > b.length) break; out.push([[st, b[i], len > 1 ? b[i + 1] : 0], at]); i += len;
+    }
+    return out;
+  }
+  // the piano's own clock (13 bits of ms) evens out the uneven delivery of Bluetooth; never more than 60 ms before arrival
+  function clock(ts, now) {
+    if (off0 === null || now - last > 4000) { off0 = now - ts; } last = now;
+    var at = ts + off0, d; while (at < now - 4096) { at += 8192; off0 += 8192; } while (at > now + 4096) { at -= 8192; off0 -= 8192; }
+    d = at - now; if (d > 0) { off0 -= d; at = now; } else if (d < -60) { off0 += -60 - d; at = now - 60; } else off0 += .02; return at;
+  }
+  function data(e) { var v = e.target.value, now = performance.now(); parse(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), now).forEach(function (m) { Ble.onmidi(m[0], m[1]); }); }
+  function limit(p) { return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('timeout')); }, 15000); })]); }
+  function link() {
+    var d = dev; return limit(d.gatt.connect().then(function (g) { return g.getPrimaryService(SVC).catch(function () { var e = new Error('audio'); e.name = 'NoMidi'; throw e; }); }).then(function (s) { return s.getCharacteristic(CHR); }).then(function (c) {
+      c.addEventListener('characteristicvaluechanged', data); return c.startNotifications().then(function () { return c.readValue().catch(function () {}); });
+    })).then(function () { if (d !== dev) return; on = true; off0 = null; run = 0; Ble.onchange(); }, function (e) { if (d.gatt.connected) d.gatt.disconnect(); throw e; });
+  }
+  // switched off or out of range: try again quietly for about a minute
+  function lost() { if (this !== dev) return; var was = on; on = false; if (was) { Ble.onchange(); wait = 0; again(); } }
+  function again() { var d = dev; if (!d || on || ++wait > 10) return; setTimeout(function () { if (d === dev && !on) link().catch(again); }, Math.min(8000, 1000 * wait)); }
+  var Ble = window.Ble = {
+    can: !!(navigator.bluetooth && navigator.bluetooth.requestDevice), parse: parse, onmidi: function () {}, onchange: function () {},
+    name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; },
+    connect: function (all) {
+      return navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [SVC] } : { filters: [{ services: [SVC] }, { namePrefix: 'WU-BT' }, { namePrefix: 'CASIO' }], optionalServices: [SVC] }).then(function (d) {
+        if (dev && dev !== d) Ble.close(); if (dev !== d) d.addEventListener('gattserverdisconnected', lost); dev = d; if (on && d.gatt.connected) return; return link();
+      });
+    },
+    close: function () { var d = dev; dev = null; on = false; if (d && d.gatt.connected) d.gatt.disconnect(); Ble.onchange(); }
+  };
+})();
