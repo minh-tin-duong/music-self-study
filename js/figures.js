@@ -8,7 +8,7 @@
     strings: ['The six open strings. String 6 is the thickest and nearest your face, string 1 the thinnest.', 'Sáu dây buông. Dây 6 dày nhất và gần mặt bạn nhất, dây 1 mảnh nhất.'],
     'right-hand': ['Right hand: p is the thumb, i the index, m the middle and a the ring finger. The thumb plays strings 6, 5 and 4; i, m and a play strings 3, 2 and 1.', 'Tay phải: p là ngón cái, i ngón trỏ, m ngón giữa, a ngón áp út. Ngón cái gảy dây 6, 5, 4; các ngón i, m, a gảy dây 3, 2, 1.'],
     'left-hand': ['Left hand: 1 is the index, 2 the middle, 3 the ring and 4 the little finger. Press just behind the metal fret, not on it.', 'Tay trái: 1 là ngón trỏ, 2 ngón giữa, 3 ngón áp út, 4 ngón út. Bấm sát ngay sau phím kim loại, không bấm lên phím.'],
-    tab: ['Tablature: six lines are the six strings, with string 1 on top. A number says which fret to press, and 0 means an open string.', 'Tab: sáu dòng là sáu dây, dây 1 ở trên cùng. Con số cho biết bấm ngăn mấy, số 0 là dây buông.'],
+    tab: ['Tablature: six lines are the six strings, with string 1 on top. A number says which fret to press, and 0 means an open string.', 'Tab: sáu dòng là sáu dây, dây 1 ở trên cùng. Con số cho biết bấm phím số mấy, số 0 là dây buông.'],
     staff: ['Where the three thin open strings are written on the staff.', 'Vị trí ba dây buông mảnh trên khuông nhạc.']
   };
   // a hand seen from the back; "names" run from thumb to little finger, as seen left to right for a right palm facing away
