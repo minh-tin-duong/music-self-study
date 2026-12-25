@@ -1,6 +1,7 @@
 /* The day's grade and the teacher-style review.
    The grade is worked out here from the recordings of that day. The review is written once a day outside the app and put in the
-   family's own private storage as reviews.json {for: [learners], profiles: {learner: {day: {good, fix, next, note, parent}}}}, by whatever
+   family's own private storage as reviews.json {for: [learners], profiles: {learner: {day: {good, fix, next, note, parent}}},
+   weeks: {learner: {last day: {sum, trend, weak, focus, idea}}}}, by whatever
    the family sets up for that; js/sync.js brings it in. This file only shows it, and says nothing about it if there is none. */
 (function () {
   'use strict';
@@ -34,6 +35,11 @@
     clear: function () { all = {}; try { localStorage.removeItem(KEY); } catch (e) { /* nothing kept */ } },
     // the newest review of the last three days
     last: function (who) { for (var k = 0; k > -3; k--) if (get(who, Store.addDays(k))) return Store.addDays(k); return ''; },
+    // the newest weekly summary, for ten days; for the family only
+    week: function (who) {
+      var w = (all.weeks || {})[who] || {}, d = Object.keys(w).sort().pop(), r = d && w[d]; if (!r || d < Store.addDays(-10)) return '';
+      return '<div class="card" id="wk"><h3>' + t('rwT') + '</h3><p class="small muted">' + t('rwTo', { d: esc(nice(d)) }) + '</p>' + para('rwSum', r.sum) + para('rwTrend', r.trend) + para('rwWeak', r.weak) + para('rwFocus', r.focus) + para('rwIdea', r.idea) + '</div>';
+    },
     // one day: the grade, a line per piece, then the review; "family" adds the line written for the parent
     html: function (who, p, d, names, family) {
       var l = pieces(p, d), n = score(p, d), r = get(who, d), real = Real.html(who, p, d, names); if (n == null && !r && !real && !l.length) return family ? '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(nice(d)) + '. ' + t(Day.recs(d, p) ? 'rvNoScore' : 'rvNone') + '</p>' : '';

@@ -138,3 +138,4 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 #rv { margin-bottom:14px; } .row + #rv { margin-top:14px; } .recrow .btn { white-space:nowrap; flex:none; } .rvai h4 { margin-top:10px; }
 .pstat { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:6px 16px; font-size:14px; background:var(--soft); color:var(--ink); border-bottom:1px solid var(--line); } .pstat[hidden] { display:none; } .pstat .on { color:var(--good); font-weight:600; } .dotr { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--bad); margin-right:6px; }
 .rl { margin-top:14px; } .rl h4 { margin-bottom:2px; } button.recrow { width:100%; background:none; border:0; border-top:1px solid var(--line); font:inherit; text-align:left; cursor:pointer; } .rlp input { flex:1; min-width:120px; }
+#wk { margin-bottom:14px; }
