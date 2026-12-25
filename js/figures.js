@@ -32,7 +32,7 @@
     'left-hand': function () {
       var s = hand(4, ['', '1', '2', '3', '4'], true); s += '<rect class="wood" x="190" y="60" width="170" height="70"/>'; [240, 330].forEach(function (x) { s += '<line class="fret" x1="' + x + '" x2="' + x + '" y1="58" y2="132"/>'; }); s += '<line class="str" x1="190" x2="360" y1="95" y2="95"/>' + dot(314, 95, '✓', 'good') + dot(330, 158, '✗', 'bad') + '<line class="axle" x1="330" y1="134" x2="330" y2="144"/>'; return [370, 215, s];
     },
-    tab: function () { var s = ''; for (var k = 0; k < 6; k++) { var y = 18 + k * 22; s += '<line class="st" x1="70" x2="330" y1="' + y + '" y2="' + y + '"/>' + T(56, y + 5, k + 1, 'fs en'); } s += T(20, 78, S.lang === 'vi' ? 'Dây' : 'String', 'fs mid'); [[120, 1, 0], [190, 2, 1], [260, 3, 2]].forEach(function (q) { s += dot(q[0], 18 + (q[1] - 1) * 22, q[2], 'hl'); }); var w = S.lang === 'vi' ? ['dây 1 buông', 'dây 2, ngăn 1', 'dây 3, ngăn 2'] : ['string 1, open', 'string 2, fret 1', 'string 3, fret 2']; w.forEach(function (x, k) { s += T(110 + k * 90, 160, x, 'fs mid'); }); return [340, 172, s]; },
+    tab: function () { var s = ''; for (var k = 0; k < 6; k++) { var y = 18 + k * 22; s += '<line class="st" x1="70" x2="330" y1="' + y + '" y2="' + y + '"/>' + T(56, y + 5, k + 1, 'fs en'); } s += T(20, 78, S.lang === 'vi' ? 'Dây' : 'String', 'fs mid'); [[120, 1, 0], [190, 2, 1], [260, 3, 2]].forEach(function (q) { s += dot(q[0], 18 + (q[1] - 1) * 22, q[2], 'hl'); }); var w = S.lang === 'vi' ? ['dây 1 buông', 'dây 2, phím 1', 'dây 3, phím 2'] : ['string 1, open', 'string 2, fret 1', 'string 3, fret 2']; w.forEach(function (x, k) { s += T(110 + k * 90, 160, x, 'fs mid'); }); return [340, 172, s]; },
     staff: function () { return null; }
   };
   window.figure = function (name) {
