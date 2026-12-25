@@ -105,7 +105,12 @@
       r.onerror = function () { no(r.error); };
     });
   }
-  function db(name) { var b = HOME[name]; if (!dbs[b]) { dbs[b] = open(b); dbs[b].catch(function () { delete dbs[b]; }); } return dbs[b]; }
+  // an older tab can still hold the recordings: say so after a few seconds instead of waiting without a word
+  function held(on) { var el = document.getElementById('held'); if (!on) { if (el) el.remove(); return; } if (el || !document.body) return; el = document.createElement('p'); el.id = 'held'; el.className = 'held'; el.setAttribute('role', 'alert'); el.textContent = t('heldTab'); document.body.appendChild(el); }
+  function patient(b) {
+    var p = open(b); return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('held')); }, 6000); })]).then(function (d) { held(false); return d; }, function (e) { if (e.message === 'held') { held(true); p.then(function () { held(false); }, function () {}); } throw e; });
+  }
+  function db(name) { var b = HOME[name]; if (!dbs[b]) { dbs[b] = patient(b); dbs[b].catch(function () { delete dbs[b]; }); } return dbs[b]; }
   function store(name) {
     function tx(mode, fn) { return db(name).then(function (d) { return new Promise(function (ok, no) { var q = fn(d.transaction(name, mode).objectStore(name)); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { no(q.error); }; }); }); }
     return {
