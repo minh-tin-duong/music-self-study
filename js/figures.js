@@ -1,0 +1,43 @@
+/* Simple drawings for lesson steps, in the words of the chosen language. */
+(function () {
+  'use strict';
+  function T(x, y, s, c) { return '<text x="' + x + '" y="' + y + '" class="' + (c || '') + '">' + s + '</text>'; }
+  function dot(x, y, s, c) { return '<g class="fdot ' + (c || '') + '"><circle cx="' + x + '" cy="' + y + '" r="13"/>' + T(x, y + 5, s) + '</g>'; }
+  var W = {
+    pegs: ['Each peg turns one string. Follow the string with your finger up to its peg before you turn.', 'Mỗi khóa đàn chỉnh một dây. Lần ngón tay theo dây lên đến khóa trước khi vặn.'],
+    strings: ['The six open strings. String 6 is the thickest and nearest your face, string 1 the thinnest.', 'Sáu dây buông. Dây 6 dày nhất và gần mặt bạn nhất, dây 1 mảnh nhất.'],
+    'right-hand': ['Right hand: p is the thumb, i the index, m the middle and a the ring finger. The thumb plays strings 6, 5 and 4; i, m and a play strings 3, 2 and 1.', 'Tay phải: p là ngón cái, i ngón trỏ, m ngón giữa, a ngón áp út. Ngón cái gảy dây 6, 5, 4; các ngón i, m, a gảy dây 3, 2, 1.'],
+    'left-hand': ['Left hand: 1 is the index, 2 the middle, 3 the ring and 4 the little finger. Press just behind the metal fret, not on it.', 'Tay trái: 1 là ngón trỏ, 2 ngón giữa, 3 ngón áp út, 4 ngón út. Bấm sát ngay sau phím kim loại, không bấm lên phím.'],
+    tab: ['Tablature: six lines are the six strings, with string 1 on top. A number says which fret to press, and 0 means an open string.', 'Tab: sáu dòng là sáu dây, dây 1 ở trên cùng. Con số cho biết bấm ngăn mấy, số 0 là dây buông.'],
+    staff: ['Where the three thin open strings are written on the staff.', 'Vị trí ba dây buông mảnh trên khuông nhạc.']
+  };
+  // a hand seen from the back; "names" run from thumb to little finger, as seen left to right for a right palm facing away
+  function hand(x, names, flip) {
+    var f = [[18, 92, 60, 118], [52, 24, 58, 100], [80, 10, 80, 98], [108, 20, 103, 100], [134, 48, 122, 108]], g = '<path class="skin" d="M52 100 Q50 150 62 190 L118 190 Q132 150 128 100 Z"/>';
+    f.forEach(function (q, k) { g += '<line class="fing' + (k ? '' : ' th') + '" x1="' + q[2] + '" y1="' + (q[3] + (k ? 6 : 22)) + '" x2="' + q[0] + '" y2="' + q[1] + '"/>'; });
+    var o = '<g transform="translate(' + x + ' 14)' + (flip ? ' translate(152 0) scale(-1 1)' : '') + '">' + g + '</g>';
+    f.forEach(function (q, k) { if (names[k]) o += dot(x + (flip ? 152 - q[0] : q[0]), 14 + q[1], names[k], 'hl'); }); return o;
+  }
+  var N = [['E', 'Mi'], ['A', 'La'], ['D', 'Rê'], ['G', 'Sol'], ['B', 'Si'], ['E', 'Mi']];                 // string 6 to 1
+  function nm(k) { return S.lang === 'vi' ? N[k][0] + ' (' + N[k][1] + ')' : N[k][0]; }
+  var D = {
+    pegs: function () {
+      // the front of the headstock with the neck below: strings 6 5 4 go to the left side, 3 2 1 to the right
+      var s = '<path class="wood" d="M110 14 H210 L222 30 V176 L204 206 V250 H116 V206 L98 176 V30 Z"/><rect class="hole" x="122" y="40" width="22" height="130" rx="11"/><rect class="hole" x="176" y="40" width="22" height="130" rx="11"/><rect class="nut" x="116" y="204" width="88" height="7"/>';
+      [[0, 158], [1, 108], [2, 58], [3, 58], [4, 108], [5, 158]].forEach(function (q) { var k = q[0], L6 = k < 3, x = 124 + k * 14.4, px = L6 ? 133 : 187, ex = L6 ? 66 : 254; s += '<line class="str" x1="' + x + '" y1="250" x2="' + x + '" y2="207"/><line class="str" x1="' + x + '" y1="207" x2="' + px + '" y2="' + q[1] + '"/><rect class="peg" x="' + (L6 ? ex - 12 : ex - 12) + '" y="' + (q[1] - 11) + '" width="24" height="22" rx="7"/><line class="axle" x1="' + (L6 ? ex + 12 : ex - 12) + '" y1="' + q[1] + '" x2="' + px + '" y2="' + q[1] + '"/>' + dot(L6 ? 30 : 290, q[1], 6 - k, 'hl') + T(L6 ? 30 : 290, q[1] + 28, nm(k), 'fs'); });
+      return [320, 262, s];
+    },
+    strings: function () { var s = '<rect class="wood" x="40" y="8" width="250" height="172" rx="4"/>'; for (var k = 0; k < 6; k++) { var y = 146 - k * 25; y = 24 + (5 - k) * 28; s += '<line class="str" style="stroke-width:' + (3.6 - k * .45) + '" x1="40" x2="290" y1="' + y + '" y2="' + y + '"/>' + dot(20, y, 6 - k, 'hl') + T(312, y + 5, nm(k), 'fs st'); } return [370, 188, s]; },
+    'right-hand': function () { return [170, 215, hand(8, ['p', 'i', 'm', 'a', ''], false)]; },
+    'left-hand': function () {
+      var s = hand(4, ['', '1', '2', '3', '4'], true); s += '<rect class="wood" x="190" y="60" width="170" height="70"/>'; [240, 330].forEach(function (x) { s += '<line class="fret" x1="' + x + '" x2="' + x + '" y1="58" y2="132"/>'; }); s += '<line class="str" x1="190" x2="360" y1="95" y2="95"/>' + dot(314, 95, '✓', 'good') + dot(330, 158, '✗', 'bad') + '<line class="axle" x1="330" y1="134" x2="330" y2="144"/>'; return [370, 215, s];
+    },
+    tab: function () { var s = ''; for (var k = 0; k < 6; k++) { var y = 18 + k * 22; s += '<line class="st" x1="70" x2="330" y1="' + y + '" y2="' + y + '"/>' + T(56, y + 5, k + 1, 'fs en'); } s += T(20, 78, S.lang === 'vi' ? 'Dây' : 'String', 'fs mid'); [[120, 1, 0], [190, 2, 1], [260, 3, 2]].forEach(function (q) { s += dot(q[0], 18 + (q[1] - 1) * 22, q[2], 'hl'); }); var w = S.lang === 'vi' ? ['dây 1 buông', 'dây 2, ngăn 1', 'dây 3, ngăn 2'] : ['string 1, open', 'string 2, fret 1', 'string 3, fret 2']; w.forEach(function (x, k) { s += T(110 + k * 90, 160, x, 'fs mid'); }); return [340, 172, s]; },
+    staff: function () { return null; }
+  };
+  window.figure = function (name) {
+    if (!W[name]) return ''; var w = W[name][S.lang === 'vi' ? 1 : 0], cap = '<figcaption class="small muted">' + w + '</figcaption>';
+    if (name === 'staff') return '<figure class="fig"><div class="figrow">' + [[3, 'G', 55], [2, 'B', 59], [1, 'E', 64]].map(function (q) { return '<div>' + Music.staffNote({ string: q[0], fret: 0, midi: q[2] }) + '<b>' + noteLabel(q[1]) + '</b> · ' + t('string', { n: q[0] }) + '</div>'; }).join('') + '</div>' + cap + '</figure>';
+    var d = D[name](); return '<figure class="fig"><svg viewBox="0 0 ' + d[0] + ' ' + d[1] + '" style="max-width:' + Math.round(d[0] * 1.15) + 'px" role="img" aria-label="' + w + '">' + d[2] + '</svg>' + cap + '</figure>';
+  };
+})();

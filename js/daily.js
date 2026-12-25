@@ -23,7 +23,7 @@
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#clock')) Clock.set(!Clock.on); });
   ['pointerdown', 'keydown', 'scroll'].forEach(function (n) { addEventListener(n, function () { last = Date.now(); }, { passive: true, capture: true }); });
   setInterval(function () {
-    if (isPractising()) last = Date.now(); else if (Clock.on && Date.now() - last > 20 * 60000) Clock.set(false);
+    if (Clock.off) return; if (isPractising()) last = Date.now(); else if (Clock.on && Date.now() - last > 20 * 60000) Clock.set(false);
     if ((Clock.on || isPractising()) && !document.hidden) { var was = Day.state(Store.day()); Day.tick(1); settle(); paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); }
   }, 1000);
 
@@ -69,13 +69,13 @@
   }
   window.Calendar = {
     text: dayText, grades: dayGrades,
-    mount: function (box, p, names) {
+    mount: function (box, p, names, onpick) {
       var now = new Date(), y = now.getFullYear(), m = now.getMonth(), pickd = Store.day();
       function draw() {
         var full = 0; for (var k = 1; k <= 31; k++) { var d = new Date(y, m, k); if (d.getMonth() === m && Day.state(Store.day(d), p) === 'full') full++; }
         box.innerHTML = '<div class="row between calh"><button class="btn icon" data-mv="-1" aria-label="' + t('prev') + '">‹</button><b>' + new Date(y, m, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' }) + '</b><button class="btn icon" data-mv="1" aria-label="' + t('nextM') + '">›</button></div><div class="cal">' + month(p, y, m) + '</div><p class="legend small"><span class="c-full">' + t('st_full') + '</span><span class="c-part">' + t('st_part') + '</span></p><p class="small muted">' + t('fullDays', { n: full }) + '</p><p class="small dayinfo" role="status">' + dayText(p, pickd, names) + '</p>';
         box.querySelectorAll('[data-mv]').forEach(function (b) { b.onclick = function () { m += +b.dataset.mv; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } draw(); }; });
-        box.querySelectorAll('[data-day]').forEach(function (b) { b.onclick = function () { pickd = b.dataset.day; box.querySelector('.dayinfo').innerHTML = dayText(p, pickd, names); }; });
+        box.querySelectorAll('[data-day]').forEach(function (b) { b.onclick = function () { pickd = b.dataset.day; box.querySelector('.dayinfo').innerHTML = dayText(p, pickd, names); if (onpick) onpick(pickd); }; });
       } draw(); return draw;
     }
   };
@@ -101,6 +101,7 @@
           (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">● ' + t('goRecord') + '</a> ' : '') + (!recOk ? '<button class="btn sm ghost" id="nomic">' + t('noMic') + '</button>' : '') + '</div>' +
           '<h2>' + t('todayPlan') + '</h2>' + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + ': ' + esc(L(nx.d.title)) + '</a></p>' : '');
         var nm = $('#nomic'); if (nm) nm.onclick = function () { if (!nm.dataset.sure) { nm.dataset.sure = 1; nm.textContent = t('noMicSure'); return; } Day.mark('nomic'); draw(); redraw(); };
+        Notes.show($('#dp'), draw);
       }
       draw(); var iv = setInterval(function () { if (!document.hidden && $('#dp') && (Clock.on || isPractising())) draw(); }, 10000); A.cleanup.push(function () { clearInterval(iv); });
       $('#ics').onclick = function () {

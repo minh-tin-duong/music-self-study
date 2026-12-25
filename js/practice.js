@@ -81,6 +81,7 @@
       speed: speed, error: function () { status.textContent = t('sndErr'); },
       stop: function () { playB.innerHTML = '▶ ' + t('playBtn'); if (status.querySelector('.count')) status.textContent = ''; light([]); showInst([]); if (!rec) keepAwake(false); }
     });
+    this.review = function (take) { take.view = true; grade(take); };
     this.busy = function () { return player.playing || !!wait || !!rec; };
     this.stopAll = function () { player.stop(); endWait(); if (rec) rec.stop(); };
     this.destroy = function () { self.stopAll(); if (current === self) current = null; removeEventListener('resize', onSize); };
@@ -152,7 +153,7 @@
     // ---- recording, and the grade worked out from it on this device
     var key = inst.id + '/' + ex.id, busy = false;
     function takes() {
-      Takes.all().then(function (all) {
+      Takes.mine().then(function (all) {
         var box = $('.takes'); if (!box) return; all = all.filter(function (x) { return x.key === key; }); if (locked && all.length) lock(false);
         takeList(box, all.reverse().slice(0, 5), takes, grade);
       });
@@ -167,7 +168,7 @@
       Grade.load().catch(function () {});
       Music.setMic(true);
       navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (st) {
-        var chunks = [], mr = new MediaRecorder(st), me = rec = { t0: performance.now(), from: null, stop: function () { if (mr.state !== 'inactive') mr.stop(); } }, limit;
+        var chunks = [], mr = new MediaRecorder(st, { audioBitsPerSecond: 64000 }), me = rec = { t0: performance.now(), from: null, stop: function () { if (mr.state !== 'inactive') mr.stop(); } }, limit;
         busy = false;
         mr.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
         mr.onstart = function () { me.t0 = performance.now(); opts.sound = 'none'; opts.click = opts.loop = opts.trainer = false; sheet._l = null; player.start(); };
@@ -176,8 +177,8 @@
           rec = null; player.stop(); restore(); st.getTracks().forEach(function (x) { x.stop(); }); Music.setMic(false);
           recB.textContent = '● ' + t('recGrade'); recB.classList.remove('danger'); playB.disabled = ownB.disabled = locked; status.textContent = ''; keepAwake(false);
           if (me.from == null || secs - me.from < 1 || !chunks.length) { status.textContent = t('recShort'); return; }
-          var take = { key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) };
-          Day.recorded(key);
+          var take = { rid: Store.rid(), who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) };
+          Day.recorded(key); Takes.share(take);
           Takes.add(take).then(function (id) { take.id = id; }).catch(function () {}).then(function () { takes(); if (host.isConnected) grade(take); });
         };
         mr.start(); limit = setTimeout(me.stop, 12 * 60000); recB.textContent = '■ ' + t('recStop'); recB.classList.add('danger'); playB.disabled = ownB.disabled = true;
@@ -193,9 +194,9 @@
           busy = false; if (!host.isConnected) return;
           if (r.heard < 2) { result.innerHTML = '<div class="grade"><p>' + t('heardNone') + '</p></div>'; return; }
           var whole = a === 0 && b === ex.bars - 1;
-          if (take.score == null) {
-            take.score = r.score; if (take.id) Takes.put(take).then(takes).catch(function () {});
-            if (whole) { var g = P.grades[key] || { best: 0, n: {}, h: [] }; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
+          if (take.score == null && !take.view) {
+            take.score = r.score; var mt = P.takes[take.rid]; if (mt) { mt.score = r.score; mt.t = Date.now(); Store.progress(true); Sync.changed(true); } if (take.id) Takes.put(take).then(takes).catch(function () {});
+            if (whole) { var g = P.grades[key] || { best: 0, n: {}, h: [] }; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; if (ex.own) g.name = L(ex.title); g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
           }
           mark(r.state); show(r, a, b, whole);
         }).catch(function (e) { console.warn(e); busy = false; result.innerHTML = '<div class="grade"><p>' + t(navigator.onLine ? 'gradeErr' : 'gradeOff') + '</p></div>'; });
@@ -206,7 +207,7 @@
         '<div class="gbits"><span>' + t('gNotes') + ' <b>' + r.right + '/' + r.total + '</b></span><span>' + t('gTime') + ' <b>' + r.timing + '%</b></span>' + (r.bpm ? '<span>' + t('gTempo') + ' <b>' + r.bpm + '</b> <small class="muted">(' + t('gTarget', { n: ex.bpm }) + ')</small></span>' : '') + (r.extra ? '<span>' + t('gExtra') + ' <b>' + r.extra + '</b></span>' : '') + '</div>' +
         '<p class="legend small"><span class="l-ok">' + t('lOk') + '</span><span class="l-miss">' + t('lMiss') + '</span><span class="l-late">' + t('lLate') + '</span></p>' +
         '<p>' + t(r.weak.length ? 'advBars' : r.timing < 75 ? 'advTime' : r.score >= 90 && r.bpm && r.bpm < ex.bpm * .9 ? 'advFast' : 'advGood') + '</p><div class="row">' +
-        r.weak.map(function (n) { return '<button class="btn" data-w="' + n + '">↻ ' + t('practBar', { n: n }) + '</button>'; }).join('') + '<button class="btn primary askb">' + t('ask') + '</button><button class="btn ghost clr">' + t('clear') + '</button></div><p class="small muted">' + t('gradeNote') + '</p></div>';
+        r.weak.map(function (n) { return '<button class="btn" data-w="' + n + '">↻ ' + t('practBar', { n: n }) + '</button>'; }).join('') + (P.set.ask === false ? '' : '<button class="btn primary askb">' + t('ask') + '</button>') + '<button class="btn ghost clr">' + t('clear') + '</button></div><p class="small muted">' + t('gradeNote') + '</p></div>';
       result.querySelectorAll('[data-w]').forEach(function (x) {
         x.onclick = function () {
           var n = +x.dataset.w - ex.firstBar; player.stop(); opts.from = opts.to = n; opts.loop = true; opts.speed = Math.min(opts.speed, .7); $('[data-o=loop]').checked = true;
@@ -215,7 +216,7 @@
         };
       });
       result.querySelector('.clr').onclick = function () { mark(null); result.innerHTML = ''; };
-      result.querySelector('.askb').onclick = function () { askAI(question(ex, inst, r, a, b)); };
+      if (P.set.ask !== false) result.querySelector('.askb').onclick = function () { askAI(question(ex, inst, r, a, b)); };
       result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
     var lastW = innerWidth, onSize = function () { if (innerWidth !== lastW) { lastW = innerWidth; engrave(); } };
@@ -249,10 +250,10 @@
   };
 
   window.takeList = function (box, list, again, grade) {
-    box.innerHTML = list.length ? '<h4>' + t('recs') + '</h4>' + list.map(function (x) { return '<div class="take" data-id="' + x.id + '"><span class="small">' + esc(L(x.title)) + ' · ' + new Date(x.at).toLocaleString(S.lang === 'vi' ? 'vi' : 'en', { dateStyle: 'medium', timeStyle: 'short' }) + (x.score != null ? ' · <b>' + x.score + '/100</b>' : '') + '</span><audio controls preload="none"></audio><span>' + (grade ? '<button class="btn sm gr">' + t(x.score != null ? 'seeGrade' : 'getGrade') + '</button>' : '<a class="btn sm" href="#/' + x.key.replace('/', '/play/') + '">' + t('open') + '</a>') + '<button class="btn sm ghost dl">' + t('del') + '</button></span></div>'; }).join('') + '<p class="muted small">' + t('recNote') + '</p>' : '';
+    box.innerHTML = list.length ? '<h4>' + t('recs') + '</h4>' + list.map(function (x) { return '<div class="take" data-id="' + x.id + '"><span class="small">' + esc(L(x.title)) + ' · ' + new Date(x.at).toLocaleString(S.lang === 'vi' ? 'vi' : 'en', { dateStyle: 'medium', timeStyle: 'short' }) + (Sync.on() && (P.takes[x.rid] || {}).up ? ' · ' + t('sent') : '') + (x.score != null ? ' · <b>' + x.score + '/100</b>' : '') + '</span><audio controls preload="none"></audio><span>' + (grade ? '<button class="btn sm gr">' + t(x.score != null ? 'seeGrade' : 'getGrade') + '</button>' : '<a class="btn sm" href="#/' + x.key.replace('/', '/play/') + '">' + t('open') + '</a>') + '<button class="btn sm ghost dl">' + t('del') + '</button></span></div>'; }).join('') + '<p class="muted small">' + t(Sync.on() ? 'recShared' : 'recNote') + '</p>' : '';
     list.forEach(function (x) {
       var d = box.querySelector('[data-id="' + x.id + '"]'), b = d.querySelector('.dl'); if (grade) d.querySelector('.gr').onclick = function () { grade(x); }; d.querySelector('audio').src = URL.createObjectURL(x.blob);
-      b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = t('delSure'); return; } Takes.del(x.id).then(again); };
+      b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = t('delSure'); return; } Takes.unshare(x.rid); Takes.del(x.id).then(again); };
     });
   };
 })();

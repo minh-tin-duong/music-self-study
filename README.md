@@ -8,7 +8,7 @@ Plain HTML, CSS and JavaScript, with no build step. Open it with any static serv
 
 - `js/instruments.js`: the list of instruments. Adding one (for example violin) starts here.
 - `js/music.js`: draws sheet music, tablature, fretboard and keyboard from the exercise events, and plays them.
-- `js/practice.js`: the practice panel. `js/grade.js`: grades a recording. `js/xmlscore.js`: full pieces from MusicXML. `js/app.js`: pages. `js/store.js`: progress. `js/texts.js`: interface words in both languages.
+- `js/practice.js`: the practice panel. `js/grade.js`: grades a recording. `js/xmlscore.js`: full pieces from MusicXML. `js/app.js`: pages. `js/daily.js`: today's plan, practice clock, calendar. `js/family.js`: learners, settings, family progress. `js/store.js`: progress. `js/sync.js`: optional sync through the user's own private GitHub repository (no key is stored in this repository). `js/texts.js`: interface words in both languages.
 - `content/<instrument>/`: lessons. Refresh them with `python3 tools/import_course.py <course folder> <instrument>`.
 
 ## Credits and license

@@ -1,0 +1,156 @@
+/* Learner profiles, settings, sync set-up, joining from another device, and the family's view of each learner. */
+(function () {
+  'use strict';
+  var A = window.App, app = document.getElementById('app'), modal = document.getElementById('modal');
+  function $(q) { return app.querySelector(q); }
+  function all(q, f) { [].forEach.call(app.querySelectorAll(q), f); }
+  function when(x) { return new Date(x).toLocaleString(S.lang === 'vi' ? 'vi' : 'en', { dateStyle: 'medium', timeStyle: 'short' }); }
+  function mins(s) { return Math.floor(s / 60); }
+  function data(id) { return Store.fill((Family.profiles[id] || {}).data); }
+  function courseName(p) { var c = p.set.course && A.course(p.set.course); return c ? L(c.name) + ', ' + L(c.level).toLowerCase() : t('noCourse'); }
+
+  // ------------------------------------------------------------------ the learner button in the header
+  A.me = function () {
+    var b = document.getElementById('me'); if (!b) return; state();
+    b.onclick = function () {
+      dialog('<h2>' + t('whoNow') + '</h2><div class="wholist">' + Store.live().map(function (id) { return '<button class="btn' + (id === S.who ? ' primary' : '') + '" data-w="' + id + '">' + esc(Store.name(id)) + '</button>'; }).join('') + '</div><div class="row center"><a class="btn" href="#/family">' + t('family') + '</a><a class="btn" href="#/settings">' + t('settings') + '</a></div><div class="row center"><button class="btn ghost" data-x>' + t('close') + '</button></div>');
+      modal.querySelector('[data-x]').onclick = function () { modal.innerHTML = ''; };
+      modal.querySelectorAll('[data-w]').forEach(function (x) { x.onclick = function () { Clock.set(false); Store.now(); Store.pick(x.dataset.w); A.route(true); }; });
+    };
+  };
+  function state() { var i = document.getElementById('sy'), c = Sync.info(); if (!i) return; i.className = !Sync.on() ? '' : c.err ? 'bad' : 'ok'; i.title = !Sync.on() ? '' : t(c.err ? 'syErr_' + c.err : 'syOk'); var s = document.getElementById('systate'); if (s) s.innerHTML = syncLine(); }
+  function syncLine() { var c = Sync.info(); return c.err ? '<span class="bad-ink">' + t('syErr_' + c.err) + '</span>' : c.last ? '<span class="ok-ink">✓ ' + t('syLast', { t: esc(when(c.last)) }) + '</span>' : t('loading'); }
+  Sync.onstate = state;
+  // redraw when news arrives, but never under someone who is typing or playing
+  Sync.onnews = function () { if (!isPractising() && !Clock.on && !modal.innerHTML && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) && /^#\/(family(\/\w+)?)?$|^#\/[\w-]+$/.test(location.hash || '#/') && !/^#\/(join|settings)/.test(location.hash)) A.route(true); };
+
+  // ------------------------------------------------------------------ settings
+  A.pages.settings = function () {
+    var on = Sync.on(), c = Sync.info();
+    A.frame(null, '', '<a class="back" href="#/">← ' + t('home') + '</a><div class="hero"><h1>' + t('settings') + '</h1></div><h2>' + t('learners') + '</h2><p class="small muted">' + t('learnersNote') + '</p>' + Store.live().map(function (id) {
+      var p = data(id), g = Day.goal(p);
+      return '<div class="card lrn" data-l="' + id + '"><div class="row between"><label class="grow">' + t('name') + ' <input type="text" maxlength="30" data-f="name" value="' + esc(Family.profiles[id].name) + '" placeholder="' + esc(Store.name(id)) + '"></label>' + (id === S.who ? '<span class="tag ok">' + t('thisDevice') + '</span>' : '<button class="btn sm" data-use>' + t('useHere') + '</button>') + '</div><div class="row"><label class="barsel">' + t('course') + ' <select data-f="course"><option value="">' + t('chooseLater') + '</option>' + A.shown.map(function (i) { return '<option value="' + i.id + '"' + (p.set.course === i.id ? ' selected' : '') + '>' + esc(L(i.name) + ', ' + L(i.level).toLowerCase()) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="barsel">' + t('goalMin') + ' <input type="number" min="3" max="240" data-f="min" value="' + g.min + '"></label><label class="barsel">' + t('goalDays') + ' <select data-f="days">' + [1, 2, 3, 4, 5, 6, 7].map(function (n) { return '<option' + (n === g.days ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label></div><label class="tog"><input type="checkbox" data-f="ask"' + (p.set.ask === false ? '' : ' checked') + '><span>' + t('askOn') + '</span></label><p class="small muted">' + t('askAge') + '</p>' + (Store.live().length > 1 ? '<button class="btn sm ghost" data-rm>' + t('removeL') + '</button>' : '') + '</div>';
+    }).join('') + '<p><button class="btn" id="addl">+ ' + t('addL') + '</button></p>' +
+      '<h2 id="sync">' + t('sync') + '</h2><div class="card">' + (on ? '<p id="systate" role="status">' + syncLine() + '</p><p>' + t('syWhere') + ' <a target="_blank" rel="noopener" href="https://github.com/' + esc(c.repo) + '">' + esc(c.repo) + ' ↗</a>. ' + t('syWhat', { n: Sync.keep }) + '</p><div class="row"><button class="btn primary" id="inv">' + t('addDevice') + '</button><button class="btn" id="now">' + t('syNow') + '</button><button class="btn ghost" id="off">' + t('syOff') + '</button></div><div id="qr"></div>' :
+        '<p>' + t('syIntro') + '</p><p class="small muted">' + t('syPriv', { n: Sync.keep }) + '</p><h3>' + t('syFirst') + '</h3><ol class="todo"><li>' + t('sy1') + ' <a class="btn sm" target="_blank" rel="noopener" href="https://github.com/new?name=music-practice-data&visibility=private&description=Private%20data%20of%20Music%20Self-Study">' + t('sy1b') + ' ↗</a><br><span class="small muted">' + t('sy1n') + '</span></li><li>' + t('sy2') + ' <a class="btn sm" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=Music%20Self-Study&description=Music%20Self-Study%20sync&expires_in=366&contents=write">' + t('sy2b') + ' ↗</a><br><span class="small muted">' + t('sy2n') + '</span></li><li>' + t('sy3') + '</li></ol><form id="syf"><label>' + t('syRepo') + '<input type="text" id="rp" autocomplete="off" autocapitalize="none" spellcheck="false" value="music-practice-data"></label><label>' + t('syTok') + '<input type="password" id="tk" autocomplete="off" placeholder="github_pat_…"></label><button class="btn primary">' + t('syGo') + '</button><p role="status" id="sym"></p></form><h3>' + t('syOther') + '</h3><p>' + t('syOtherT') + '</p><div class="row"><input type="text" id="code" autocomplete="off" placeholder="…#/join/…" aria-label="' + t('syOther') + '"><button class="btn" id="codeb">' + t('joinB') + '</button></div>') + '</div>' +
+      '<h2>' + t('backup') + '</h2><div class="card"><p class="muted">' + t('backupNote') + '</p><div class="row"><button class="btn" id="sv">' + t('save') + '</button><label class="btn">' + t('load') + '<input type="file" accept="application/json,.json" id="ld" class="sr"></label><span id="lm" role="status"></span></div></div>');
+    all('[data-l]', function (d) {
+      var id = d.dataset.l, pr = Family.profiles[id]; pr.data = data(id);
+      [].forEach.call(d.querySelectorAll('[data-f]'), function (f) {
+        f.onchange = function () {
+          var k = f.dataset.f, set = Object.assign({}, pr.data.set, { t: Date.now() });
+          if (k === 'name') { pr.name = f.value.trim(); pr.t = Date.now(); }
+          else if (k === 'ask') set.ask = f.checked; else if (k === 'course') { set.course = f.value || undefined; if (f.value) { var g = A.course(f.value).goal; set.min = g.min; set.days = g.days; } } else if (f.value) set[k] = Math.max(1, Math.min(240, +f.value || 10));
+          if (k !== 'name') pr.data.set = set; if (id === S.who) Store.pick(id); Store.progress(); if (k !== 'min' && k !== 'ask') A.route(true); else Clock.paint();
+        };
+      });
+      var u = d.querySelector('[data-use]'), r = d.querySelector('[data-rm]'); if (u) u.onclick = function () { Store.now(); Store.pick(id); A.route(true); };
+      if (r) r.onclick = function () { if (!r.dataset.sure) { r.dataset.sure = 1; r.textContent = t('removeSure'); r.classList.add('danger'); return; } Store.remove(id); Sync.changed(true); A.route(true); };
+    });
+    $('#addl').onclick = function () { var me = S.who, id = Store.add(''); Family.profiles[id].data.set = { ask: false, t: Date.now() }; Store.pick(me); Store.progress(); Promise.resolve(A.route(true)).then(function () { var x = $('[data-l="' + id + '"] input'); if (x) { x.focus(); x.scrollIntoView({ block: 'center' }); } }); };
+    if (on) {
+      $('#now').onclick = function () { $('#systate').textContent = t('loading'); Sync.run(); };
+      $('#off').onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = t('syOffSure'); return; } Sync.off(); A.route(true); };
+      $('#inv').onclick = function () {
+        loadScript('vendor/qr/qrcode.js').then(function () {
+          var u = Sync.invite(), q = window.qrcode(0, 'L'); q.addData(u); q.make();
+          $('#qr').innerHTML = '<div class="qr">' + q.createSvgTag({ cellSize: 4, margin: 12, scalable: true }) + '</div><p>' + t('invT') + '</p><p class="small"><b>' + t('invWarn') + '</b></p><button class="btn" id="cl">' + t('invCopy') + '</button> <span role="status" id="clm"></span>';
+          $('#cl').onclick = function () { navigator.clipboard.writeText(u).then(function () { $('#clm').textContent = t('copiedOk'); }, function () { $('#clm').textContent = t('copyBad'); }); };
+        });
+      };
+    } else {
+      $('#syf').onsubmit = function (e) { e.preventDefault(); var m = $('#sym'), b = this.querySelector('button'); m.textContent = t('loading'); b.disabled = true; Sync.connect($('#tk').value.trim(), $('#rp').value).then(function () { A.route(true); }, function (x) { b.disabled = false; m.innerHTML = '<span class="bad-ink">' + why(x) + '</span>'; }); };
+      $('#codeb').onclick = function () { if (Sync.readInvite($('#code').value)) location.hash = '#/join/' + $('#code').value.replace(/^.*#\/join\//, '').trim(); else $('#code').value = '', $('#code').placeholder = t('joinBad'); };
+    }
+    $('#sv').onclick = function () { A.download(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' }), 'music-self-study-progress.json'); };
+    $('#ld').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (x) { var o = JSON.parse(x); if (o.app !== 'music-self-study' || !o.profiles) throw 0; Store.absorb({ profiles: o.profiles }); Store.progress(); return A.route(true); }).then(function () { $('#lm').textContent = t('loaded'); }).catch(function () { $('#lm').textContent = t('loadBad'); }); };
+    if (A.goto) { var g = document.getElementById(A.goto); A.goto = ''; if (g) setTimeout(function () { g.scrollIntoView(); }, 60); }
+  };
+  function why(x) { return t(!x ? 'syErr_net' : x.classic ? 'syClassic' : x.bad ? 'syBad' : x.open ? 'syOpen' : x.perm ? 'syPerm' : x.gone ? 'syNoRepo' : x.auth ? 'syErr_auth' : x.limit ? 'syErr_wait' : 'syErr_net'); }
+
+  // ------------------------------------------------------------------ a device joining the family
+  A.pages.join = function (a) {
+    var x = Sync.readInvite(a[1] || ''); if (a[1]) history.replaceState(null, '', '#/join');       // the key should not stay in the address bar
+    if (!x && !Sync.on()) return A.frame(null, '', '<div class="hero"><h1>' + t('joinT') + '</h1></div><div class="card"><p>' + t('joinBad') + '</p><a class="btn" href="#/settings">' + t('settings') + '</a></div>');
+    function who() {
+      A.frame(null, '', '<div class="hero"><h1>' + t('joinWho') + '</h1><p class="muted">' + t('joinWhoT') + '</p></div><div class="wholist big">' + Store.live().map(function (id) { return '<button class="btn lg" data-w="' + id + '">' + esc(Store.name(id)) + '</button>'; }).join('') + '<button class="btn lg ghost" data-w="">+ ' + t('addL') + '</button></div><div class="card"><p class="small">' + t('sharedNote') + '</p><p class="small muted">' + t('joinIos') + '</p></div>');
+      all('[data-w]', function (b) { b.onclick = function () { if (b.dataset.w) { Store.pick(b.dataset.w); location.hash = P.set.course ? '#/' + P.set.course : '#/'; } else { Store.add(''); P.set = { ask: false, t: Date.now() }; Store.progress(); location.hash = '#/settings'; } }; });
+    }
+    if (!x) return who();
+    A.frame(null, '', '<div class="hero"><h1>' + t('joinT') + '</h1></div><div class="card"><p>' + t('joinText') + '</p><p class="small">' + t('sharedNote') + '</p><button class="btn primary lg" id="go">' + t('joinB') + '</button><p role="status" id="jm"></p></div>');
+    $('#go').onclick = function () { var b = this; b.disabled = true; $('#jm').textContent = t('loading'); Sync.connect(x[0], x[1]).then(who, function (e) { b.disabled = false; $('#jm').innerHTML = '<span class="bad-ink">' + why(e) + '</span>'; }); };
+  };
+
+  // ------------------------------------------------------------------ notes from the family
+  var QUICK = { c1: 'cheer', c2: 'cheer', c3: 'cheer', c4: 'cheer', r1: 'remind', r2: 'remind' };
+  function noteText(n) { return n.q ? t('q' + n.q) : n.text; }
+  function noteHtml(n) { return '<b>' + (n.kind === 'cheer' ? '🎉 ' : n.kind === 'remind' ? '⏰ ' : '✎ ') + esc(noteText(n)) + '</b>' + (n.mark ? ' <span class="stars">' + new Array(n.mark + 1).join('<i class="on">★</i>') + '</span>' : '') + '<br><small class="muted">' + esc(n.by) + ' · ' + esc(when(n.at)) + (n.title ? ' · ' + esc(L(n.title)) : '') + '</small>'; }
+  function send(who, n) { var p = Family.profiles[who]; p.data = data(who); n.at = n.t = Date.now(); n.by = Store.name(S.who); p.data.notes[Store.rid()] = n; var ks = Object.keys(p.data.notes).sort(function (a, b) { return p.data.notes[a].at - p.data.notes[b].at; }); while (ks.length > 150) delete p.data.notes[ks.shift()]; if (who === S.who) Store.pick(who); Store.progress(true); Sync.changed(true); }
+  window.Notes = {
+    show: function (box, again) {
+      var l = Object.keys(P.notes).filter(function (k) { return !P.notes[k].seen; }).sort(function (a, b) { return P.notes[b].at - P.notes[a].at; }); if (!l.length) return;
+      var d = document.createElement('div'); d.className = 'card fam'; d.innerHTML = '<h3>' + t('fromFam') + '</h3>' + l.slice(0, 5).map(function (k) { return '<p>' + noteHtml(P.notes[k]) + '</p>'; }).join('') + '<button class="btn primary">' + t('thanks') + '</button>';
+      d.querySelector('button').onclick = function () { l.forEach(function (k) { P.notes[k].seen = P.notes[k].t = Date.now(); }); Store.progress(true); Sync.changed(true); again(); }; box.insertBefore(d, box.firstChild);
+    }
+  };
+  function compose(who, extra, after) {
+    dialog('<h2>' + t('sendTo', { n: esc(Store.name(who)) }) + '</h2><div class="wholist">' + Object.keys(QUICK).map(function (q) { return '<button class="btn" data-q="' + q + '">' + (QUICK[q] === 'cheer' ? '🎉 ' : '⏰ ') + t('q' + q) + '</button>'; }).join('') + '</div><textarea rows="3" maxlength="500" placeholder="' + t('ownWords') + '" aria-label="' + t('ownWords') + '"></textarea><div class="row center"><button class="btn ghost" data-x>' + t('close') + '</button><button class="btn primary" data-s>' + t('sendB') + '</button></div>');
+    function done(n) { send(who, Object.assign(n, extra || {})); modal.innerHTML = ''; if (after) after(); }
+    modal.querySelectorAll('[data-q]').forEach(function (b) { b.onclick = function () { done({ kind: QUICK[b.dataset.q], q: b.dataset.q }); }; });
+    modal.querySelector('[data-x]').onclick = function () { modal.innerHTML = ''; }; modal.querySelector('[data-s]').onclick = function () { var x = modal.querySelector('textarea').value.trim(); if (x) done({ kind: 'note', text: x }); };
+  }
+
+  // ------------------------------------------------------------------ family progress
+  function names() { return Promise.all(INSTRUMENTS.map(function (i) { return Promise.all([A.indexOf(i).catch(function () { return { pieces: [], weeks: [] }; }), A.sheets(i)]).then(function (r) { return [i, r[0], r[1]]; }); })).then(A.namer); }
+  function title(p, nm, k, m) { return (m && m.name) || (p.grades[k] || {}).name || nm(k); }
+  function streak(p) { var n = 0, d = Day.state(Store.day(), p) === 'full' ? 0 : -1; while (Day.state(Store.addDays(d), p) === 'full') { n++; d--; } return n; }
+  function weekOf(p) { var off = (new Date().getDay() + 6) % 7, r = { min: 0, full: 0, dots: '' }, ns = S.lang === 'vi' ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S']; for (var k = 0; k < 7; k++) { var d = Store.addDays(k - off), st = k > off ? 'none' : Day.state(d, p); r.min += Day.secs(d, p) / 60; if (st === 'full') r.full++; r.dots += '<span class="dot' + (st === 'full' ? ' on' : st === 'part' ? ' half' : '') + (k === off ? ' today' : '') + '" title="' + t('st_' + st) + '">' + ns[k] + '</span>'; } r.min = Math.round(r.min); return r; }
+  function shared(p) { return Object.keys(p.takes).filter(function (k) { return !p.takes[k].del; }).sort(function (a, b) { return p.takes[b].at - p.takes[a].at; }); }
+  function recRow(who, p, id, nm) { var m = p.takes[id]; return '<a class="recrow" href="#/family/' + who + '/take/' + id + '"><span class="grow"><b>' + esc(title(p, nm, m.key, m)) + '</b><small class="muted">' + esc(when(m.at)) + ' · ' + mins(m.secs) + ':' + ('0' + m.secs % 60).slice(-2) + '</small></span>' + (m.score != null ? '<b>' + m.score + '</b>' : '') + '<span class="btn sm">▶ ' + t('hearIt') + '</span></a>'; }
+  function todayTag(p) { var d = Store.day(), st = Day.state(d, p); return st === 'full' ? '<span class="tag ok">✓ ' + t('tdDone') + '</span>' : st === 'part' ? '<span class="tag warn">' + t('tdPart', { a: mins(Day.secs(d, p)), b: Day.goal(p).min }) + (Day.recs(d, p) ? '' : ', ' + t('recNone').toLowerCase()) + '</span>' : '<span class="tag">' + t('tdNone') + '</span>'; }
+
+  A.pages.family = function (a) {
+    if (a[1] && !Family.profiles[a[1]]) a = ['family'];
+    return names().then(function (nm) { return a[2] === 'take' ? takePage(a[1], a[3], nm) : a[1] ? onePage(a[1], nm) : listPage(nm); });
+  };
+  function listPage(nm) {
+    var ids = Store.live();
+    A.frame(null, '', '<a class="back" href="#/">← ' + t('home') + '</a><div class="hero"><h1>' + t('family') + '</h1><p class="muted">' + t('familyT') + '</p></div>' + (Sync.on() ? '' : '<div class="card fam"><p>' + t('familyNoSync') + '</p><a class="btn primary" href="#/settings" id="tosync">' + t('syGoSet') + '</a></div>') + ids.map(function (id) {
+      var p = data(id), w = weekOf(p), g = Day.goal(p), st = streak(p), recs = shared(p).slice(0, 2);
+      return '<div class="card"><div class="row between nomt"><h2 class="nomb">' + esc(Store.name(id)) + '</h2>' + todayTag(p) + '</div><p class="small muted">' + esc(courseName(p)) + '</p><div class="dots">' + w.dots + '</div><p>' + t('weekSum', { a: w.min, b: g.min * g.days, c: w.full, d: g.days }) + (st > 1 ? ' · ' + t('streak', { n: st }) : '') + '</p>' + recs.map(function (r) { return recRow(id, p, r, nm); }).join('') + '<div class="row"><a class="btn primary" href="#/family/' + id + '">' + t('seeAll') + '</a><button class="btn" data-n="' + id + '">🎉 ' + t('encourage') + '</button></div></div>';
+    }).join(''));
+    if ($('#tosync')) $('#tosync').onclick = function () { A.goto = 'sync'; };
+    all('[data-n]', function (b) { b.onclick = function () { compose(b.dataset.n, null, function () { b.textContent = '✓ ' + t('sentNote'); }); }; });
+  }
+  function spark(h) { if (h.length < 2) return ''; var w = 90, pts = h.slice(-12).map(function (x, i, l) { return (i / (l.length - 1) * w).toFixed(0) + ',' + (26 - x[1] * .24).toFixed(0); }); return '<svg class="spark" viewBox="-2 0 94 28" width="94" height="28" aria-hidden="true"><polyline points="' + pts.join(' ') + '"/></svg>'; }
+  function onePage(who, nm) {
+    var p = data(who), g = Day.goal(p), w = weekOf(p), gs = Object.keys(p.grades).sort(function (a, b) { return p.grades[b].t - p.grades[a].t; }), weak = gs.filter(function (k) { return p.grades[k].last < 75; }), notes = Object.keys(p.notes).sort(function (a, b) { return p.notes[b].at - p.notes[a].at; });
+    function N(k) { return title(p, nm, k); }
+    A.frame(null, '', '<a class="back" href="#/family">← ' + t('family') + '</a><div class="hero row between"><h1 class="nomb">' + esc(Store.name(who)) + '</h1>' + todayTag(p) + '</div><div class="stats"><div class="card"><b>' + w.min + '/' + g.min * g.days + '</b><span class="muted small">' + t('minWeek') + '</span></div><div class="card"><b>' + w.full + '/' + g.days + '</b><span class="muted small">' + t('daysWeek') + '</span></div><div class="card"><b>' + streak(p) + '</b><span class="muted small">' + t('inRow') + '</span></div></div><div class="row"><button class="btn primary" id="en">🎉 ' + t('encourage') + '</button>' + (gs.length ? '<button class="btn" id="ask">' + t('askWeek') + '</button>' : '') + '</div>' +
+      '<div class="grid2 gap"><div class="card"><div id="cal"></div><div id="dayr"></div></div><div class="card"><h3>' + t('byPiece') + '</h3>' + (gs.length ? gs.slice(0, 15).map(function (k) { var q = p.grades[k], n = 0; for (var d in q.n) n += q.n[d]; var f = (q.h || [[0, q.last]])[0][1]; return '<div class="prow"><span class="grow"><b>' + esc(N(k)) + '</b><small class="muted">' + t('tries', { n: n }) + (q.last > f ? ' · <span class="ok-ink">+' + (q.last - f) + '</span>' : '') + '</small></span>' + spark(q.h || []) + '<b>' + q.last + '</b></div>'; }).join('') : '<p class="muted">' + t('noGrades') + '</p>') + (weak.length ? '<h3>' + t('needsWork') + '</h3><p>' + weak.slice(0, 4).map(function (k) { return esc(N(k)); }).join(' · ') + '</p>' : '') + '</div></div>' +
+      '<div class="card"><h3>' + t('recsF') + '</h3>' + (shared(p).slice(0, 20).map(function (r) { return recRow(who, p, r, nm); }).join('') || '<p class="muted">' + t('noRecsF') + '</p>') + '</div><div class="card"><h3>' + t('notesT') + '</h3>' + (notes.slice(0, 15).map(function (k) { return '<p>' + noteHtml(p.notes[k]) + ' <small class="muted">' + (p.notes[k].seen ? '· ✓ ' + t('seen') : '') + '</small></p>'; }).join('') || '<p class="muted">' + t('noNotes') + '</p>') + '</div>');
+    function day(d) { var l = shared(p).filter(function (r) { return Store.day(new Date(p.takes[r].at)) === d; }); $('#dayr').innerHTML = l.map(function (r) { return recRow(who, p, r, nm); }).join(''); }
+    Calendar.mount($('#cal'), p, N, day); day(Store.day());
+    $('#en').onclick = function () { compose(who, null, function () { A.route(true); }); };
+    if ($('#ask')) $('#ask').onclick = function () {
+      var since = Date.now() - 7 * 864e5, l = gs.filter(function (k) { return p.grades[k].t > since; }).concat(gs).filter(function (k, i, a) { return a.indexOf(k) === i; }).slice(0, 12);
+      askAI(t('qWeek', { c: courseName(p), a: w.min, b: g.min * g.days, d: w.full, e: g.days }) + '\n' + l.map(function (k) { return '- ' + N(k) + ': ' + (p.grades[k].h || []).slice(-6).map(function (x) { return x[1]; }).join(', '); }).join('\n') + '\n\n' + t('qWeekAsk'));
+    };
+  }
+  // one recording beside its sheet, with the listener's own mark
+  function takePage(who, id, nm) {
+    var p = data(who), m = p.takes[id]; if (!m || m.del) return onePage(who, nm);
+    var cid = m.key.split('/')[0], ex = m.key.slice(cid.length + 1), i = INSTRUMENTS.filter(function (x) { return x.id === cid; })[0], mark = 0;
+    A.frame(null, '', '<a class="back" href="#/family/' + who + '">← ' + esc(Store.name(who)) + '</a><div class="hero"><h1>' + esc(title(p, nm, m.key, m)) + '</h1><p class="muted">' + esc(when(m.at)) + (m.score != null ? ' · ' + t('aiGrade') + ' <b>' + m.score + '/100</b>' : '') + '</p></div><div class="card" id="au"><p class="muted">' + t('loading') + '</p></div><div class="card"><h3>' + t('yourMark') + '</h3><div class="row nomt"><span class="marks" role="group" aria-label="' + t('yourMark') + '">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-m="' + n + '" aria-label="' + n + '">★</button>'; }).join('') + '</span><input type="text" id="nt" maxlength="500" class="grow" placeholder="' + t('ownWords') + '" aria-label="' + t('ownWords') + '"><button class="btn primary" id="sd">' + t('sendB') + '</button></div><p role="status" class="ok-ink" id="sm"></p>' + Object.keys(p.notes).filter(function (k) { return p.notes[k].take === id; }).map(function (k) { return '<p>' + noteHtml(p.notes[k]) + '</p>'; }).join('') + '</div><div class="card" id="sheet"></div>');
+    all('[data-m]', function (b) { b.onclick = function () { mark = +b.dataset.m; all('[data-m]', function (z) { z.classList.toggle('on', +z.dataset.m <= mark); }); }; });
+    $('#sd').onclick = function () { var x = $('#nt').value.trim(); if (!x && !mark) return; send(who, { kind: 'note', text: x || t('listened'), mark: mark || undefined, take: id, title: title(p, nm, m.key, m) }); $('#nt').value = ''; $('#sm').textContent = '✓ ' + t('sentNote'); };
+    var pr = null, blob = null, own = !i || /^mine-/.test(ex);
+    Sync.sound(who, id).then(function (b) {
+      blob = b; if (!$('#au')) return; $('#au').innerHTML = '<audio controls preload="auto"></audio>' + (own ? '' : '<div class="row"><button class="btn" id="rg">' + t('showNotes') + '</button></div>'); var au = $('audio'); au.src = URL.createObjectURL(b); if (m.from) au.currentTime = m.from;
+      au.onplay = function () { stopSound(); }; if ($('#rg')) $('#rg').onclick = function () { if (pr) { pr.review(Object.assign({ blob: blob }, m)); $('#sheet').scrollIntoView({ behavior: 'smooth' }); } };
+    }).catch(function (e) { if ($('#au')) $('#au').innerHTML = '<p>' + t(e && e.gone ? (Sync.on() ? 'notYet' : 'notHere') : 'soundErr') + '</p>'; });
+    if (own) { $('#sheet').innerHTML = '<p class="muted">' + t('ownSheetHere') + '</p>'; return; }
+    return Promise.all([A.pieces(i).catch(function () { return {}; }), A.sheets(i)]).then(function (r) { var x = r[0][ex] || r[1].filter(function (z) { return z.id === ex; })[0]; if (x && $('#sheet')) return A.mount($('#sheet'), x, i).then(function (q) { pr = q; }); });
+  }
+})();

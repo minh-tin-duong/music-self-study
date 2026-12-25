@@ -21,14 +21,14 @@
   function frame(i, tab, body, cls) {
     if (i) { Clock.course = i; Day.def = i.goal; }
     app.innerHTML = '<header class="appbar"><a class="brand" href="#/"><span class="logo">♪</span><span>' + t('app') + '</span></a><span class="grow"></span>' +
-      '<label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label>' +
+      '<button class="btn ghost chip-me" id="me" aria-haspopup="dialog">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>') + '<span>' + esc(Store.name(S.who)) + '</span><i id="sy"></i></button><label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label>' +
       '<button class="btn ghost" id="theme">' + (S.theme === 'dark' ? icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>') + '<span>' + t('light') : icon('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>') + '<span>' + t('dark')) + '</span></button></header>' +
       (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">, ' + esc(L(i.level)).toLowerCase() + '</span> ▾</a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '>' + t(x[0]) + '</a>'; }).join('') + '<span class="grow"></span>' + Clock.pill() + '</nav>' : '') +
       '<main class="wrap ' + (cls || '') + '">' + body + '</main>' + (cls === 'stand' ? '' : '<footer class="foot wrap small muted"><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></footer>');
     var l = document.getElementById('lang'); l.value = S.lang; l.onchange = function () { S.lang = l.value; Store.settings(); route(true); };
     document.getElementById('theme').onclick = function () { S.theme = S.theme === 'dark' ? 'light' : 'dark'; Store.settings(); route(true); };
     var on = app.querySelector('.tabs .on'); if (on && on.offsetLeft > innerWidth * .4) on.parentNode.scrollLeft = on.offsetLeft - innerWidth * .3;
-    Clock.paint(); document.title = t('app') + (i ? ' · ' + L(i.name) : '');
+    App.me(); Clock.paint(); document.title = t('app') + (i ? ' · ' + L(i.name) : '');
   }
   function $(q) { return app.querySelector(q); }
   function list(xs, tag) { return '<' + (tag || 'ul') + '>' + xs.map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</' + (tag || 'ul') + '>'; }
@@ -43,6 +43,21 @@
     return openEx(ex, i).then(function (e) { if (!dead && host.isConnected) p = new Practice(host, e, i, o); return p; }).catch(function (e) { console.warn(e); host.innerHTML = '<p>' + t('failed') + '</p>'; });
   }
   function sheets(i) { return get('content/sheets/index.json').then(function (l) { return l.filter(function (x) { return x.instrument === i.family; }).map(function (x) { x.xml = 'content/sheets/' + x.file; return x; }); }).catch(function () { return []; }); }
+
+  // a lesson video: nothing is loaded from YouTube before the button is pressed
+  function vidHtml(v) {
+    return '<div class="card vid"><div class="yt"' + (v.youtube ? ' data-yt="' + esc(v.youtube) + '" data-s="' + (+v.start || '') + '" data-e="' + (+v.end || '') + '" data-t="' + esc(L(v.title)) + '"><button class="btn primary">▶ ' + t('play') + (v.end ? ' (' + clock(v.end - (v.start || 0)) + ')' : '') + '</button>' : '>') + '</div><div class="pad"><b>' + esc(L(v.title)) + '</b>' + (v.lang && v.lang !== S.lang ? ' <span class="tag">' + t('vidLang_' + v.lang) + '</span>' : '') + '<p class="small muted">' + (v.note ? md(v.note) : '') + (v.credit ? (v.note ? '<br>' : '') + esc(L(v.credit)) : '') + '</p>' + (v.url ? '<a class="small" target="_blank" rel="noopener" href="' + esc(v.url) + '">' + t(v.youtube ? 'lessonPage' : 'watchThere') + ' ↗</a>' : '') + '</div></div>';
+  }
+  // videos in the reader's language first; the first one is in full view, the others one tap away
+  function vids(l) {
+    l = l.slice().sort(function (a, b) { return (b.lang === S.lang) - (a.lang === S.lang); });
+    return '<div class="vids one">' + vidHtml(l[0]) + '</div>' + (l.length > 1 ? '<details class="more"><summary>' + t('moreVids', { n: l.length - 1 }) + '</summary><div class="vids">' + l.slice(1).map(vidHtml).join('') + '</div></details>' : '');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.yt[data-yt] button'); if (!b) return; var d = b.parentNode, x = d.dataset; stopSound();
+    if (!navigator.onLine) { d.innerHTML = '<p>' + t('vidOff') + '</p>'; return; }
+    d.innerHTML = '<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(x.t) + '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.yt) + '?autoplay=1&rel=0&playsinline=1' + (x.s ? '&start=' + x.s : '') + (x.e ? '&end=' + x.e : '') + '&hl=' + S.lang + '"></iframe>';
+  });
 
   // ------------------------------------------------------------------ pages
   function pHome() {
@@ -99,20 +114,13 @@
       var w = r[0], ex = r[1], s = w.sessions[k - 1]; if (!s) return pMissing();
       var used = {}, all = sessions(r[2]), at = all.findIndex(function (x) { return x.w === n && x.s === k; }), nx = all[at + 1], pv = all[at - 1];
       var h = '<a class="back" href="' + href(i.id, 'week', n) + '">← ' + t('week', { n: n }) + '</a><div class="hero"><h4>' + t('session', { n: k }) + ' · ' + t('min', { n: s.minutes }) + '</h4><h1>' + esc(L(s.title)) + '</h1></div>';
-      if ((s.watch || []).length) h += '<section><h2>' + t('watch') + '</h2><div class="vids">' + s.watch.map(function (v, q) {
-        return '<div class="card vid"><div class="yt" data-v="' + q + '">' + (v.youtube ? '<button class="btn primary">▶ ' + t('play') + '</button>' : '') + '</div><div class="pad"><b>' + esc(L(v.title)) + '</b><p class="small muted">' + md(v.note) + (v.credit ? '<br>' + esc(L(v.credit)) : '') + '</p><a class="small" target="_blank" rel="noopener" href="' + esc(v.url) + '">' + t('lessonPage') + ' ↗</a></div></div>';
-      }).join('') + '</div>' + (s.watch.some(function (v) { return v.youtube; }) ? '<p class="small muted">' + t('ytNote') + '</p>' : '') + '</section>';
+      if ((s.watch || []).length) h += '<section><h2>' + t('watch') + '</h2><div class="vids">' + s.watch.map(vidHtml).join('') + '</div>' + (s.watch.some(function (v) { return v.youtube; }) ? '<p class="small muted">' + t('ytNote') + '</p>' : '') + '</section>';
       var ck = function (q) { return key(i, n, k) + '/b' + q; }, tick = function (q) { return !!(P.checks[ck(q)] || {}).on; };
       h += '<section><h2>' + t('blocks') + '</h2><p class="small muted">' + t('blocksNote') + '</p><div class="stars big" id="bs"></div><ol class="steps">' + s.steps.map(function (x, q) {
-        return '<li class="card step" data-q="' + q + '"><button class="step-h" aria-expanded="false"><span class="num"></span><h3>' + esc(L(x.title)) + '</h3><span class="tag">' + t('min', { n: x.minutes }) + '</span></button><div class="body" hidden><p>' + md(x.text) + '</p>' + ((x.bullets || []).length ? list(x.bullets) : '') + (x.audio ? '<p class="small muted">' + t('listen') + '</p><audio controls preload="none" src="content/' + i.id + '/' + esc(x.audio) + '"></audio>' : '') + (x.exercise ? '<div class="ex" data-e="' + esc(x.exercise) + '"></div>' : '') + '<div class="row blockb"></div></div></li>';
+        return '<li class="card step" data-q="' + q + '"><button class="step-h" aria-expanded="false"><span class="num"></span><h3>' + esc(L(x.title)) + '</h3><span class="tag">' + t('min', { n: x.minutes }) + '</span></button><div class="body" hidden><p>' + md(x.text) + '</p>' + ((x.bullets || []).length ? list(x.bullets) : '') + (x.videos && x.videos.length ? vids(x.videos) : '') + (x.figure ? [].concat(x.figure).map(figure).join('') : '') + (x.audio ? '<p class="small muted">' + t('listen') + '</p><audio controls preload="none" src="content/' + i.id + '/' + esc(x.audio) + '"></audio>' : '') + (x.exercise ? '<div class="ex" data-e="' + esc(x.exercise) + '"></div>' : '') + '<div class="row blockb"></div></div></li>';
       }).join('') + '</ol></section>';
       h += '<div class="card donew"><h3>' + t('doneWhen') + '</h3><p>' + md(s.doneWhen) + '</p><button class="btn" id="fin">' + t(P.done[key(i, n, k)] ? 'again' : 'markDone') + '</button></div><div class="row between">' + (pv ? '<a class="btn" href="' + href(i.id, 'week', pv.w, pv.s) + '">← ' + t('prev') + '</a>' : '<span></span>') + (nx ? '<a class="btn" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + ' →</a>' : '') + '</div><div id="bar" class="gbar" hidden></div>';
       frame(i, 'learn', h);
-      app.querySelectorAll('.yt').forEach(function (d) {
-        var v = s.watch[+d.dataset.v], b = d.querySelector('button'); if (!b) return;
-        d.style.backgroundImage = 'none';
-        b.onclick = function () { d.innerHTML = '<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(L(v.title)) + '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v.youtube) + '?autoplay=1&rel=0&playsinline=1' + (v.start ? '&start=' + +v.start : '') + (v.end ? '&end=' + +v.end : '') + '&hl=' + S.lang + '"></iframe>'; };
-      });
       s.steps.forEach(function (x) { if (x.exercise) used[x.exercise] = 1; });
       (s.exercises || []).forEach(function (id) { if (!used[id] && ex[id]) { var d = document.createElement('div'); d.className = 'card'; d.innerHTML = '<div></div>'; $('.donew').before(d); mount(d.firstChild, ex[id], i); } });
 
@@ -263,16 +271,13 @@
   }
 
   function pProgress(i) {
-    return Promise.all([indexOf(i), Takes.all()]).then(function (r) {
+    return Promise.all([indexOf(i)]).then(function (r) {
       var tot = 0, dn = 0; Object.keys(P.log).forEach(function (d) { var x = Day.secs(d); tot += x; if (x >= 30) dn++; });
       var ds = [], mx = 10; for (var k = 13; k >= 0; k--) { var d = Store.addDays(-k), m = mins(Day.secs(d)); mx = Math.max(mx, m); ds.push([d, m]); }
       var done = Object.keys(P.done).filter(function (x) { return x.indexOf(i.id + '/') === 0; }).length;
       frame(i, 'progress', '<div class="hero"><h1>' + t('progress') + '</h1></div><div class="stats"><div class="card"><b>' + t('min', { n: mins(tot) }) + '</b><span class="muted small">' + t('total') + '</span></div><div class="card"><b>' + dn + '</b><span class="muted small">' + t('daysP') + '</span></div><div class="card"><b>' + done + '/' + sessions(r[0]).length + '</b><span class="muted small">' + t('sess') + ' · ' + esc(L(i.name)) + '</span></div></div>' +
-        '<div class="card"><h3>' + t('last14') + '</h3><div class="barsx">' + ds.map(function (x) { return '<div><span>' + (x[1] || '') + '</span><i style="height:' + Math.round(x[1] / mx * 90) + 'px"></i><small>' + +x[0].slice(8) + '</small></div>'; }).join('') + '</div></div><div class="card" id="tk"></div>' +
-        '<div class="card"><h3>' + t('backup') + '</h3><p class="muted">' + t('backupNote') + '</p><div class="row"><button class="btn" id="sv">' + t('save') + '</button><label class="btn">' + t('load') + '<input type="file" accept="application/json,.json" id="ld" class="sr"></label><span id="lm" role="status"></span></div></div>');
-      var again = function () { Takes.all().then(function (all) { all.reverse(); takeList($('#tk'), all, again); if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3><p class="muted">' + t('noRecs') + '</p>'; }); }; again();
-      $('#sv').onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' })); a.download = 'music-self-study-progress.json'; a.click(); };
-      $('#ld').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (x) { var o = JSON.parse(x); if (o.app !== 'music-self-study' || !o.profiles) throw 0; Store.absorb({ profiles: o.profiles }); return route(true).then(function () { $('#lm').textContent = t('loaded'); }); }).catch(function () { $('#lm').textContent = t('loadBad'); }); };
+        '<div class="card"><h3>' + t('last14') + '</h3><div class="barsx">' + ds.map(function (x) { return '<div><span>' + (x[1] || '') + '</span><i style="height:' + Math.round(x[1] / mx * 90) + 'px"></i><small>' + +x[0].slice(8) + '</small></div>'; }).join('') + '</div></div><div class="card" id="tk"></div>');
+      var again = function () { Takes.mine().then(function (all) { all.reverse(); takeList($('#tk'), all, again); if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3><p class="muted">' + t('noRecs') + '</p>'; }); }; again();
     });
   }
   function pMissing() { frame(null, '', '<div class="card"><p>' + t('notFound') + '</p><a class="btn" href="#/">' + t('home') + '</a></div>'); }
@@ -282,7 +287,7 @@
     var y = scrollY, my = ++token; stopSound(); cleanup.splice(0).forEach(function (f) { f(); }); modal.innerHTML = '';
     var a = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent), i = INSTRUMENTS.filter(function (x) { return x.id === a[0]; })[0], p;
     var run = function () {
-      if (!a[0]) return pHome(); if (!i) return pMissing();
+      Clock.off = a[0] === 'family'; if (!a[0]) return pHome(); if (a[0] !== 'daily' && App.pages[a[0]]) return App.pages[a[0]](a); if (!i) return pMissing();
       if (!a[1]) return App.pages.daily(i); if (a[1] === 'lessons') return pInst(i);
       if (a[1] === 'week' && +a[2]) return +a[3] ? pSession(i, +a[2], +a[3]) : pWeek(i, +a[2]);
       if (a[1] === 'pieces') return pPieces(i); if (a[1] === 'play' && a[2]) return pPlay(i, a[2]);
@@ -294,7 +299,7 @@
     return p.catch(function (e) { console.error(e); if (my === token) frame(i, '', '<div class="card"><p>' + t('failed') + '</p><a class="btn" href="' + (i ? href(i.id) : '#/') + '">' + t('home') + '</a></div>'); }).then(function () { if (my === token) scrollTo(0, keep === true ? y : 0); });
   }
   // what the other page files use
-  window.App = { pages: {}, frame: frame, indexOf: indexOf, sheets: sheets, nextOf: nextOf, sessions: sessions, key: key, href: href, mount: mount, cleanup: cleanup, shown: SHOWN, get: get, version: V, route: route,
+  window.App = { pages: {}, pieces: pieces, frame: frame, indexOf: indexOf, sheets: sheets, nextOf: nextOf, sessions: sessions, key: key, href: href, mount: mount, cleanup: cleanup, shown: SHOWN, get: get, version: V, route: route,
     course: function (id) { return INSTRUMENTS.filter(function (x) { return x.id === id; })[0] || SHOWN[0]; },
     download: function (blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); },
     // [[course, index, library]] -> function(progress key) -> title
