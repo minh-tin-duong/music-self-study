@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Music Self-Study: guitar and piano, English and Tiếng Việt</title>
+  <meta name="description" content="Free step-by-step guitar and piano lessons for complete beginners, in English and Vietnamese, with video, sheet music and play-along sound.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <script>
+    // Theme and language before first paint
+    try {
+      var s = JSON.parse(localStorage.getItem('study.settings') || '{}');
+      document.documentElement.setAttribute('data-theme', s.theme === 'dark' ? 'dark' : 'light');
+      document.documentElement.lang = s.lang || (/^vi/i.test(navigator.language) ? 'vi' : 'en');
+    } catch (e) {}
+  </script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="theme-color" content="#7a3b17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="style.css?v=20261225182629">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="modal"></div>
+  <noscript><p style="padding:16px">This app needs JavaScript. / Ứng dụng này cần JavaScript.</p></noscript>
+  <script src="js/glyphs.js?v=20261225182629"></script>
+  <script src="js/texts.js?v=20261225182629"></script>
+  <script src="js/instruments.js?v=20261225182629"></script>
+  <script src="js/music.js?v=20261225182629"></script>
+  <script src="js/store.js?v=20261225182629"></script>
+  <script src="js/practice.js?v=20261225182629"></script>
+  <script src="js/app.js?v=20261225182629"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+/* Offline support. Pages, code and lessons: network first, saved copy when offline. Sounds and pictures never change, so the saved copy comes first.
+   "Save for offline" in the app fills the same cache with everything. */
+const CACHE = 'music-study-v1';
+const CORE = ['./', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png', 'js/glyphs.js', 'js/texts.js', 'js/instruments.js', 'js/music.js', 'js/store.js', 'js/practice.js', 'js/app.js'];
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => null)))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('music-study-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+const keyOf = u => u.origin + u.pathname;              // one copy per file, whatever its ?v=
+// Safari asks for sound files in pieces, so answer range requests from the saved copy
+async function part(req, res) {
+  const m = /bytes=(\d+)-(\d*)/.exec(req.headers.get('range') || ''); if (!m) return res;
+  const b = await res.arrayBuffer(), a = +m[1], z = m[2] ? Math.min(+m[2], b.byteLength - 1) : b.byteLength - 1;
+  return new Response(b.slice(a, z + 1), { status: 206, headers: { 'Content-Type': res.headers.get('Content-Type') || 'audio/mpeg', 'Content-Range': `bytes ${a}-${z}/${b.byteLength}`, 'Content-Length': z - a + 1, 'Accept-Ranges': 'bytes' } });
+}
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url), scope = new URL(self.registration.scope);
+  if (e.request.method !== 'GET' || u.origin !== scope.origin || !u.pathname.startsWith(scope.pathname)) return;
+  const fixed = /\.(mp3|png|wasm|bin)$/.test(u.pathname) || u.pathname.includes('/vendor/');
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE), k = keyOf(u), had = await c.match(k);
+    if (fixed && had) return part(e.request, had);
+    try {
+      const r = await fetch(e.request);
+      if (r.status === 200) c.put(k, r.clone());
+      return r.ok || !had ? r : part(e.request, had);
+    } catch (err) { if (had) return part(e.request, had); if (e.request.mode === 'navigate') { const h = await c.match(scope.href); if (h) return h; } throw err; }
+  })());
+});
