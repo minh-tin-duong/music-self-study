@@ -17,8 +17,9 @@
      grades {"guitar/<piece>": {best, last, n:{device: tries}, t, h:[[time, score]]}}   review {key: {due, days, t}}
      start {course: {week, t}}   plan {day: {course: {items, t}}} */
   /* takes {id: {key, at, secs, score, type, ext, from, a, b, up, del, t}}   notes {id: {kind, text, by, at, take, mark, seen, t}}: from the family
-     focus {"guitar/<piece>": {a, b, kind, speed, ok, tries, t}}: bars still to repair; {"guitar": {w, s, ok, t}}: a session to repeat */
-  var PARTS = ['set', 'done', 'checks', 'log', 'grades', 'review', 'start', 'plan', 'takes', 'notes', 'focus'];
+     focus {"guitar/<piece>": {a, b, kind, speed, ok, tries, t}}: bars still to repair; {"guitar": {w, s, ok, t}}: a session to repeat; {"boss/guitar/<monday>": {id, won, t}}
+     events {<event id>: {on, steps, pieces, status, result, t}} */
+  var PARTS = ['set', 'done', 'checks', 'log', 'grades', 'review', 'start', 'plan', 'takes', 'notes', 'focus', 'events'];
   function blank() { var o = {}; PARTS.forEach(function (k) { o[k] = {}; }); return o; }
   function fill(o) { var b = blank(); PARTS.forEach(function (k) { if (o && o[k] && typeof o[k] === 'object') b[k] = o[k]; }); return b; }
   function newer(a, b) { return !a ? b : !b ? a : (b.t || 0) > (a.t || 0) ? b : a; }
@@ -27,7 +28,7 @@
   function mergeP(a, b) {
     a = fill(a); b = fill(b);
     return {
-      set: newer(Object.keys(a.set).length ? a.set : null, Object.keys(b.set).length ? b.set : null) || {}, done: union(a.done, b.done, newer), checks: union(a.checks, b.checks, newer), review: union(a.review, b.review, newer), start: union(a.start, b.start, newer), takes: union(a.takes, b.takes, newer), notes: union(a.notes, b.notes, newer), focus: union(a.focus, b.focus, newer),
+      set: newer(Object.keys(a.set).length ? a.set : null, Object.keys(b.set).length ? b.set : null) || {}, done: union(a.done, b.done, newer), checks: union(a.checks, b.checks, newer), review: union(a.review, b.review, newer), start: union(a.start, b.start, newer), takes: union(a.takes, b.takes, newer), notes: union(a.notes, b.notes, newer), focus: union(a.focus, b.focus, newer), events: union(a.events, b.events, newer),
       log: union(a.log, b.log, function (x, y) { return { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; }),
       grades: union(a.grades, b.grades, function (x, y) { var n = newer(x, y), h = {}; (x.h || []).concat(y.h || []).forEach(function (z) { h[z[0]] = z; }); return { best: max(x.best, y.best), last: n.last, t: n.t, name: n.name || x.name || y.name, n: union(x.n, y.n, max), h: Object.keys(h).sort().map(function (k) { return h[k]; }).slice(-30) }; }),
       // whichever device planned the day first keeps its plan

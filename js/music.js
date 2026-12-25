@@ -33,7 +33,7 @@
       return o;
     }).sort(function (a, b) { return a.start - b.start; });
     var bars = x.bars || Math.ceil(Math.max.apply(null, ev.map(function (e) { return e.start + e.dur; })) / bpb);
-    return { id: id, view: inst.view, sound: inst.samples, title: x.title, note: x.note, bpm: x.bpm || 60, bpb: bpb, firstBar: x.firstBar || 1, bars: bars, unit: 1, barAt: Array.apply(null, { length: bars + 1 }).map(function (_, k) { return k * bpb; }), back: x.back, audio: x.audio, range: x.range, ring: !!x.ring, chords: x.chords, week: x.week, events: ev };
+    return { id: id, view: inst.view, sound: inst.samples, title: x.title, note: x.note, bpm: x.bpm || 60, bpb: bpb, firstBar: x.firstBar || 1, bars: bars, unit: 1, barAt: Array.apply(null, { length: bars + 1 }).map(function (_, k) { return k * bpb; }), back: x.back, audio: x.audio, range: x.range, ring: !!x.ring, chords: x.chords, week: x.week, events: ev, sight: x.kind === 'sight-reading', credit: x.credit, license: x.license, licenseUrl: x.licenseUrl, lib: x.libraryId, where: x.where };
   }
 
   function barOf(ex, beat) { var b = 0; while (b < ex.bars - 1 && ex.barAt[b + 1] <= beat + 1e-6) b++; return b; }

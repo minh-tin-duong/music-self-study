@@ -10,6 +10,6 @@ def group(*pats):
 courses = re.findall(r"id: '([\w-]+)', family: '(\w+)'(, hidden: true)?", (root / 'js/instruments.js').read_text(encoding='utf-8'))
 out = {'core': group('index.html', 'style.css', 'manifest.webmanifest', 'icon-*.png', 'js/*.js', 'vendor/**/*', 'samples/piano/76.mp3', 'samples/piano/80.mp3', 'samples/piano/83.mp3', 'content/sheets/index.json')}
 for cid, fam, hidden in courses:
-    if not hidden: out[cid] = group(f'samples/{fam}/*', f'content/{cid}/**/*', f'content/sheets/{fam}-*')
+    if not hidden: out[cid] = group(f'samples/{fam}/*', f'content/{cid}/**/*', f'content/sheets/{fam}-*', f'content/events/{fam}.json')
 (root / 'content/files.json').write_text(json.dumps(out, separators=(',', ':')) + '\n', encoding='utf-8')
 print({k: f'{len(v)} files, {sum(x[1] for x in v) / 1e6:.0f} MB' for k, v in out.items()})

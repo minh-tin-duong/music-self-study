@@ -42,7 +42,7 @@
   function mine(i) { return Sheets.all().then(function (l) { return l.filter(function (x) { return x.course === i.id && (!x.who || x.who === S.who); }).sort(function (a, b) { return b.at - a.at; }); }); }
 
   A.own = {
-    mine: mine,
+    mine: mine, recorder: recorder,
     // the block on the Sheet music page
     block: function (box, i) {
       mine(i).then(function (l) {
@@ -74,17 +74,22 @@
   };
   // PDF or photos: the pages, and a plain recording without a grade
   function pages(i, x) {
-    var key = i.id + '/' + x.id, st = $('#stand'), rec = null, urls = [];
-    st.innerHTML = '<div class="hero"><h1>' + esc(x.title) + '</h1><p class="muted">' + t('ownNoGrade') + '</p></div><div class="ctl ownrec"><button class="btn primary recb">● ' + t('ownRec') + '</button>' + MicPick.button() + '<span role="status"></span></div><div class="ownpages"><p class="muted">' + t('loading') + '</p></div><div class="takes"></div>';
-    var box = st.querySelector('.ownpages'), b = st.querySelector('.recb'), msg = st.querySelector('[role=status]');
+    var st = $('#stand');
+    st.innerHTML = '<div class="hero"><h1>' + esc(x.title) + '</h1><p class="muted">' + t('ownNoGrade') + '</p></div><div class="recx"></div><div class="ownpages"><p class="muted">' + t('loading') + '</p></div>';
+    var box = st.querySelector('.ownpages'), urls = []; A.cleanup.push(function () { urls.forEach(function (u) { URL.revokeObjectURL(u); }); }); recorder(st.querySelector('.recx'), i, x.id, x.title);
     if (x.type === 'img') { box.innerHTML = ''; x.data.forEach(function (f, n) { var m = new Image(), u = URL.createObjectURL(f); urls.push(u); m.src = u; m.alt = t('ownPage', { n: n + 1 }); box.appendChild(m); }); }
     else pdf(x.data).then(function (d) {
       box.innerHTML = ''; var n = 0;
       return (function next() { if (++n > d.numPages || !box.isConnected) return; return d.getPage(n).then(function (p) { var w = box.clientWidth, v = p.getViewport({ scale: 1 }), c = document.createElement('canvas'), k = Math.min(3, w / v.width * (window.devicePixelRatio || 1)); v = p.getViewport({ scale: k }); c.width = v.width; c.height = v.height; c.setAttribute('role', 'img'); c.setAttribute('aria-label', t('ownPage', { n: n })); box.appendChild(c); return p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; }).then(next); })();
     }).catch(function (e) { console.warn(e); box.innerHTML = '<p>' + t('ownBad') + '</p>'; });
-    function takes() { Takes.mine().then(function (l) { if (st.isConnected) takeList(st.querySelector('.takes'), l.filter(function (z) { return z.key === key; }).reverse().slice(0, 5), takes); }); } takes();
+  }
+  // a plain recording without a grade, with its last takes
+  function recorder(el, i, id, name) {
+    var key = i.id + '/' + id, rec = null; el.innerHTML = '<div class="ctl ownrec"><button class="btn primary recb">● ' + t('ownRec') + '</button>' + MicPick.button() + '<span role="status"></span></div><div class="takes"></div>';
+    var b = el.querySelector('.recb'), msg = el.querySelector('[role=status]');
+    function takes() { Takes.mine().then(function (l) { if (el.isConnected) takeList(el.querySelector('.takes'), l.filter(function (z) { return z.key === key; }).reverse().slice(0, 5), takes); }); } takes();
     var iv = setInterval(function () { if (rec) { var s = Math.round((Date.now() - rec.t0) / 1000); msg.innerHTML = '<span class="reco"><i></i>' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + '</span>'; } }, 500);
-    A.cleanup.push(function () { clearInterval(iv); if (rec) rec.mr.stop(); urls.forEach(function (u) { URL.revokeObjectURL(u); }); });
+    A.cleanup.push(function () { clearInterval(iv); if (rec) rec.mr.stop(); });
     b.onclick = function () {
       if (rec) return rec.mr.stop(); if (!window.MediaRecorder || !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
       stopSound(); b.disabled = true; Music.setMic(true);
@@ -94,7 +99,7 @@
         mr.onstop = function () {
           clearTimeout(lim); rec = null; s.getTracks().forEach(function (z) { z.stop(); }); Music.setMic(false); keepAwake(false); Clock.set(false); b.textContent = '● ' + t('ownRec'); b.classList.remove('danger'); var secs = Math.round((Date.now() - t0) / 1000);
           if (secs < 2 || !ch.length) { msg.textContent = t('recShort'); return; }
-          var take = { rid: Store.rid(), who: S.who, name: x.title, key: key, title: x.title, at: Date.now(), secs: secs, from: 0, blob: new Blob(ch, { type: mr.mimeType }) }; msg.textContent = '✓ ' + t('ownKept'); Day.recorded(key); Takes.share(take); Takes.add(take).catch(function () {}).then(takes);
+          var take = { rid: Store.rid(), who: S.who, name: name, key: key, title: name, at: Date.now(), secs: secs, from: 0, blob: new Blob(ch, { type: mr.mimeType }) }; msg.textContent = '✓ ' + t('ownKept'); Day.recorded(key); Takes.share(take); Takes.add(take).catch(function () {}).then(takes);
         };
         mr.start();
       }).catch(function (e) { rec = null; b.disabled = false; Music.setMic(false); msg.textContent = t('micErr'); MicPick.open(e); });

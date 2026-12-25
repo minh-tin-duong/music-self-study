@@ -7,7 +7,7 @@
   var cleanup = [], cache = {}, token = 0;
   function get(url) { return cache[url] || (cache[url] = fetch(url + '?v=' + V).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }).catch(function (e) { delete cache[url]; throw e; })); }
   function indexOf(i) { return get('content/' + i.id + '/index.json').then(function (x) { i.credits = x.credits; return x; }); }
-  function pieces(i) { return get('content/' + i.id + '/exercises.json').then(function (l) { var m = {}; l.forEach(function (e) { m[e.id] = e; if (e.musicxml) { e.xml = 'content/' + i.id + '/' + e.musicxml; if (e.libraryBars) e.where = t('fromBars', { a: e.libraryBars[0], b: e.libraryBars[1] }); } }); return m; }); }
+  function pieces(i) { return get('content/' + i.id + '/exercises.json').then(function (l) { var m = {}; l.forEach(function (e) { m[e.id] = e; if (e.musicxml) e.xml = 'content/' + i.id + '/' + e.musicxml; var lb = e.libraryBars; if (lb) e.where = t('fromBars', { a: lb.from || lb[0], b: lb.to || lb[1] }); }); return m; }); }
   function week(i, n) { return get('content/' + i.id + '/week-' + ('0' + n).slice(-2) + '.json'); }
   function href() { return '#/' + [].slice.call(arguments).join('/'); }
   function icon(d) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; }
@@ -23,7 +23,7 @@
     app.innerHTML = '<header class="appbar"><a class="brand" href="#/"><span class="logo">♪</span><span>' + t('app') + '</span></a><span class="grow"></span>' +
       '<button class="btn ghost chip-me" id="me" aria-haspopup="dialog">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>') + '<span>' + esc(Store.name(S.who)) + '</span><i id="sy"></i></button><label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label>' +
       '<button class="btn ghost" id="theme">' + (S.theme === 'dark' ? icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>') + '<span>' + t('light') : icon('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>') + '<span>' + t('dark')) + '</span></button></header>' +
-      (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">, ' + esc(L(i.level)).toLowerCase() + '</span> ▾</a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '>' + t(x[0]) + '</a>'; }).join('') + '<span class="grow"></span>' + Clock.pill() + '</nav>' : '') +
+      (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">, ' + esc(L(i.level)).toLowerCase() + '</span> ▾</a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].concat(i.events ? [['events', href(i.id, 'events')]] : []).map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '>' + t(x[0]) + '</a>'; }).join('') + '<span class="grow"></span>' + Clock.pill() + '</nav>' : '') +
       '<p class="nonet" role="status">' + t('noNet') + '</p><main class="wrap ' + (cls || '') + '">' + body + '</main>' + (cls === 'stand' ? '' : '<footer class="foot wrap small muted"><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></footer>');
     var l = document.getElementById('lang'); l.value = S.lang; l.onchange = function () { S.lang = l.value; Store.settings(); route(true); };
     document.getElementById('theme').onclick = function () { S.theme = S.theme === 'dark' ? 'light' : 'dark'; Store.settings(); route(true); };
@@ -37,7 +37,7 @@
   function openEx(ex, i) {
     if (ex.xmlText) return XmlScore.open(ex.xmlText, ex, i).then(function (e) { e.own = true; return e; });
     if (!ex.xml) return Promise.resolve(Music.normalize(ex.id, ex, i));
-    return text(ex.xml).then(function (x) { return XmlScore.open(x, ex, i); }).then(function (e) { ['credit', 'license', 'licenseUrl', 'where', 'audio'].forEach(function (k) { e[k] = ex[k]; }); return e; });
+    return text(ex.xml).then(function (x) { return XmlScore.open(x, ex, i); }).then(function (e) { ['credit', 'license', 'licenseUrl', 'where', 'audio', 'libraryId'].forEach(function (k) { e[k] = ex[k]; }); return e; });
   }
   function mount(host, ex, i, o) {
     var dead = false, p; cleanup.push(function () { dead = true; if (p) p.destroy(); }); host.innerHTML = '<p class="muted">' + t('loading') + '</p>';
@@ -169,6 +169,7 @@
         var left = full - g.t; bar.querySelector('small').textContent = left > 0 ? clock(left) : t('timeup'); bar.querySelector('.gfill').style.width = Math.min(100, g.t / full * 100) + '%';
       }, 1000);
       cleanup.push(function () { clearInterval(iv); document.body.classList.remove('guiding'); });
+      if (!Object.keys(used).length && !(s.exercises || []).length) { var fr = document.createElement('div'); fr.className = 'card'; $('.donew').before(fr); App.own.recorder(fr, i, 'free-' + n + '-' + k, L(s.title)); }
       // the piece to record in this session: the last step that has one
       var toRec = s.steps.filter(function (x) { return x.exercise; }).map(function (x) { return x.exercise; }).pop() || (s.exercises || []).slice(-1)[0];
       function finish(skip) {
@@ -294,8 +295,8 @@
     var y = scrollY, my = ++token; stopSound(); cleanup.splice(0).forEach(function (f) { f(); }); modal.innerHTML = '';
     var a = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent), i = INSTRUMENTS.filter(function (x) { return x.id === a[0]; })[0], p;
     var run = function () {
-      Clock.off = a[0] === 'family'; if (!a[0]) return pHome(); if (a[0] !== 'daily' && a[0] !== 'plan' && App.pages[a[0]]) return App.pages[a[0]](a); if (!i) return pMissing();
-      if (!a[1]) return App.pages.daily(i); if (a[1] === 'lessons') return pInst(i); if (a[1] === 'plan') return App.pages.plan(i);
+      Clock.off = a[0] === 'family'; if (!a[0]) return pHome(); if (a[0] !== 'daily' && a[0] !== 'plan' && a[0] !== 'events' && App.pages[a[0]]) return App.pages[a[0]](a); if (!i) return pMissing();
+      if (!a[1]) return App.pages.daily(i); if (a[1] === 'lessons') return pInst(i); if (a[1] === 'plan') return App.pages.plan(i); if (a[1] === 'events' && i.events) return App.pages.events(i);
       if (a[1] === 'week' && +a[2]) return +a[3] ? pSession(i, +a[2], +a[3]) : pWeek(i, +a[2]);
       if (a[1] === 'pieces') return pPieces(i); if (a[1] === 'play' && a[2]) return pPlay(i, a[2], a[3] === 'fix');
       if (a[1] === 'tools') return a[2] === 'tuner' ? pTuner(i) : a[2] === 'metronome' ? pMetro(i) : a[2] === 'notes' ? pNotes(i) : pTools(i);
