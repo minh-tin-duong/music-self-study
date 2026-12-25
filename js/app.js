@@ -24,7 +24,7 @@
       '<button class="btn ghost chip-me" id="me" aria-haspopup="dialog">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>') + '<span>' + esc(Store.name(S.who)) + '</span><i id="sy"></i></button><label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label>' +
       '<button class="btn ghost" id="theme">' + (S.theme === 'dark' ? icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>') + '<span>' + t('light') : icon('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>') + '<span>' + t('dark')) + '</span></button></header>' +
       (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">, ' + esc(L(i.level)).toLowerCase() + '</span> ▾</a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '>' + t(x[0]) + '</a>'; }).join('') + '<span class="grow"></span>' + Clock.pill() + '</nav>' : '') +
-      '<main class="wrap ' + (cls || '') + '">' + body + '</main>' + (cls === 'stand' ? '' : '<footer class="foot wrap small muted"><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></footer>');
+      '<p class="nonet" role="status">' + t('noNet') + '</p><main class="wrap ' + (cls || '') + '">' + body + '</main>' + (cls === 'stand' ? '' : '<footer class="foot wrap small muted"><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></footer>');
     var l = document.getElementById('lang'); l.value = S.lang; l.onchange = function () { S.lang = l.value; Store.settings(); route(true); };
     document.getElementById('theme').onclick = function () { S.theme = S.theme === 'dark' ? 'light' : 'dark'; Store.settings(); route(true); };
     var on = app.querySelector('.tabs .on'); if (on && on.offsetLeft > innerWidth * .4) on.parentNode.scrollLeft = on.offsetLeft - innerWidth * .3;
@@ -35,6 +35,7 @@
   function text(url) { return fetch(url + '?v=' + V).then(function (r) { if (!r.ok) throw new Error(url); return r.text(); }); }
   // course exercises come as events; full engravings and library pieces as MusicXML
   function openEx(ex, i) {
+    if (ex.xmlText) return XmlScore.open(ex.xmlText, ex, i).then(function (e) { e.own = true; return e; });
     if (!ex.xml) return Promise.resolve(Music.normalize(ex.id, ex, i));
     return text(ex.xml).then(function (x) { return XmlScore.open(x, ex, i); }).then(function (e) { ['credit', 'license', 'licenseUrl', 'where', 'audio'].forEach(function (k) { e[k] = ex[k]; }); return e; });
   }
@@ -170,12 +171,12 @@
       cleanup.push(function () { clearInterval(iv); document.body.classList.remove('guiding'); });
       // the piece to record in this session: the last step that has one
       var toRec = s.steps.filter(function (x) { return x.exercise; }).map(function (x) { return x.exercise; }).pop() || (s.exercises || []).slice(-1)[0];
-      function finish() {
-        if (toRec && !Day.has(i.id + '/' + toRec) && !Day.has('nomic')) {
+      function finish(skip) {
+        if (toRec && !Day.has(i.id + '/' + toRec) && !skip) {
           stopSound(); g = null; paint(); draw(); Clock.set(false);
-          dialog('<h2>' + t('oneLeft') + '</h2><p>' + t('oneLeftText', { n: esc(L(ex[toRec].title)) }) + '</p><div class="row center"><button class="btn primary" data-r>● ' + t('goRecord') + '</button><button class="btn" data-n>' + t('noMic') + '</button></div><p class="small muted">' + t('noMicNote') + '</p>');
+          dialog('<h2>' + t('oneLeft') + '</h2><p>' + t('oneLeftText', { n: esc(L(ex[toRec].title)) }) + '</p><div class="row center"><button class="btn primary" data-r>● ' + t('goRecord') + '</button>' + MicPick.button('') + '</div><div class="row center"><button class="btn ghost" data-n>' + t('noRecFin') + '</button></div><p class="small muted">' + t('noRecFinN') + '</p>');
           modal.querySelector('[data-r]').onclick = function () { modal.innerHTML = ''; for (var z = li.length - 1; z >= 0; z--) if (s.steps[z].exercise === toRec) { open(z, true); li[z].scrollIntoView({ block: 'start', behavior: 'smooth' }); return; } };
-          modal.querySelector('[data-n]').onclick = function () { Day.mark('nomic'); modal.innerHTML = ''; finish(); };
+          modal.querySelector('[data-n]').onclick = function () { modal.innerHTML = ''; finish(true); };
           return;
         }
         if (!toRec) Day.mark('norec'); s.steps.forEach(function (x, q) { if (!tick(q)) P.checks[ck(q)] = { on: true, t: Date.now() }; }); g = null; Clock.set(false); draw();
@@ -190,7 +191,7 @@
         if (modal.querySelector('[data-rep]')) modal.querySelector('[data-rep]').onclick = function () { P.focus[i.id] = { w: n, s: k, t: Date.now() }; Store.progress(); this.classList.add('primary'); this.textContent = '✓ ' + t('aRepeatOk'); };
         $('#fin').textContent = t('again');
       }
-      $('#fin').onclick = finish;
+      $('#fin').onclick = function () { finish(); };
     });
   }
   window.dialog = dialog;
@@ -207,10 +208,11 @@
         var ks = Object.keys(lv).map(Number), mine = ks.filter(function (n) { return n >= a && n <= b; }), rest = ks.filter(function (n) { return n < a || n > b; });
         return mine.map(one).join('') + (rest.length ? '<details class="more"><summary>' + t('otherSheets') + '</summary>' + rest.map(one).join('') + '</details>' : '');
       }
-      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p></div>' + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + Object.keys(by).map(function (w) { return '<h3 class="phase">' + t('week', { n: w }) + '</h3><div class="plist">' + by[w].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>♪ ' + esc(L(p.title)) + '</b><span class="muted small">' + p.bars + ' ' + t('bars').toLowerCase() + ' · ' + p.bpm + ' bpm</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; }).join(''));
+      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p></div><section id="own"></section>' + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + Object.keys(by).map(function (w) { return '<h3 class="phase">' + t('week', { n: w }) + '</h3><div class="plist">' + by[w].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>♪ ' + esc(L(p.title)) + '</b><span class="muted small">' + p.bars + ' ' + t('bars').toLowerCase() + ' · ' + p.bpm + ' bpm</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; }).join('')); App.own.block($('#own'), i);
     });
   }
   function pPlay(i, id, fx) {
+    if (/^mine-/.test(id)) return App.own.play(i, id);
     return Promise.all([pieces(i).catch(function () { return {}; }), sheets(i)]).then(function (r) {
       var m = r[0]; r[1].forEach(function (x) { m[x.id] = x; });
       if (!m[id]) return pMissing();
@@ -240,7 +242,7 @@
       app.querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('near', +b.dataset.m === target); });
     });
     cleanup.push(mic.stop);
-    mb.onclick = function () { if (mic.on) { mic.stop(); keepAwake(false); mb.textContent = t('micOn'); return; } mic.start().then(function () { mb.textContent = t('micOff'); keepAwake(true); }).catch(function () { msg.textContent = t('micErr'); }); };
+    mb.onclick = function () { if (mic.on) { mic.stop(); keepAwake(false); mb.textContent = t('micOn'); return; } mic.start().then(function () { mb.textContent = t('micOff'); keepAwake(true); }).catch(function (e) { MicPick.open(e); msg.textContent = t('micErr'); }); };
     app.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { var m = +b.dataset.m, off = fix === m; fix = off ? null : m; hist = []; app.querySelectorAll('[data-m]').forEach(function (z) { z.classList.toggle('primary', !off && z === b); }); if (!off) { tn.textContent = Music.nameOf(m); Music.playNote(i.samples, m, 2.8); } }; });
   }
   function pMetro(i) {
@@ -311,5 +313,5 @@
     namer: function (l) { var m = {}; l.forEach(function (x) { x[1].pieces.concat(x[2]).forEach(function (p) { m[x[0].id + '/' + p.id] = L(p.title); }); }); return function (k) { return m[k] || (P.grades[k] || {}).name || k.split('/').pop(); }; }
   };
   addEventListener('hashchange', route); addEventListener('DOMContentLoaded', route);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hash === '#sw')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
 })();

@@ -25,7 +25,7 @@
       '<div class="ctl"><button class="btn primary play">▶ ' + t('playBtn') + '</button>' +
       '<span class="spd"><button class="btn icon" data-s="-5" aria-label="' + t('slower') + '">−</button><output></output><button class="btn icon" data-s="5" aria-label="' + t('faster') + '">+</button></span>' +
       (ex.chords ? '<label class="barsel">' + t('sound') + ' <select data-snd><option value="backing">' + t('sBack') + '</option><option value="all">' + t('sAll') + '</option><option value="none">' + t('sNone') + '</option></select></label>' : '') +
-      '<button class="btn own">' + t('ownPace') + '</button><button class="btn recb">● ' + t('recGrade') + '</button><button class="btn ghost more" aria-expanded="false">' + t('options') + '</button></div>' +
+      '<button class="btn own">' + t('ownPace') + '</button><button class="btn recb">● ' + t('recGrade') + '</button>' + MicPick.button('ghost') + '<button class="btn ghost more" aria-expanded="false">' + t('options') + '</button></div>' +
       '<div class="opts" hidden>' + opt('loop') + opt('trainer') + opt('click') + (ex.osmd ? '<span class="barsel">' + t('size') + ' <button class="btn icon" data-z="-.1" aria-label="' + t('smaller') + '">−</button><button class="btn icon" data-z=".1" aria-label="' + t('larger') + '">+</button></span>' : opt('names', names)) + (!ex.osmd && inst.view === 'fretboard' ? opt('staff', staff) : '') +
       (ex.bars > 1 ? '<span class="barsel">' + t('bars') + ' <select data-b="from" aria-label="' + t('bars') + '">' + bars + '</select> ' + t('to') + ' <select data-b="to" aria-label="' + t('to') + '">' + bars + '</select></span>' : '') +
       (ex.audio ? '<a class="small" href="content/' + inst.id + '/' + esc(ex.audio) + '" download>' + t('mp3') + '</a>' : '') + '<p class="muted small">' + t('trainerTip') + '. ' + t('tapNote') + '</p></div>' + (ex.credit ? '<p class="credit small muted">' + (ex.where ? esc(ex.where) + ' ' : '') + esc(L(ex.credit)) + (ex.licenseUrl ? ' <a target="_blank" rel="license noopener" href="' + esc(ex.licenseUrl) + '">' + esc(ex.license) + '</a>' : '') + '</p>' : '') + '<div class="result" aria-live="polite"></div><div class="takes"></div>';
@@ -142,7 +142,7 @@
         if (want.some(same) && (wait.armed || !prev.some(same))) { if (++wait.hits >= 2) { wait.armed = false; wait.floor = rms; next(); } } else wait.hits = 0;
       });
       status.textContent = t('waitText');
-      mic.start().then(function () { if (wait) show(); }).catch(function () { endWait(); status.textContent = t('micErr'); });
+      mic.start().then(function () { if (wait) show(); }).catch(function (e) { endWait(); status.textContent = t('micErr'); MicPick.open(e); });
     };
 
     // sight-reading: the sound stays off until the first try
@@ -160,14 +160,14 @@
     }
     recB.onclick = function () {
       if (rec) return rec.stop(); if (busy) return;
-      if (!window.MediaRecorder || !navigator.mediaDevices) { status.textContent = t('micErr'); return; }
+      if (!window.MediaRecorder || !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
       player.stop(); endWait(); claim(); busy = true; result.innerHTML = ''; mark(null); Music.audio();
       // the count-in clicks, then the app stays silent so that only the player is heard
       var was = { sound: opts.sound, click: opts.click, loop: opts.loop, trainer: opts.trainer }, range = [opts.from, opts.to];
       function restore() { for (var k in was) opts[k] = was[k]; }
       Grade.load().catch(function () {});
       Music.setMic(true);
-      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (st) {
+      MicPick.stream().then(function (st) {
         var chunks = [], mr = new MediaRecorder(st, { audioBitsPerSecond: 64000 }), me = rec = { t0: performance.now(), from: null, stop: function () { if (mr.state !== 'inactive') mr.stop(); } }, limit;
         busy = false;
         mr.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
@@ -182,7 +182,7 @@
           Takes.add(take).then(function (id) { take.id = id; }).catch(function () {}).then(function () { takes(); if (host.isConnected) grade(take); });
         };
         mr.start(); limit = setTimeout(me.stop, 12 * 60000); recB.textContent = '■ ' + t('recStop'); recB.classList.add('danger'); playB.disabled = ownB.disabled = true;
-      }).catch(function () { busy = false; rec = null; restore(); Music.setMic(false); keepAwake(false); status.textContent = t('micErr'); });
+      }).catch(function (e) { busy = false; rec = null; restore(); Music.setMic(false); keepAwake(false); status.textContent = t('micErr'); MicPick.open(e); });
     };
     function grade(take) {
       if (busy || rec) return; busy = true; mark(null);

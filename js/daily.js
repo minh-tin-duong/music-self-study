@@ -69,7 +69,7 @@
   }
   function dayText(p, d, names) {
     var st = Day.state(d, p), l = (p.log[d] || {}).i || {}, g = dayGrades(p, d);
-    return '<b>' + esc(nice(d)) + '</b>: ' + t('st_' + st) + '. ' + t('minOf', { a: mm(Day.secs(d, p)), b: Day.goal(p).min }) + '. ' + (Day.recs(d, p) ? t('recMade') : l.nomic ? t('noMicDay') : l.norec ? t('noRecNeeded') : t('recNone')) + (g.length ? '<br>' + g.map(function (x) { return esc(names(x.k)) + ' <b>' + x.n + '</b>'; }).join(' · ') : '');
+    return '<b>' + esc(nice(d)) + '</b>: ' + t('st_' + st) + '. ' + t('minOf', { a: mm(Day.secs(d, p)), b: Day.goal(p).min }) + '. ' + (Day.recs(d, p) ? t('recMade') : l.norec ? t('noRecNeeded') : t('recNone')) + (g.length ? '<br>' + g.map(function (x) { return esc(names(x.k)) + ' <b>' + x.n + '</b>'; }).join(' · ') : '');
   }
   window.Calendar = {
     text: dayText, grades: dayGrades,
@@ -95,7 +95,7 @@
   function page(i) {
     return Promise.all([A.indexOf(i), A.sheets(i)]).then(function (r) {
       var ix = r[0], lib = r[1], names = A.namer([[i, ix, lib]]), byId = {}; ix.pieces.concat(lib).forEach(function (p) { byId[p.id] = p; });
-      A.frame(i, 'daily', '<div id="dp"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '17:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card"><h3>' + t('goalT') + '</h3><p>' + t('goalIs', { a: Day.goal().min, b: Day.goal().days }) + '</p><a class="btn sm" href="#/settings">' + t('changeB') + '</a></div></div></div>');
+      A.frame(i, 'daily', '<div id="dp"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card"><h3>' + t('goalT') + '</h3><p>' + t('goalIs', { a: Day.goal().min, b: Day.goal().days }) + '</p><a class="btn sm" href="#/settings">' + t('changeB') + '</a></div></div></div>');
       var redraw = Calendar.mount($('#cal'), P, names);
       function draw() {
         var items = plan(i, ix, lib), day = Store.day(), secs = Day.secs(), goal = Day.goal().min, rec = Day.recs(), st = Day.state(day), l = (P.log[day] || {}).i || {}, first = true;
@@ -107,17 +107,16 @@
           return '<li class="card pl' + (d ? ' ok' : '') + '"><span class="num">' + (d ? '✓' : '') + '</span><span class="grow"><b>' + esc(title) + '</b><small class="muted">' + esc(sub) + ' · ' + t('min', { n: x.min }) + '</small>' + stars + '</span><a class="btn' + (go ? ' primary' : '') + '" href="' + u + '">' + t(d ? 'open' : go ? (secs ? 'cont' : 'startS') : 'open') + '</a></li>';
         }).join('');
         var recKey = null; items.slice().reverse().forEach(function (x) { if (recKey) return; if (!x.w) recKey = x.id; else { var s = ix.weeks.filter(function (w) { return w.week === x.w; })[0]; recKey = s && (s.sessions[x.s - 1] || { exercises: [] }).exercises.slice(-1)[0]; } });
-        var recOk = rec || l.norec || l.nomic, all = items.length && items.every(done), nx = all && A.nextOf(i, ix);
-        $('#dp').innerHTML = '<div class="hero"><h4>' + esc(nice(day)) + '</h4><h1>' + (st === 'full' ? t('dayDone') : t('daily')) + '</h1></div><div class="card today' + (st === 'full' ? ' full' : '') + '"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + mm(secs) + '"><i style="width:' + Math.min(100, secs / goal / .6) + '%"></i></div><ul class="need"><li class="' + (secs >= goal * 57 ? 'ok' : '') + '">' + t('minOf', { a: mm(secs), b: goal }) + '</li><li class="' + (recOk ? 'ok' : '') + '">' + (rec ? t('recMade') : l.nomic ? t('noMicDay') : l.norec ? t('noRecNeeded') : t('recTodo')) + '</li></ul>' +
-          (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">● ' + t('goRecord') + '</a> ' : '') + (!recOk ? '<button class="btn sm ghost" id="nomic">' + t('noMic') + '</button>' : '') + '</div>' +
+        var recOk = rec || l.norec, all = items.length && items.every(done), nx = all && A.nextOf(i, ix);
+        $('#dp').innerHTML = '<div class="hero"><h4>' + esc(nice(day)) + '</h4><h1>' + (st === 'full' ? t('dayDone') : t('daily')) + '</h1></div><div class="card today' + (st === 'full' ? ' full' : '') + '"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + mm(secs) + '"><i style="width:' + Math.min(100, secs / goal / .6) + '%"></i></div><ul class="need"><li class="' + (secs >= goal * 57 ? 'ok' : '') + '">' + t('minOf', { a: mm(secs), b: goal }) + '</li><li class="' + (recOk ? 'ok' : '') + '">' + (rec ? t('recMade') : l.norec ? t('noRecNeeded') : t('recTodo')) + '</li></ul>' +
+          (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">● ' + t('goRecord') + '</a> ' : '') + (!recOk ? MicPick.button() : '') + '</div>' +
           posture(i) + '<h2>' + t('todayPlan') + '</h2>' + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + ': ' + esc(L(nx.d.title)) + '</a></p>' : '');
-        var nm = $('#nomic'); if (nm) nm.onclick = function () { if (!nm.dataset.sure) { nm.dataset.sure = 1; nm.textContent = t('noMicSure'); return; } Day.mark('nomic'); draw(); redraw(); };
         var pb = $('#post'); if (pb) pb.ontoggle = function () { postOpen = pb.open; };
         Notes.show($('#dp'), draw);
       }
       draw(); var iv = setInterval(function () { if (!document.hidden && $('#dp') && (Clock.on || isPractising())) draw(); }, 10000); A.cleanup.push(function () { clearInterval(iv); });
       $('#ics').onclick = function () {
-        var v = $('#rt').value || '17:00', d = Store.day().replace(/-/g, ''), z = function (x) { return x.replace(/([,;\\])/g, '\\$1'); }; S.remind = v; Store.settings();
+        var v = $('#rt').value || '21:00', d = Store.day().replace(/-/g, ''), z = function (x) { return x.replace(/([,;\\])/g, '\\$1'); }; S.remind = v; Store.settings();
         var goal = Day.goal(), end = new Date(2000, 0, 1, +v.slice(0, 2), +v.slice(3) + goal.min), hh = function (n) { return ('0' + n).slice(-2); }, dayRoll = end.getDate() > 1;
         var e = (dayRoll ? '2359' : hh(end.getHours()) + hh(end.getMinutes())) + '00';
         var x = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Music Self-Study//EN', 'BEGIN:VEVENT', 'UID:' + S.device + '-' + S.who + '@music-self-study', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + d + 'T' + v.replace(':', '') + '00', 'DTEND:' + d + 'T' + e, 'RRULE:FREQ=DAILY', 'SUMMARY:' + z(t('remindTitle')), 'DESCRIPTION:' + z(location.origin + location.pathname + '#/' + i.id), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + z(t('remindTitle')), 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');

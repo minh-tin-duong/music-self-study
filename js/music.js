@@ -320,7 +320,7 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
     this.start = function () {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('unsupported'));
       self.want = true; micOn = true; audio();
-      return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (s) {
+      return window.MicPick.stream().then(function (s) {
         if (!self.want) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
         audio(); stream = s; node = ctx.createMediaStreamSource(s); an = ctx.createAnalyser(); an.fftSize = 4096; node.connect(an); d = new Float32Array(an.fftSize); self.on = true;
         var f = function () {
