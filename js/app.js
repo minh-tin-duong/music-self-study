@@ -201,18 +201,13 @@
   function dialog(html) { modal.innerHTML = '<div class="veil"><div class="dlg" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div></div>'; modal.querySelector('.dlg').focus(); modal.firstChild.onclick = function (e) { if (e.target === modal.firstChild || (e.target.closest && e.target.closest('a:not(.stay)'))) modal.innerHTML = ''; }; }
   addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.innerHTML = ''; });
 
-  function composer(x) { return S.lang !== 'vi' ? x : ({ Traditional: 'Dân ca' }[x] || x.replace('formerly attributed to', 'trước đây cho là của').replace('Anonymous (Notebook for Anna Magdalena Bach)', 'Khuyết danh (Tập nhạc cho Anna Magdalena Bach)')); }
   function pPieces(i) {
     return Promise.all([indexOf(i), sheets(i)]).then(function (r) {
       var ix = r[0], lib = r[1], by = {}, lv = {}; ix.pieces.forEach(function (p) { (by[p.week] = by[p.week] || []).push(p); });
       lib.forEach(function (p) { (lv[p.level] = lv[p.level] || []).push(p); });
       function best(id) { var g = P.grades[i.id + '/' + id]; return g ? '<span class="tag ok">' + g.best + '/100</span>' : ''; }
       function libHtml() {
-<<<<<<< Updated upstream
         var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>♪ ' + esc(L(p.title)) + '</b><span class="muted small">' + esc(L(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
-=======
-        var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>♪ ' + esc(L(p.title)) + '</b><span class="muted small">' + esc(composer(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
->>>>>>> Stashed changes
         var ks = Object.keys(lv).map(Number), mine = ks.filter(function (n) { return n >= a && n <= b; }), rest = ks.filter(function (n) { return n < a || n > b; });
         return mine.map(one).join('') + (rest.length ? '<details class="more"><summary>' + t('otherSheets') + '</summary>' + rest.map(one).join('') + '</details>' : '');
       }
