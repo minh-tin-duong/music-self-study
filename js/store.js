@@ -73,15 +73,15 @@
   function sum(o) { var n = 0; for (var k in o || {}) n += o[k]; return n; }
   function entry(d) { var l = P.log[d] = P.log[d] || {}; l.s = l.s || {}; l.r = l.r || {}; l.i = l.i || {}; return l; }
   window.Day = {
-    goal: function (p) { p = p || P; return { min: p.set.min || 10, days: p.set.days || 4 }; },
+    goal: function (p) { p = p || P; var f = Day.def || { min: 10, days: 7 }; return { min: p.set.min || f.min, days: p.set.days || f.days }; },
     secs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).s); },
     recs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).r); },
     has: function (item, d) { return !!((P.log[d || Store.day()] || {}).i || {})[item]; },
     tick: function (n) { var l = entry(Store.day()), was = l.s[S.device] || 0; l.s[S.device] = was + n; if (Math.floor(was / 60) !== Math.floor((was + n) / 60)) Store.progress(); else if ((was + n) % 10 === 0) Store.progress(true); },
     mark: function (item) { entry(Store.day()).i[item] = 1; Store.progress(); },
     recorded: function (item) { var l = entry(Store.day()); l.r[S.device] = (l.r[S.device] || 0) + 1; if (item) l.i[item] = 1; Store.progress(); },
-    // full: the time goal and a recording; "norec" is set when the day's lesson had nothing to record
-    state: function (d, p) { var s = Day.secs(d, p), l = (p || P).log[d] || {}; if (s >= Day.goal(p).min * 57 && (Day.recs(d, p) || (l.i || {}).norec)) return 'full'; return s >= 60 || Day.recs(d, p) ? 'part' : 'none'; }
+    // full: the time goal and a recording; "norec": the lesson had nothing to record; "nomic": the learner said that the microphone was not available
+    state: function (d, p) { var s = Day.secs(d, p), l = (p || P).log[d] || {}; if (s >= Day.goal(p).min * 57 && (Day.recs(d, p) || (l.i || {}).norec || (l.i || {}).nomic)) return 'full'; return s >= 60 || Day.recs(d, p) ? 'part' : 'none'; }
   };
 
   var dbp;

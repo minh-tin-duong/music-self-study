@@ -35,7 +35,7 @@ for f in sorted((src / 'content').glob('week-*.json')):
         audio |= {t['audio'] for t in s['steps'] if t.get('audio')}
     dump(out / f.name, w)
     weeks[w['week']] = {'week': w['week'], 'phase': w['phase'], 'title': w['title'], 'goal': w['goal'], 'ready': True,
-                        'sessions': [{'title': s['title'], 'minutes': s['minutes'], 'exercises': s.get('exercises', [])} for s in w['sessions']]}
+                        'sessions': [{'title': s['title'], 'minutes': s['minutes'], 'exercises': s.get('exercises', []), 'blocks': len(s['steps'])} for s in w['sessions']]}
 outline = src / 'outline.json'
 if outline.exists():
     o = json.loads(outline.read_text(encoding='utf-8'))
@@ -57,7 +57,7 @@ for e in exs:                                                           # full e
     d = out / e['musicxml']; d.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(src / e['musicxml'], d); del e['events']
 dump(out / 'exercises.json', exs)
 credits = o.get('credits') if outline.exists() and isinstance(o, dict) else None
-dump(out / 'index.json', {'credits': credits or [], 'weeks': [weeks[k] for k in sorted(weeks)], 'pieces': [{'id': e['id'], 'week': e['week'], 'title': e['title'], 'bars': e['bars'], 'bpm': e['bpm']} for e in exs]})
+dump(out / 'index.json', {'credits': credits or [], 'weeks': [weeks[k] for k in sorted(weeks)], 'pieces': [{'id': e['id'], 'week': e['week'], 'title': e['title'], 'bars': e['bars'], 'bpm': e['bpm'], 'kind': e.get('kind', 'piece')} for e in exs]})
 
 v = time.strftime('%Y%m%d%H%M%S')
 for name in ('index.html', 'sw.js'):
