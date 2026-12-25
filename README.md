@@ -8,7 +8,7 @@ Plain HTML, CSS and JavaScript, with no build step. Open it with any static serv
 
 - `js/instruments.js`: the list of instruments. Adding one (for example violin) starts here.
 - `js/music.js`: draws sheet music, tablature, fretboard and keyboard from the exercise events, and plays them.
-- `js/practice.js`: the practice panel. `js/app.js`: pages. `js/store.js`: progress. `js/texts.js`: interface words in both languages.
+- `js/practice.js`: the practice panel. `js/grade.js`: grades a recording. `js/xmlscore.js`: full pieces from MusicXML. `js/app.js`: pages. `js/store.js`: progress. `js/texts.js`: interface words in both languages.
 - `content/<instrument>/`: lessons. Refresh them with `python3 tools/import_course.py <course folder> <instrument>`.
 
 ## Credits and license
@@ -16,5 +16,7 @@ Plain HTML, CSS and JavaScript, with no build step. Open it with any static serv
 - Guitar and piano note samples: FluidR3 GM soundfont, via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), CC BY 3.0.
 - Piano recordings in `content/piano/audio`: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0, trimmed and retuned to nearby notes.
 - Music symbols: [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, SIL Open Font License 1.1.
+- Listening model for grades: [Basic Pitch](https://github.com/spotify/basic-pitch-ts) by Spotify, Apache 2.0, running on [TensorFlow.js](https://github.com/tensorflow/tfjs), Apache 2.0. It runs in the browser; recordings are never uploaded.
+- Full pieces are engraved by [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay), BSD 3-Clause. PDF files are shown with [PDF.js](https://github.com/mozilla/pdf.js), Apache 2.0. QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT.
 - Lesson videos are embedded from their creators' YouTube channels and are not part of this repository.
 - Tunes are traditional or in the public domain. App code and lesson text © 2026 Minh Tin Duong.

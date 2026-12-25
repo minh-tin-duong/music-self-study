@@ -1,0 +1,68 @@
+/* Full pieces and the learner's own MusicXML files: engraved with OpenSheetMusicDisplay, with the notes read out for
+   playback and grading. Repeats are played once, and grace notes are shown but not played. */
+(function () {
+  'use strict';
+  var V = (document.currentScript.src.match(/v=([^&]+)/) || [0, '1'])[1], lib;
+  window.loadScript = function (src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src + '?v=' + V; s.onload = ok; s.onerror = function () { s.remove(); no(new Error(src)); }; document.head.appendChild(s); }); };
+  function load() { return lib || (lib = loadScript('vendor/osmd/osmd.js').catch(function (e) { lib = null; throw e; })); }
+  // string, fret and finger numbers, by bar, beat and pitch
+  function hints(xml) {
+    var doc = new DOMParser().parseFromString(xml, 'application/xml'), out = {}, part = doc.querySelector('part'); if (!part) return out;
+    var num = function (el, q, d) { var x = el.querySelector(q); return x ? +x.textContent : d; }, div = 1;
+    [].forEach.call(part.querySelectorAll(':scope > measure'), function (m, b) {
+      var at = 0, last = 0;
+      [].forEach.call(m.children, function (c) {
+        if (c.tagName === 'attributes') div = num(c, 'divisions', div);
+        if (c.tagName === 'backup') at -= num(c, 'duration', 0) / div;
+        if (c.tagName === 'forward') at += num(c, 'duration', 0) / div;
+        if (c.tagName !== 'note' || c.querySelector('grace')) return;
+        var d = num(c, 'duration', 0) / div, st = c.querySelector('chord') ? last : at, p = c.querySelector('pitch');
+        if (p) {
+          var midi = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[p.querySelector('step').textContent] + num(p, 'alter', 0) + 12 * (num(p, 'octave', 4) + 1), h = {}, f = c.querySelector('fingering');
+          h.pitch = p.querySelector('step').textContent + (num(p, 'alter', 0) > 0 ? '#' : num(p, 'alter', 0) < 0 ? 'b' : '');
+          if (f && /^\d/.test(f.textContent)) h.finger = +f.textContent[0]; if (c.querySelector('technical string')) { h.string = num(c, 'technical string'); h.fret = num(c, 'technical fret', 0); }
+          out[b + '|' + st.toFixed(2) + '|' + midi] = h;
+        }
+        if (!c.querySelector('chord')) { last = at; at += d; }
+      });
+    });
+    return out;
+  }
+  window.XmlScore = {
+    open: function (xml, meta, inst) {
+      return load().then(function () {
+        var box = document.createElement('div'); box.className = 'osmd';
+        var o = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawCredits: false, drawingParameters: 'compacttight', followCursor: false });
+        return o.load(xml).then(function () {
+          var ms = o.Sheet.SourceMeasures, tech = typeof xml === 'string' && xml.indexOf('<') >= 0 && xml.slice(0, 2) !== 'PK' ? hints(xml) : {}, recs = [], byNote = new Map(), at = 0, barAt = [];
+          ms.forEach(function (m, b) {
+            barAt.push(at); var len = m.Duration.RealValue * 4;
+            m.VerticalSourceStaffEntryContainers.forEach(function (c) { c.StaffEntries.forEach(function (se) { if (se) se.VoiceEntries.forEach(function (v) {
+              if (v.IsGrace) return;
+              v.Notes.forEach(function (n) {
+                if (n.isRest() || n.IsCueNote) return;
+                var beat = v.Timestamp.RealValue * 4, midi = n.halfTone + 12, dur = n.Length.RealValue * 4, tie = n.NoteTie;
+                if (tie && tie.StartNote !== n && byNote.get(tie.StartNote)) { var r0 = byNote.get(tie.StartNote); r0.dur += dur; byNote.set(n, r0); return; }
+                var h = tech[b + '|' + beat.toFixed(2) + '|' + midi] || {}, r = { start: at + beat, midi: midi, dur: dur, lh: h.finger, pitch: h.pitch || '', rh: '', src: n, hand: n.ParentStaff && n.ParentStaff.idInMusicSheet > 0 ? 'L' : 'R' };
+                if (h.string) { r.string = h.string; r.fret = h.fret; } byNote.set(n, r); recs.push(r);
+              });
+            }); }); });
+            at += len;
+          });
+          barAt.push(at); recs.sort(function (a, b) { return a.start - b.start || a.midi - b.midi; });
+          if (!recs.length) throw new Error('no notes');
+          var ev = []; recs.forEach(function (r) { var e = ev[ev.length - 1]; if (!e || r.start - e.start > .01) ev.push(e = { start: r.start, notes: [] }); if (!e.notes.some(function (n) { return n.midi === r.midi; })) e.notes.push(r); });
+          ev.forEach(function (e) { e.dur = Math.min.apply(null, e.notes.map(function (n) { return n.dur; })); });
+          var ts = ms[Math.min(1, ms.length - 1)].ActiveTimeSignature, unit = ts && ts.Denominator >= 8 ? .5 : 1, full = ts ? ts.RealValue * 4 : 4, pick = barAt[1] < full - .01 && ms.length > 1;
+          var frets = inst.view === 'fretboard' && recs.every(function (r) { return r.string; });
+          return { id: meta.id, title: meta.title, bpm: meta.bpm || Math.round(o.Sheet.DefaultStartTempoInBpm) || 72, bpb: full, unit: unit, count: full, firstBar: meta.firstBar || (pick ? 0 : 1), bars: ms.length, barAt: barAt, events: ev, view: inst.view === 'fretboard' && !frets ? 'none' : inst.view, sound: inst.samples, credit: meta.credit, osmd: o, box: box };
+        });
+      });
+    },
+    // draw into the page and mark each note's drawing with its event number
+    draw: function (ex, host, zoom) {
+      host.replaceChildren(ex.box); ex.osmd.zoom = zoom; ex.osmd.render();
+      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { try { var g = ex.osmd.EngravingRules.GNote(n.src), el = g && g.getSVGGElement && g.getSVGGElement(); if (el) { el.classList.add('ev'); el.dataset.i = i; } } catch (err) { /* a note without a drawing */ } }); });
+    }
+  };
+})();

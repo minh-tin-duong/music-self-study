@@ -33,8 +33,10 @@
       return o;
     }).sort(function (a, b) { return a.start - b.start; });
     var bars = x.bars || Math.ceil(Math.max.apply(null, ev.map(function (e) { return e.start + e.dur; })) / bpb);
-    return { id: id, view: inst.view, sound: inst.samples, title: x.title, note: x.note, bpm: x.bpm || 60, bpb: bpb, firstBar: x.firstBar || 1, bars: bars, audio: x.audio, range: x.range, ring: !!x.ring, chords: x.chords, week: x.week, events: ev };
+    return { id: id, view: inst.view, sound: inst.samples, title: x.title, note: x.note, bpm: x.bpm || 60, bpb: bpb, firstBar: x.firstBar || 1, bars: bars, unit: 1, barAt: Array.apply(null, { length: bars + 1 }).map(function (_, k) { return k * bpb; }), back: x.back, audio: x.audio, range: x.range, ring: !!x.ring, chords: x.chords, week: x.week, events: ev };
   }
+
+  function barOf(ex, beat) { var b = 0; while (b < ex.bars - 1 && ex.barAt[b + 1] <= beat + 1e-6) b++; return b; }
 
   // ------------------------------------------------------------------ staff + tablature
   var SP = 9, TS = 14, K = SP * 4 / 1000;
@@ -235,6 +237,7 @@
   // Backing chords by name: bass first, then the chord. "DG" is two beats of each.
   var CHORDS = { G: [43, 50, 55, 59], D: [50, 57, 62, 66], C: [48, 52, 55, 60], A: [45, 52, 57, 61], E: [40, 47, 52, 56], F: [41, 48, 53, 57], Am: [45, 52, 57, 60], Em: [40, 47, 52, 55], Dm: [50, 57, 62, 65] };
   function backing(ex) {
+    if (ex.back) return ex.back;
     var r = [];
     (ex.chords || []).forEach(function (name, bar) {
       var parts = CHORDS[name] ? [name] : (name.match(/[A-G][#b]?m?/g) || []), len = ex.bpb / (parts.length || 1);
@@ -258,21 +261,24 @@
       var back = backing(ex); back.forEach(function (b) { need[b.midi] = 1; });
       return Promise.all(Object.keys(need).map(function (m) { return sample(ex.sound, +m).then(function (s) { need[m] = s; }); })).then(function () {
         if (!self.playing || run !== token) return;
-        var from = opts.from * ex.bpb, len = (opts.to - opts.from + 1) * ex.bpb, ci = ex.bpb;
+        var from = ex.barAt[opts.from], len = ex.barAt[opts.to + 1] - from, unit = ex.unit, ci = ex.count || ex.bpb, clicks = [];
+        for (var c = 0; c < ci - 1e-6; c += unit) clicks.push({ at: c - ci, strong: c === 0 });
+        for (var b = opts.from; b <= opts.to; b++) for (c = 0; ex.barAt[b] + c < ex.barAt[b + 1] - 1e-6; c += unit) clicks.push({ at: ex.barAt[b] + c - from, strong: c === 0, bar: 1 });
         run = { t0: ctx.currentTime + .12, g0: 0, bpm: ex.bpm * opts.speed, next: 0, pass: 0 };
-        var evs = ex.events.map(function (e, i) { return { e: e, i: i, at: e.start - from }; }).filter(function (o) { return o.at > -1e-6 && o.at < len - 1e-6; });
+        var evs = ex.events.map(function (e, i) { return { e: e, i: i, at: e.start - from, hold: Math.max.apply(null, e.notes.map(function (n) { return n.dur; })) }; }).filter(function (o) { return o.at > -1e-6 && o.at < len - 1e-6; });
         var passes = opts.loop ? Infinity : 1, total = ci + passes * len;
         var tick = function () {
           var horizon = now() + .25 * run.bpm / 60, step = .25;
           while (run.next < horizon && run.next < total) {
-            var g = run.next, rel = g - ci, inPass = rel < 0 ? -1 : rel % len;
-            if (rel >= 0 && inPass < 1e-6 && rel > 0) { run.pass++; if (opts.trainer && opts.speed < 1) { opts.speed = Math.min(1, Math.round((opts.speed + .05) * 100) / 100); rebase(g, ex.bpm * opts.speed); cb.speed && cb.speed(opts.speed); } }
-            if (Math.abs(g - Math.round(g)) < 1e-6 && (rel < 0 || opts.click)) click(T(g), rel < 0 ? g === 0 : Math.round(rel) % ex.bpb === 0);
+            var g = run.next, rel = g - ci, inPass = rel < 0 ? rel : rel - Math.floor(rel / len + 1e-9) * len;
+            var w = Math.min(step, rel < 0 ? -rel : len - inPass); if (w < 1e-6) w = step;
+            if (rel > 1e-6 && inPass < 1e-6) { run.pass++; if (opts.trainer && opts.speed < 1) { opts.speed = Math.min(1, Math.round((opts.speed + .05) * 100) / 100); rebase(g, ex.bpm * opts.speed); cb.speed && cb.speed(opts.speed); } }
+clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1e-6 && (!k.bar || opts.click) && (rel < 0) === !k.bar) click(T(g + k.at - inPass), k.strong); });
             if (rel >= 0 && opts.sound !== 'none') {
-              if (opts.sound !== 'backing') evs.forEach(function (o) { if (o.at >= inPass - 1e-6 && o.at < inPass + step - 1e-6) o.e.notes.forEach(function (n) { var d = ex.ring ? Math.max(n.dur, ex.bpb - (o.at % ex.bpb)) : n.dur; pluck(need[n.midi], T(g + o.at - inPass), d * 60 / run.bpm + .1, o.e.notes.length > 1 ? .75 : 1); }); });
-              back.forEach(function (b) { var at = b.at - from; if (at >= inPass - 1e-6 && at < inPass + step - 1e-6) pluck(need[b.midi], T(g + at - inPass), b.dur * 60 / run.bpm, .4); });
+              if (opts.sound !== 'backing') evs.forEach(function (o) { if (o.at >= inPass - 1e-6 && o.at < inPass + w - 1e-6) o.e.notes.forEach(function (n) { var d = ex.ring ? Math.max(n.dur, ex.bpb - ((o.at + from) % ex.bpb)) : n.dur; pluck(need[n.midi], T(g + o.at - inPass), d * 60 / run.bpm + .1, o.e.notes.length > 1 ? .75 : 1); }); });
+              back.forEach(function (b) { var at = b.at - from; if (at >= inPass - 1e-6 && at < inPass + w - 1e-6) pluck(need[b.midi], T(g + at - inPass), b.dur * 60 / run.bpm, .4); });
             }
-            run.next += step;
+            run.next += w;
           }
           if (now() > total + .2) self.stop(true);
         };
@@ -280,8 +286,8 @@
         var paint = function () {
           if (!self.playing) return;
           var g = now(), rel = g - ci;
-          if (rel < 0) cb.count && cb.count(ci - Math.floor(Math.max(0, g)));
-          else { var p = rel % len, cur = []; evs.forEach(function (o) { if (p >= o.at && p < o.at + o.e.dur) cur.push(o.i); }); cb.at && cb.at(rel < passes * len ? cur : [], from + p); }
+          if (rel < 0) cb.count && cb.count(Math.max(1, Math.ceil(-rel / unit - 1e-6)));
+          else { var p = rel % len, cur = []; evs.forEach(function (o) { if (p >= o.at && p < o.at + Math.max(.2, o.e.dur)) cur.push(o.i); }); cb.at && cb.at(rel < passes * len ? cur : [], from + p, rel); }
           raf = requestAnimationFrame(paint);
         };
         paint();
@@ -328,5 +334,5 @@
     this.stop = function () { self.want = false; self.on = false; micOn = false; clearTimeout(raf); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
   }
 
-  window.Music = { setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, playNote: playNote, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
+  window.Music = { barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, playNote: playNote, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
 })();

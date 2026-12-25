@@ -1,0 +1,90 @@
+/* Grades a recording on this device. A small neural network (Spotify's Basic Pitch, Apache-2.0) turns the sound into
+   notes; the rest compares those notes with the score. Nothing is uploaded. */
+(function () {
+  'use strict';
+  var lib, V = (document.currentScript.src.match(/v=([^&]+)/) || [0, '1'])[1];
+  function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { s.remove(); no(new Error(src)); }; document.head.appendChild(s); }); }
+  function model() {
+    return lib || (lib = script('vendor/basic-pitch/basic-pitch.js?v=' + V).then(function () { var B = window.BasicPitchLib; B.tf.setWasmPaths('vendor/basic-pitch/'); return B.tf.setBackend('wasm').then(function (ok) { return ok || B.tf.setBackend('cpu'); }).then(function () { return B.tf.ready(); }).then(function () { return new B.BasicPitch('vendor/basic-pitch/model.json'); }); }).then(function (bp) { return bp.model.then(function () {
+      // cut the sound into overlapping 2 s windows ourselves: the library's own version fails on the WebAssembly engine
+      var tf = window.BasicPitchLib.tf, W = 43844, LAP = 7680;
+      bp.prepareData = function (d) {
+        var hop = W - LAP, n = Math.ceil((d.length + LAP / 2) / hop), all = new Float32Array(n * W);
+        for (var i = 0; i < n; i++) { var a = i * hop - LAP / 2, from = Math.max(0, a); if (from < d.length) all.set(d.subarray(from, Math.min(d.length, a + W)), i * W + from - a); }
+        return Promise.resolve([tf.tensor3d(all, [n, W, 1], 'float32'), d.length]);
+      };
+      return bp;
+    }); }).catch(function (e) { lib = null; throw e; }));
+  }
+  // any audio -> one channel at the 22050 Hz the model expects, starting at "from" seconds, with even loudness
+  function mono(buf, from) {
+    var secs = Math.max(.1, buf.duration - from), o = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, Math.ceil(secs * 22050), 22050), s = o.createBufferSource();
+    s.buffer = buf; s.connect(o.destination); s.start(0, from);
+    return o.startRendering().then(function (r) { var d = r.getChannelData(0), m = 0, i; for (i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); if (m > .003) for (i = 0; i < d.length; i++) d[i] *= .8 / m; return { data: d, peak: m }; });
+  }
+  function hear(buf, from, progress) {
+    return Promise.all([model(), mono(buf, from || 0)]).then(function (r) {
+      if (r[1].peak < .003) return [];
+      var F = [], O = [];
+      return r[0].evaluateModel(r[1].data, function (f, o) { F.push.apply(F, f); O.push.apply(O, o); }, progress || function () {}).then(function () {
+        var B = window.BasicPitchLib;
+        return B.noteFramesToTime(B.outputToNotesPoly(F, O, .5, .3, 6, true, 1400, 60)).map(function (n) { return { at: n.startTimeSeconds, dur: n.durationSeconds, midi: n.pitchMidi, amp: n.amplitude }; }).sort(function (a, b) { return a.at - b.at || a.midi - b.midi; });
+      });
+    });
+  }
+  function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[a.length >> 1] : 0; }
+
+  /* want: [{beat, midi, i (event), bar}], got: [{at, midi, amp}]. The player may use any tempo and may stop and go on. */
+  function compare(want, got, bpm) {
+    // best overall tempo and start: try pairs of same-pitch notes, count how many notes land near their place
+    var best = { n: -1, spb: 60 / bpm, t0: got.length ? got[0].at : 0 }, r, j, k;
+    var firsts = want.slice(0, 6);
+    for (r = -14; r <= 14; r++) {
+      var spb = 60 / bpm * Math.pow(1.07, r);
+      firsts.forEach(function (w) { got.slice(0, 40).forEach(function (g) {
+        if (g.midi !== w.midi) return; var t0 = g.at - w.beat * spb, n = 0;
+        want.forEach(function (x) { var at = t0 + x.beat * spb, d = 9; for (j = 0; j < got.length; j++) if (got[j].midi === x.midi) d = Math.min(d, Math.abs(got[j].at - at) / spb); if (d < .35) n += 1 - d; });
+        if (n > best.n) best = { n: n, spb: spb, t0: t0 };
+      }); });
+    }
+    // line the two lists up in order; same pitch scores, and being near the expected time breaks ties
+    var N = want.length, M = got.length, D = [], B = [];
+    for (k = 0; k <= N; k++) { D.push(new Float32Array(M + 1)); B.push(new Uint8Array(M + 1)); }
+    for (k = 1; k <= N; k++) for (j = 1; j <= M; j++) {
+      var w = want[k - 1], g = got[j - 1], same = g.midi === w.midi, near = Math.max(0, 1 - Math.abs(g.at - best.t0 - w.beat * best.spb) / best.spb), s = same ? 1 + .4 * near + .1 * g.amp : -9;
+      var m = D[k - 1][j - 1] + s, u = D[k - 1][j], l = D[k][j - 1] - .02;
+      if (m >= u && m >= l) { D[k][j] = m; B[k][j] = 1; } else if (u >= l) { D[k][j] = u; B[k][j] = 2; } else { D[k][j] = l; B[k][j] = 3; }
+    }
+    var hit = new Array(N), used = {}; k = N; j = M;
+    while (k > 0 && j > 0) { if (B[k][j] === 1) { hit[k - 1] = j - 1; used[j - 1] = 1; k--; j--; } else if (B[k][j] === 2) k--; else j--; }
+    // notes struck together may be heard in another order: give the missed ones a second chance beside a matched partner
+    want.forEach(function (w, a) {
+      if (hit[a] != null) return;
+      want.forEach(function (p, b) { if (hit[a] == null && hit[b] != null && Math.abs(p.beat - w.beat) < .01) for (var q = 0; q < M; q++) if (!used[q] && got[q].midi === w.midi && Math.abs(got[q].at - got[hit[b]].at) < .16) { hit[a] = q; used[q] = 1; break; } });
+    });
+    // rhythm: compare each gap between notes with the player's own usual beat
+    var on = []; want.forEach(function (w, a) { if (hit[a] == null) return; var t = got[hit[a]].at, z = on[on.length - 1]; if (z && Math.abs(z.beat - w.beat) < .01) z.at = Math.min(z.at, t); else on.push({ beat: w.beat, at: t, i: w.i }); });
+    var ratios = [], late = {}; for (k = 1; k < on.length; k++) ratios.push((on[k].at - on[k - 1].at) / (on[k].beat - on[k - 1].beat));
+    var beat = median(ratios) || best.spb, good = 0;
+    for (k = 1; k < on.length; k++) { var gap = on[k].beat - on[k - 1].beat, err = (on[k].at - on[k - 1].at) / beat - gap; if (Math.abs(err) <= Math.max(.25, .12 * gap)) good++; else late[on[k].i] = err > 0 ? 'late' : 'early'; }
+    // sounds that belong to no note: skip quiet ones, and overtones or echoes of notes that were right
+    var t0 = on.length ? on[0].at - .3 : 0, t1 = on.length ? on[on.length - 1].at + beat : 0, extra = got.filter(function (g, q) {
+      if (used[q] || g.amp < .42 || g.dur < .09 || g.at < t0 || g.at > t1) return false;
+      return !got.some(function (h, z) { var d = Math.abs(g.midi - h.midi); return used[z] && h.at < g.at + .08 && h.at + h.dur > g.at - .3 && (d % 12 === 0 || d === 19 || d === 28); });
+    }).length;
+    var right = hit.filter(function (x) { return x != null; }).length, bars = {}, state = {};
+    want.forEach(function (w, a) { var b = bars[w.bar] = bars[w.bar] || { ok: 0, n: 0 }; b.n++; if (hit[a] != null) b.ok++; if (hit[a] == null) state[w.i] = 'miss'; else if (!state[w.i]) state[w.i] = late[w.i] || 'ok'; });
+    Object.keys(late).forEach(function (i) { var w = want.filter(function (x) { return x.i === +i; })[0]; bars[w.bar].ok -= .4; });
+    var acc = right / N, tim = on.length > 1 ? good / (on.length - 1) : right ? 1 : 0;
+    var score = Math.max(0, Math.round(100 * (acc * .7 + acc * tim * .3) - Math.min(10, 40 * extra / N)));
+    var weak = Object.keys(bars).map(Number).filter(function (b) { return bars[b].ok / bars[b].n < .8; }).sort(function (a, b) { return bars[a].ok / bars[a].n - bars[b].ok / bars[b].n || a - b; }).slice(0, 3).sort(function (a, b) { return a - b; });
+    return { score: score, notes: Math.round(acc * 100), timing: Math.round(tim * 100), right: right, total: N, extra: extra, bpm: on.length > 2 ? Math.round(60 / beat) : 0, weak: weak, state: state, heard: got.length };
+  }
+  window.Grade = {
+    load: model, hear: hear, compare: compare,
+    run: function (buf, from, ex, a, b, progress) {
+      var want = []; ex.events.forEach(function (e, i) { var bar = Music.barOf(ex, e.start); if (bar < a || bar > b) return; e.notes.slice().sort(function (x, y) { return x.midi - y.midi; }).forEach(function (n) { if (!n.tied) want.push({ beat: e.start, midi: n.midi, i: i, bar: bar + ex.firstBar }); }); });
+      return hear(buf, from, progress).then(function (got) { return compare(want, got, ex.bpm); });
+    }
+  };
+})();

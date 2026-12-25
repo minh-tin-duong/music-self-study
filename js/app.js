@@ -42,7 +42,7 @@
   }
   function weekDots() {
     var now = new Date(), off = (now.getDay() + 6) % 7, n = 0, names = S.lang === 'vi' ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    var h = names.map(function (x, k) { var on = P.days[Store.addDays(k - off)] >= 30; if (on) n++; return '<span class="dot' + (on ? ' on' : '') + (k === off ? ' today' : '') + '">' + x + '</span>'; }).join('');
+    var h = names.map(function (x, k) { var on = Day.secs(Store.addDays(k - off)) >= 30; if (on) n++; return '<span class="dot' + (on ? ' on' : '') + (k === off ? ' today' : '') + '">' + x + '</span>'; }).join('');
     return '<div class="card"><h3>' + t('thisweek') + '</h3><div class="dots">' + h + '</div><p class="small muted">' + t('days', { n: n }) + '. ' + t('goal4') + '</p></div>';
   }
   function due(i) { return Object.keys(P.review).filter(function (k) { return k.indexOf(i.id + '/') === 0 && P.review[k].due <= Store.day(); }).map(function (k) { return k.slice(i.id.length + 1); }); }
@@ -72,9 +72,9 @@
       h += '<div class="weeks">' + w.sessions.map(function (s, k) { var d = P.done[key(i, n, k + 1)]; return '<a class="card wkc" href="' + href(i.id, 'week', n, k + 1) + '"><span class="wk">' + t('session', { n: k + 1 }) + ' · ' + t('min', { n: s.minutes }) + (d ? ' <span class="tag ok">✓ ' + t('done') + '</span>' : '') + '</span><b>' + esc(L(s.title)) + '</b><span class="muted small">' + esc(L(s.doneWhen)) + '</span></a>'; }).join('') + '</div>';
       if ((w.words || []).length) h += '<div class="card"><h3>' + t('words') + '</h3><dl>' + w.words.map(function (x) { return '<dt>' + md(x.term) + '</dt><dd>' + md(x.meaning) + '</dd>'; }).join('') + '</dl></div>';
       if ((w.trouble || []).length) h += '<div class="card"><h3>' + t('trouble') + '</h3><dl>' + w.trouble.map(function (x) { return '<dt>' + md(x.problem) + '</dt><dd>' + md(x.fix) + '</dd>'; }).join('') + '</dl></div>';
-      if ((w.checklist || []).length) h += '<div class="card"><h3>' + t('check') + '</h3>' + w.checklist.map(function (x, k) { var id = i.id + '/' + n + '/' + k; return '<label class="chk"><input type="checkbox" data-c="' + id + '"' + (P.checks[id] ? ' checked' : '') + '><span>' + md(x) + '</span></label>'; }).join('') + '<p class="small muted">' + t('checkNote') + '</p></div>';
+      if ((w.checklist || []).length) h += '<div class="card"><h3>' + t('check') + '</h3>' + w.checklist.map(function (x, k) { var id = i.id + '/' + n + '/' + k; return '<label class="chk"><input type="checkbox" data-c="' + id + '"' + ((P.checks[id] || {}).on ? ' checked' : '') + '><span>' + md(x) + '</span></label>'; }).join('') + '<p class="small muted">' + t('checkNote') + '</p></div>';
       frame(i, 'learn', h);
-      app.querySelectorAll('[data-c]').forEach(function (c) { c.onchange = function () { if (c.checked) P.checks[c.dataset.c] = true; else delete P.checks[c.dataset.c]; Store.progress(); }; });
+      app.querySelectorAll('[data-c]').forEach(function (c) { c.onchange = function () { P.checks[c.dataset.c] = { on: c.checked, t: Date.now() }; Store.progress(); }; });
     });
   }
   function clock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
@@ -122,20 +122,20 @@
       cleanup.push(function () { clearInterval(iv); guiding = null; document.body.classList.remove('guiding'); keepAwake(false); });
       function finish() {
         stopSound(); if (g) g.on = false; bar.hidden = true; document.body.classList.remove('guiding'); keepAwake(false);
-        P.done[key(i, n, k)] = Store.day(); P.last = key(i, n, k); if ((P.days[Store.day()] || 0) < 60) bump(60); Store.progress();
+        P.done[key(i, n, k)] = { d: Store.day(), t: Date.now() }; Store.progress();
         var pick = (s.exercises || []).slice(-1)[0];
         dialog('<h2>' + t('well') + ' ✓</h2>' + (pick ? '<p>' + t('feel') + '</p><div class="row center feel"><button class="btn" data-d="1">' + t('hard') + '</button><button class="btn" data-d="3">' + t('ok') + '</button><button class="btn" data-d="7">' + t('easy') + '</button></div><p class="small muted">' + t('feelNote') + '</p>' : '') + '<div class="row center"><a class="btn" href="' + href(i.id, 'week', n) + '">' + t('backWeek') + '</a>' + (nx ? '<a class="btn primary" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + '</a>' : '') + '</div>');
-        modal.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { var d = +b.dataset.d; P.review[i.id + '/' + pick] = { due: Store.addDays(d), days: d }; Store.progress(); modal.querySelectorAll('[data-d]').forEach(function (z) { z.classList.toggle('primary', z === b); }); }; });
+        modal.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { var d = +b.dataset.d; P.review[i.id + '/' + pick] = { due: Store.addDays(d), days: d, t: Date.now() }; Store.progress(); modal.querySelectorAll('[data-d]').forEach(function (z) { z.classList.toggle('primary', z === b); }); }; });
         $('#fin').textContent = t('again');
       }
       $('#fin').onclick = finish;
     });
   }
   var guiding = null;
-  function bump(n) { var d = Store.day(); P.days[d] = (P.days[d] || 0) + n; if (P.days[d] % 10 === 0 || n > 1) Store.progress(); }
+  function bump(n) { Day.tick(n); }
   setInterval(function () { if (window.isPractising() && !(guiding && guiding())) bump(1); }, 1000);
-  addEventListener('pagehide', Store.progress);
-  function dialog(html) { modal.innerHTML = '<div class="veil"><div class="dlg" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div></div>'; modal.querySelector('.dlg').focus(); modal.firstChild.onclick = function (e) { if (e.target === modal.firstChild || (e.target.closest && e.target.closest('a'))) modal.innerHTML = ''; }; }
+  window.dialog = dialog;
+  function dialog(html) { modal.innerHTML = '<div class="veil"><div class="dlg" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div></div>'; modal.querySelector('.dlg').focus(); modal.firstChild.onclick = function (e) { if (e.target === modal.firstChild || (e.target.closest && e.target.closest('a:not(.stay)'))) modal.innerHTML = ''; }; }
   addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.innerHTML = ''; });
 
   function pPieces(i) {
@@ -150,7 +150,7 @@
       frame(i, 'pieces', '<a class="back" href="' + href(i.id, 'pieces') + '">← ' + t('pieces') + '</a><div id="stand"></div>', 'stand');
       var p = mount($('#stand'), m[id], i, { big: true }), onKey = function (e) { if (e.code === 'Space' && !/^(INPUT|SELECT|BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); p.play(); } };
       addEventListener('keydown', onKey); cleanup.push(function () { removeEventListener('keydown', onKey); });
-      var rk = i.id + '/' + id; if (P.review[rk] && P.review[rk].due <= Store.day()) { P.review[rk].due = Store.addDays(P.review[rk].days = Math.min(30, P.review[rk].days * 2)); Store.progress(); }
+      var rk = i.id + '/' + id; if (P.review[rk] && P.review[rk].due <= Store.day()) { var dd = Math.min(30, P.review[rk].days * 2); P.review[rk] = { due: Store.addDays(dd), days: dd, t: Date.now() }; Store.progress(); }
     });
   }
 
@@ -210,15 +210,15 @@
 
   function pProgress(i) {
     return Promise.all([indexOf(i), Takes.all()]).then(function (r) {
-      var tot = 0, dn = 0; Object.keys(P.days).forEach(function (d) { tot += P.days[d]; if (P.days[d] >= 30) dn++; });
-      var ds = [], mx = 10; for (var k = 13; k >= 0; k--) { var d = Store.addDays(-k), m = mins(P.days[d] || 0); mx = Math.max(mx, m); ds.push([d, m]); }
+      var tot = 0, dn = 0; Object.keys(P.log).forEach(function (d) { var x = Day.secs(d); tot += x; if (x >= 30) dn++; });
+      var ds = [], mx = 10; for (var k = 13; k >= 0; k--) { var d = Store.addDays(-k), m = mins(Day.secs(d)); mx = Math.max(mx, m); ds.push([d, m]); }
       var done = Object.keys(P.done).filter(function (x) { return x.indexOf(i.id + '/') === 0; }).length;
       frame(i, 'progress', '<div class="hero"><h1>' + t('progress') + '</h1></div><div class="stats"><div class="card"><b>' + t('min', { n: mins(tot) }) + '</b><span class="muted small">' + t('total') + '</span></div><div class="card"><b>' + dn + '</b><span class="muted small">' + t('daysP') + '</span></div><div class="card"><b>' + done + '/' + sessions(r[0]).length + '</b><span class="muted small">' + t('sess') + ' · ' + esc(L(i.name)) + '</span></div></div>' +
         '<div class="card"><h3>' + t('last14') + '</h3><div class="barsx">' + ds.map(function (x) { return '<div><span>' + (x[1] || '') + '</span><i style="height:' + Math.round(x[1] / mx * 90) + 'px"></i><small>' + +x[0].slice(8) + '</small></div>'; }).join('') + '</div></div><div class="card" id="tk"></div>' +
         '<div class="card"><h3>' + t('backup') + '</h3><p class="muted">' + t('backupNote') + '</p><div class="row"><button class="btn" id="sv">' + t('save') + '</button><label class="btn">' + t('load') + '<input type="file" accept="application/json,.json" id="ld" class="sr"></label><span id="lm" role="status"></span></div></div>');
       var again = function () { Takes.all().then(function (all) { all.reverse(); takeList($('#tk'), all, again); if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3><p class="muted">' + t('noRecs') + '</p>'; }); }; again();
-      $('#sv').onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'music-self-study', progress: P })], { type: 'application/json' })); a.download = 'music-self-study-progress.json'; a.click(); };
-      $('#ld').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (x) { var o = JSON.parse(x); if (o.app !== 'music-self-study' || !o.progress) throw 0; Store.replace(o.progress); return route(true).then(function () { $('#lm').textContent = t('loaded'); }); }).catch(function () { $('#lm').textContent = t('loadBad'); }); };
+      $('#sv').onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' })); a.download = 'music-self-study-progress.json'; a.click(); };
+      $('#ld').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (x) { var o = JSON.parse(x); if (o.app !== 'music-self-study' || !o.profiles) throw 0; Store.absorb({ profiles: o.profiles }); return route(true).then(function () { $('#lm').textContent = t('loaded'); }); }).catch(function () { $('#lm').textContent = t('loadBad'); }); };
     });
   }
   function pMissing() { frame(null, '', '<div class="card"><p>' + t('notFound') + '</p><a class="btn" href="#/">' + t('home') + '</a></div>'); }
