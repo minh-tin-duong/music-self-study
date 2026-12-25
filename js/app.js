@@ -84,12 +84,13 @@
       var h = '<div class="grid2 top"><div class="card next">' + (n ? '<h4>' + t('next') + '</h4><h2>' + esc(L(n.d.title)) + '</h2><p class="muted">' + t('week', { n: n.w }) + ' · ' + t('session', { n: n.s }) + ' · ' + t('min', { n: n.d.minutes }) + '</p><a class="btn primary lg" href="' + href(i.id, 'week', n.w, n.s) + '">' + t(started ? 'cont' : 'startS') + '</a>' : '<p>' + t('alldone') + '</p><a class="btn primary" href="' + href(i.id, 'pieces') + '">' + t('pieces') + '</a>') +
         (quick && started ? '<div class="quick"><b>' + t('short') + '</b> ' + t('shortText') + ' <a href="' + href(i.id, 'play', quick) + '">' + t('shortBtn') + ': ' + esc(L(title[quick].title)) + '</a></div>' : '') + '</div>' + weekDots() + '</div>';
       if (rv.length) h += '<div class="card"><h3>' + t('review') + '</h3><div class="chips">' + rv.map(function (id) { return '<a class="chip" href="' + href(i.id, 'play', id) + '">' + esc(L(title[id].title)) + '</a>'; }).join('') + '</div><p class="small muted">' + t('reviewText') + '</p></div>';
+      h += '<a class="card pick planl" href="' + href(i.id, 'plan') + '"><span class="pic">🗓</span><span><b>' + t('plYear') + '</b><span class="muted">' + t('plYearN', { n: n ? n.w : ready(ix).length }) + '</span></span></a>';
       var ph = null;
-      ix.weeks.forEach(function (w) {
+      ready(ix).forEach(function (w) {
         if (!ph || ph !== w.phase.n) { if (ph) h += '</div>'; ph = w.phase.n; h += '<h2 class="phase">' + esc(L(w.phase.title)) + '</h2><div class="weeks">'; }
         var c = w.sessions.filter(function (s, k) { return P.done[key(i, w.week, k + 1)]; }).length;
-        var inner = '<span class="wk">' + t('week', { n: w.week }) + '</span><b>' + esc(L(w.title)) + '</b><span class="muted small">' + esc(L(w.goal)) + '</span>' + (w.ready ? '<span class="pips" aria-label="' + t('sessionsDone', { a: c, b: w.sessions.length }) + '">' + w.sessions.map(function (s, k) { return '<i' + (P.done[key(i, w.week, k + 1)] ? ' class="on"' : '') + '></i>'; }).join('') + '</span>' : '<span class="tag">' + t('soon') + '</span>');
-        h += w.ready ? '<a class="card wkc" href="' + href(i.id, 'week', w.week) + '">' + inner + '</a>' : '<div class="card wkc off">' + inner + '</div>';
+        var inner = '<span class="wk">' + t('week', { n: w.week }) + '</span><b>' + esc(L(w.title)) + '</b><span class="muted small">' + esc(L(w.goal)) + '</span>' + ('<span class="pips" aria-label="' + t('sessionsDone', { a: c, b: w.sessions.length }) + '">' + w.sessions.map(function (s, k) { return '<i' + (P.done[key(i, w.week, k + 1)] ? ' class="on"' : '') + '></i>'; }).join('') + '</span>');
+        h += '<a class="card wkc" href="' + href(i.id, 'week', w.week) + '">' + inner + '</a>';
       });
       h += '</div>'; 
       frame(i, 'learn', h);
@@ -291,8 +292,8 @@
     var y = scrollY, my = ++token; stopSound(); cleanup.splice(0).forEach(function (f) { f(); }); modal.innerHTML = '';
     var a = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent), i = INSTRUMENTS.filter(function (x) { return x.id === a[0]; })[0], p;
     var run = function () {
-      Clock.off = a[0] === 'family'; if (!a[0]) return pHome(); if (a[0] !== 'daily' && App.pages[a[0]]) return App.pages[a[0]](a); if (!i) return pMissing();
-      if (!a[1]) return App.pages.daily(i); if (a[1] === 'lessons') return pInst(i);
+      Clock.off = a[0] === 'family'; if (!a[0]) return pHome(); if (a[0] !== 'daily' && a[0] !== 'plan' && App.pages[a[0]]) return App.pages[a[0]](a); if (!i) return pMissing();
+      if (!a[1]) return App.pages.daily(i); if (a[1] === 'lessons') return pInst(i); if (a[1] === 'plan') return App.pages.plan(i);
       if (a[1] === 'week' && +a[2]) return +a[3] ? pSession(i, +a[2], +a[3]) : pWeek(i, +a[2]);
       if (a[1] === 'pieces') return pPieces(i); if (a[1] === 'play' && a[2]) return pPlay(i, a[2], a[3] === 'fix');
       if (a[1] === 'tools') return a[2] === 'tuner' ? pTuner(i) : a[2] === 'metronome' ? pMetro(i) : a[2] === 'notes' ? pNotes(i) : pTools(i);

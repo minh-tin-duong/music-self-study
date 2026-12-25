@@ -45,6 +45,10 @@ if outline.exists():
         if not isinstance(ph, dict): ph = phases.get(ph, {'n': ph})
         weeks.setdefault(w['week'], {'week': w['week'], 'phase': ph, 'title': w['title'], 'goal': w.get('goal'), 'ready': False, 'sessions': []})
 
+# the plan page: the outline's blocks, or the longer path in stages if the course has one
+if (src / 'long-term-plan.json').exists(): dump(out / 'plan.json', json.loads((src / 'long-term-plan.json').read_text(encoding='utf-8')))
+elif outline.exists() and isinstance(o, dict) and o.get('blocks'): dump(out / 'plan.json', {'title': o['title'], 'expect': o['expect'], 'blocks': o['blocks'], 'weeks': [w['week'] for w in o['weeks']]})
+
 for a in sorted(audio):
     s, d = src / a, out / a
     if not s.exists(): problems.append(f'missing audio {a}'); continue
