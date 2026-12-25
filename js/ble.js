@@ -3,7 +3,7 @@
    Audio Bluetooth (speaker, headphones) is a different thing and carries no keys. */
 (function () {
   'use strict';
-  var SVC = '03b80e5a-ede8-4b33-a751-6ce34ec4c700', CHR = '7772e5db-3868-4112-a1a9-f2669d106bf3', dev = null, on = false, off0 = null, last = 0, run = 0, wait = 0, gone = 0;
+  var SVC = '03b80e5a-ede8-4b33-a751-6ce34ec4c700', CHR = '7772e5db-3868-4112-a1a9-f2669d106bf3', dev = null, on = false, off0 = null, last = 0, run = 0, wait = 0, gone = 0, chr = null, queue = [], writing = false;
   // one packet: a header byte, then messages, each with a time byte in front; a message may leave out its status byte
   function parse(b, now) {
     var hi = (b[0] & 0x3f) << 7, i = 1, lo = -1, st = run, len, at = now, out = [];
@@ -24,11 +24,18 @@
     d = at - now; if (d > 0) { off0 -= d; at = now; } else if (d < -60) { off0 += -60 - d; at = now - 60; } else off0 += .02; return at;
   }
   function data(e) { var v = e.target.value, now = performance.now(); parse(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), now).forEach(function (m) { Ble.onmidi(m[0], m[1]); }); }
+  // to the piano: up to four messages in one packet of at most 20 bytes, one packet after the other
+  function write() {
+    if (writing || !queue.length) return; if (!on || !chr) { queue = []; return; } var ts = Math.floor(performance.now()) & 0x1fff, b = [0x80 | ts >> 7], c = chr;
+    queue.splice(0, 4).forEach(function (d) { b.push(0x80 | ts & 0x7f); b.push.apply(b, d); }); writing = true; b = new Uint8Array(b);
+    var p; try { p = c.writeValueWithoutResponse ? c.writeValueWithoutResponse(b) : c.writeValue(b); } catch (e) { p = Promise.reject(e); }
+    p.catch(function (e) { console.warn('piano', e.name); }).then(function () { writing = false; write(); });
+  }
   function limit(p) { return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('timeout')); }, 15000); })]); }
   function link() {
     var d = dev; return limit(d.gatt.connect().then(function (g) { return g.getPrimaryService(SVC).catch(function () { var e = new Error('audio'); e.name = 'NoMidi'; throw e; }); }).then(function (s) { return s.getCharacteristic(CHR); }).then(function (c) {
-      c.addEventListener('characteristicvaluechanged', data); return c.startNotifications().then(function () { return c.readValue().catch(function () {}); });
-    })).then(function () { if (d !== dev) { d.gatt.disconnect(); return; } on = true; off0 = null; run = 0; Ble.onchange(); }, function (e) { try { d.gatt.disconnect(); } catch (x) { /* was not connected */ } throw e; });
+      chr = c; c.addEventListener('characteristicvaluechanged', data); return c.startNotifications().then(function () { return c.readValue().catch(function () {}); });
+    })).then(function () { if (d !== dev) { d.gatt.disconnect(); return; } on = true; queue = []; writing = false; off0 = null; run = 0; Ble.onchange(); }, function (e) { try { d.gatt.disconnect(); } catch (x) { /* was not connected */ } throw e; });
   }
   // switched off or out of range: keep trying quietly while the page is open, so the piano is back a few seconds after it is switched on
   function lost() { if (this !== dev) return; var was = on; on = false; if (was) { gone = Date.now(); Ble.onchange(); wait = 0; again(); } }
@@ -43,7 +50,7 @@
   var tabs = window.BroadcastChannel ? new BroadcastChannel('music-piano') : null; if (tabs) tabs.onmessage = function () { if (dev) Ble.close(); };
   var Ble = window.Ble = {
     can: !!(navigator.bluetooth && navigator.bluetooth.requestDevice), parse: parse, onmidi: function () {}, onchange: function () {},
-    name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; }, known: known, since: function () { return gone; }, waiting: function () { return !!dev && !on && wait > 0; },
+    name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; }, sends: function () { return !!(on && chr && chr.properties && (chr.properties.writeWithoutResponse || chr.properties.write)); }, send: function (d) { if (!on || !chr) return false; queue.push(d); write(); return true; }, drain: function () { queue = []; }, known: known, since: function () { return gone; }, waiting: function () { return !!dev && !on && wait > 0; },
     connect: function (all) {
       if (tabs) tabs.postMessage('free');
       return navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [SVC] } : { filters: [{ services: [SVC] }, { namePrefix: 'WU-BT' }, { namePrefix: 'CASIO' }], optionalServices: [SVC] }).then(function (d) {

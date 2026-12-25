@@ -26,12 +26,12 @@
   }
   function flat(n) { var o = [], z = 0; n.forEach(function (x) { o.push(x[0] - z, x[1], x[2], x[3]); z = x[0]; }); return o; }
   function unflat(f) { var o = [], z = 0; for (var k = 0; k + 3 < f.length; k += 4) o.push([z += f[k], f[k + 1], f[k + 2], f[k + 3]]); return o; }
-  function keep(c, done) { c.saved = c.n.length; c.kept = Date.now(); return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), ms: c.ms, seen: c.seen, runs: c.runs, counted: c.counted, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
+  function keep(c, done) { c.saved = c.n.length; c.kept = Date.now(); return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), ms: c.ms, seen: c.seen, runs: c.runs, free: c.free, counted: c.counted, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
   // the short account the family sees; full detail only for the best whole run of a piece, or the last one if there is none
   function tell(c) {
     var D = (Family.profiles[c.who] || {}).data; if (!D) return; var l = c.n[c.n.length - 1], best = {}; if (!l) return;
     c.runs.forEach(function (r) { var b = best[r.k]; if (!b || r.w > b.w || r.w === b.w && (r.w ? r.n >= b.n : true)) best[r.k] = r; });
-    D.plays = D.plays || {}; D.plays[c.rid] = { at: c.at, len: Math.round((l[0] + l[1]) / 1000), secs: Math.round(c.ms / 1000), runs: c.runs.map(function (r) { var o = Object.assign({}, r); if (best[r.k] !== r) delete o.sum; return o; }), t: Date.now() };
+    D.plays = D.plays || {}; c.old = D.plays[c.rid]; D.plays[c.rid] = { at: c.at, len: Math.round((l[0] + l[1]) / 1000), secs: Math.round(c.ms / 1000), runs: c.runs.map(function (r) { var o = Object.assign({}, r); if (best[r.k] !== r) delete o.sum; return o; }), t: Date.now() }; if (c.free && c.free.length) { var had = ((c.old || {}).free || []); D.plays[c.rid].free = c.free.map(function (f) { var h = had.filter(function (x) { return x.name && Math.abs(x.o - f.o) < 5; })[0]; return h && !f.name ? Object.assign({}, f, { name: h.name }) : f; }); }
     if (c.ms >= 60000 && !c.counted) { c.counted = 1; Day.recorded(null, Store.day(new Date(c.at)), D); }
     Object.keys(D.plays).forEach(function (id) { var m = D.plays[id]; if (!m.thin && m.runs && m.at < Date.now() - 30 * 864e5) { m.runs = m.runs.filter(function (r) { return r.w; }).map(function (r) { delete r.sum; return r; }); m.thin = 1; m.t = Date.now(); } });
     Store.progress();
@@ -63,13 +63,13 @@
   function plan() {
     var i = course(), day = Store.day() + S.who; if (!i || planned === day && !loading) return Promise.resolve(); if (loading) return loading;
     return loading = Promise.all([App.indexOf(i), App.pieces(i), App.sheets(i)]).then(function (r) {
-      var ids = [], add = function (id) { if (id && ids.indexOf(id) < 0) ids.push(id); }, own = function (k) { return k.indexOf(i.id + '/') === 0 ? k.slice(i.id.length + 1) : ''; }, items = ((P.plan[Store.day()] || {})[i.id] || {}).items || [];
+      var ids = [], today, add = function (id) { if (id && ids.indexOf(id) < 0) ids.push(id); }, own = function (k) { return k.indexOf(i.id + '/') === 0 ? k.slice(i.id.length + 1) : ''; }, items = ((P.plan[Store.day()] || {})[i.id] || {}).items || [];
       items.forEach(function (x) { if (x.id) add(x.id); else { var w = r[0].weeks.filter(function (z) { return z.week === x.w; })[0]; ((w && w.sessions[x.s - 1] || {}).exercises || []).forEach(add); } });
-      Object.keys(P.focus).forEach(function (k) { if (!P.focus[k].ok) add(own(k)); });
+      today = ids.slice(); Object.keys(P.focus).forEach(function (k) { if (!P.focus[k].ok) add(own(k)); });
       Object.keys(P.grades).sort(function (a, b) { return P.grades[b].t - P.grades[a].t; }).slice(0, 10).forEach(function (k) { add(own(k)); });
       return ids.slice(0, 30).reduce(function (p, id) {
         return p.then(function () { var k = i.id + '/' + id, x = r[1][id] || r[2].filter(function (z) { return z.id === id; })[0]; if (!x || lib[k]) return; return quiet().then(function () { return App.openEx(x, i); }).then(function (ex) { meet(k, ex); }).catch(function (e) { console.warn(id, e); }); });
-      }, Promise.resolve()).then(function () { if (items.length) planned = day; });
+      }, Promise.resolve()).then(function () { today.forEach(function (id) { var x = lib[i.id + '/' + id]; if (x) x.plan = Store.day(); }); if (items.length) planned = day; });
     }).catch(function (e) { console.warn(e); }).then(function () { loading = null; });
   }
   // a longer stretch that fits none of those: look through the whole library and the learner's own sheets, and load the likely piece
@@ -80,7 +80,7 @@
       own = S.who; return l.filter(function (x) { return x.type === 'xml' && x.course === i.id && (!x.who || x.who === S.who); }).sort(function (a, b) { return b.at - a.at; }).slice(0, 15).reduce(function (q, x) { return q.then(quiet).then(function () { return App.openEx({ id: x.id, title: x.title, xmlText: x.data }, i); }).then(function (ex) { meet(i.id + '/' + x.id, ex); }).catch(function (e) { console.warn(e); }); }, Promise.resolve()).then(function () { return l.length; });
     }).catch(function () {})]).then(function (r) {
       var top = Object.keys(songs || {}).filter(function (id) { return !lib[i.id + '/' + id] && !tried[id]; }).map(function (id) { return [near(p, 0, p.length, songs[id]), id]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 2).filter(function (x) { return x[0] >= .3 * p.length; });
-      if (!top.length) return !!r[1]; return App.sheets(i).then(function (l) { return top.reduce(function (q, x) { var s = l.filter(function (z) { return z.id === x[1]; })[0]; return !s ? q : q.then(quiet).then(function () { return App.openEx(s, i); }).then(function (ex) { meet(i.id + '/' + x[1], ex); }).catch(function (e) { tried[x[1]] = 1; console.warn(e); }); }, Promise.resolve()); }).then(function () { return true; });
+      if (!top.length) return !!r[1]; return Promise.all([App.sheets(i), App.pieces(i)]).then(function (l) { return top.reduce(function (q, x) { var s = l[0].filter(function (z) { return z.id === x[1]; })[0] || l[1][x[1]]; return !s ? q : q.then(quiet).then(function () { return App.openEx(s, i); }).then(function (ex) { meet(i.id + '/' + x[1], ex); }).catch(function (e) { tried[x[1]] = 1; console.warn(e); }); }, Promise.resolve()); }).then(function () { return true; });
     });
   }
   // heavy work waits for a pause in the playing
@@ -88,34 +88,52 @@
 
   // ------------------------------------------------------------------ which piece, which bars
   // the best stretch shared by the played keys p[lo..hi) and the written notes w: right notes count up, wrong, extra and missing ones down
-  function align(p, lo, hi, w) {
-    var N = w.length, M = hi - lo, W = M + 1, prev = new Float32Array(W), now = new Float32Array(W), B = new Uint8Array((N + 1) * W), top = 0, ti = 0, tj = 0, k, j;
+  // "strict": hardly any slip is let through, to find the few bars that were really played
+  function align(p, lo, hi, w, strict) {
+    var bad = strict ? -2 : -.8, gap = strict ? 1.2 : .5, N = w.length, M = hi - lo, W = M + 1, prev = new Float32Array(W), now = new Float32Array(W), B = new Uint8Array((N + 1) * W), top = 0, ti = 0, tj = 0, k, j;
     for (k = 1; k <= N; k++) {
       var m = w[k - 1].midi, row = k * W;
-      for (j = 1; j <= M; j++) { var d = prev[j - 1] + (p[lo + j - 1][2] === m ? 1 : -.8), u = prev[j] - .5, l = now[j - 1] - .5, s = 0, b = 0; if (d > s) { s = d; b = 1; } if (u > s) { s = u; b = 2; } if (l > s) { s = l; b = 3; } now[j] = s; B[row + j] = b; if (s > top) { top = s; ti = k; tj = j; } }
+      for (j = 1; j <= M; j++) { var d = prev[j - 1] + (p[lo + j - 1][2] === m ? 1 : bad), u = prev[j] - gap, l = now[j - 1] - gap, s = 0, b = 0; if (d > s) { s = d; b = 1; } if (u > s) { s = u; b = 2; } if (l > s) { s = l; b = 3; } now[j] = s; B[row + j] = b; if (s > top) { top = s; ti = k; tj = j; } }
       var z = prev; prev = now; now = z; now[0] = 0;
     }
     var pairs = []; k = ti; j = tj; while (k > 0 && j > 0 && B[k * W + j]) { var c = B[k * W + j]; if (c === 1) { if (p[lo + j - 1][2] === w[k - 1].midi) pairs.push([k - 1, lo + j - 1]); k--; j--; } else if (c === 2) k--; else j--; }
     return { s: top, pairs: pairs.reverse() };
   }
+  // the playing covered with short, nearly exact stretches of the same piece, in any order
+  function tiles(p, lo, hi, w) {
+    if (hi - lo < LEAST) return []; var q = align(p, lo, hi, w, true).pairs, n = q.length; if (n < LEAST) return []; var f = q[0], z = q[n - 1];
+    return tiles(p, lo, f[1], w).concat(n >= .85 * (z[0] - f[0] + 1) && n >= .85 * (z[1] - f[1] + 1) ? [q] : [], tiles(p, z[1] + 1, hi, w));
+  }
   function near(p, lo, hi, two) { var n = 0; for (var k = lo + 1; k < hi; k++) if (two[p[k - 1][2] * 128 + p[k][2]]) n++; return n; }
   // notes: [[ms, ms, key, strength]] -> runs, in the order played
   function match(notes, todo) {
     var g0 = -999, p = notes.map(function (n) { return n.slice(); }).sort(function (x, y) { return x[0] - y[0]; }); p.forEach(function (n) { if (n[0] - g0 > 45) g0 = n[0]; n[4] = g0; }); p.sort(function (x, y) { return x[4] - y[4] || x[2] - y[2]; });
-    var out = [], work = [[0, p.length]], wait = todo || quiet;
+    var out = [], weak = [], work = [[0, p.length]], wait = todo || quiet;
     function step() {
-      var r = work.pop(); if (!r) return out.sort(function (x, y) { return x.o - y.o; }); var lo = r[0], hi = Math.min(r[1], r[0] + 4000); if (hi < r[1]) work.push([hi, r[1]]); if (hi - lo < LEAST) return step();
+      var r = work.pop(); if (!r) return again().sort(function (x, y) { return x.o - y.o; }); var lo = r[0], hi = Math.min(r[1], r[0] + 4000); if (hi < r[1]) work.push([hi, r[1]]); if (hi - lo < LEAST) return step();
       return wait().then(function () {
         var c = []; Object.keys(lib).forEach(function (k) { lib[k].v.forEach(function (v) { var n = near(p, lo, hi, v.two); if (n >= 4) c.push([Math.min(n, v.w.length), k, v]); }); });
         c.sort(function (a, b) { return b[0] - a[0]; }); var best = null;
-        c.slice(0, 6).forEach(function (x) { var a = align(p, lo, hi, x[2].w); a.s += (shown(x[1]) ? 2 : 0) - (x[2].h ? 1 : 0); if (!best || a.s > best.a.s) best = { a: a, k: x[1], v: x[2] }; });
-        if (!best) return step(); var q = best.a.pairs, n = q.length, f = q[0], z = q[n - 1];
-        
-        // a few notes in a row can fit many pieces by chance, so a short stretch has to fit better, unless that piece is on screen
-        var here = shown(best.k), like = n >= 60 ? .55 : here ? .65 : .75, least = Math.min(here ? LEAST : 20, Math.max(LEAST, .8 * best.v.w.length));
-        if (n < least || n < like * (z[0] - f[0] + 1) || n < like * (z[1] - f[1] + 1)) return step();
+        c.slice(0, 6).forEach(function (x) { var a = align(p, lo, hi, x[2].w); a.s += (shown(x[1]) ? 2 : lib[x[1]].plan === Store.day() ? 1 : 0) - (x[2].h ? 1 : 0); if (!best || a.s > best.a.s) best = { a: a, k: x[1], v: x[2] }; });
+        if (!best) return step(); var q = best.a.pairs, n = q.length, f = q[0], z = q[n - 1], x = lib[best.k];
+        // a few notes in a row can fit many pieces by chance, so a short stretch has to fit better, unless that piece is on screen or in today's plan
+        var here = shown(best.k), like = n >= 60 ? .55 : here ? .65 : .75, least = Math.min(here ? LEAST : x.plan === Store.day() ? 14 : 20, Math.max(LEAST, .8 * best.v.w.length)), good = n >= least && n >= like * (z[0] - f[0] + 1) && n >= like * (z[1] - f[1] + 1);
+        // the same few bars over and over can look like one long, badly played stretch: do short stretches explain more of it?
+        if (!good || n < .8 * (z[0] - f[0] + 1) || n < .8 * (z[1] - f[1] + 1)) {
+          var tl = tiles(p, good ? f[1] : lo, good ? z[1] + 1 : hi, best.v.w), sum = tl.reduce(function (m, y) { return m + y.length; }, 0), e = lo;
+          if (tl.length && (!good || tl.length > 1 && sum > 1.12 * n)) {
+            tl.forEach(function (y) { var o = { a: { pairs: y }, k: best.k, v: best.v }; if (y.length >= least) out.push(run(o, p)); else weak.push(o); if (y[0][1] > e) work.push([e, y[0][1]]); e = y[y.length - 1][1] + 1; }); if (e < hi) work.push([e, hi]); return step();
+          }
+          if (!good) return step();
+        }
         work.push([z[1] + 1, hi]); work.push([lo, f[1]]); out.push(run(best, p)); return step();
       });
+    }
+    // too short to be sure of once, but the same bars three times or more are practice on that spot
+    function again() {
+      function at(b) { var q = b.a.pairs, w = b.v.w; return [w[q[0][0]].bar, w[q[q.length - 1][0]].bar]; }
+      var l = weak.map(function (b) { var x = at(b); return { b: b, x: x, n: weak.filter(function (o) { var y = at(o); return o.k === b.k && o.v.h === b.v.h && y[0] <= x[1] && x[0] <= y[1]; }).length }; });
+      l.forEach(function (o) { if (o.n >= 3 || out.some(function (r) { return r.k === o.b.k && r.a <= o.x[1] && o.x[0] <= r.b; })) out.push(run(o.b, p)); }); return out;
     }
     return Promise.resolve(step());
   }
@@ -123,7 +141,7 @@
     var ex = lib[b.k].ex, w = b.v.w, q = b.a.pairs, bars = {}, got = {}, first, last; w.forEach(function (x) { bars[x.bar] = (bars[x.bar] || 0) + 1; });
     for (var k = q[0][0]; k <= q[q.length - 1][0]; k++) got[w[k].bar] = (got[w[k].bar] || 0) + 1;
     var l = Object.keys(got).map(Number).sort(function (x, y) { return x - y; }), full = l.filter(function (n) { return got[n] >= bars[n] * .6; }); if (!full.length) full = l; first = full[0]; last = full[full.length - 1];
-    var whole = !b.v.h && full.length >= .9 * Object.keys(bars).length; if (whole) { first = ex.firstBar; last = ex.firstBar + ex.bars - 1; }
+    var whole = !b.v.h && full.length >= .85 * Object.keys(bars).length; if (whole) { first = ex.firstBar; last = ex.firstBar + ex.bars - 1; }
     // only the keys that belong to these bars
     var inb = q.filter(function (x) { return w[x[0]].bar >= first && w[x[0]].bar <= last; }), i0 = inb[0][1], i1 = inb[inb.length - 1][1], list = p.slice(i0, i1 + 1).map(function (n) { return [n[0] / 1000, n[1] / 1000, n[2], n[3]]; }), A0 = first - ex.firstBar, B0 = last - ex.firstBar;
     var r = Grade.keys(list, ex, A0, B0, b.v.h), t0 = list[0][0], t1 = list[list.length - 1]; r.exact = true;
@@ -138,8 +156,28 @@
     // silences of more than six seconds divide the playing
     var bl = [], s = from, k; for (k = from + 1; k < to; k++) if (c.n[k][0] - c.n[k - 1][0] - Math.min(c.n[k - 1][1], 4000) > REST) { bl.push([s, k]); s = k; } bl.push([s, to]);
     return plan().then(function () { return bl.reduce(function (p, b) { return p.then(function () { return b[1] - b[0] < LEAST ? [] : find(c.n.slice(b[0], b[1])); }).then(function (l) {
-      l.forEach(function (r) { var mid = c.at + (r.o + r.d / 2) * 1000; if (rec.some(function (x) { return mid > x[0] && mid < (x[1] || Infinity); })) return; c.runs.push(r); count(c, r); });
+      l.forEach(function (r) { var mid = c.at + (r.o + r.d / 2) * 1000; if (rec.some(function (x) { return mid > x[0] && mid < (x[1] || Infinity); })) return; c.runs.push(r); count(c, r); }); loose(c, b, l);
     }); }, Promise.resolve()); }).catch(function (e) { console.warn(e); }).then(function () { c.seen = to; busy = false; });
+  }
+  // longer stretches that fit no sheet: kept with their time, so that they can be heard and given a name
+  function loose(c, b, l) {
+    c.free = c.free || []; var s = b[0]; l = l.slice().sort(function (x, y) { return x.o - y.o; }); function add(e) {
+      var n = e - s, a = c.n[s], z = c.n[e - 1]; if (n < 20 || z[0] - a[0] < 10000) return; var o = { o: Math.floor(a[0] / 1000), d: Math.ceil((z[0] + z[1] - a[0]) / 1000), n: n }, w = c.free[c.free.length - 1];
+      if (w && !w.name && o.o - w.o - w.d < 20 && !c.runs.some(function (r) { return r.o >= w.o && r.o < o.o; })) { w.d = o.o + o.d - w.o; w.n += n; o = w; } else c.free.push(o);
+      var bt = beat(c.n.filter(function (x) { return x[0] >= o.o * 1000 && x[0] <= (o.o + o.d) * 1000; })); if (bt) o.st = bt; else delete o.st;
+    }
+    l.forEach(function (r) { var e = s; while (e < b[1] && c.n[e][0] < r.o * 1000) e++; add(e); while (e < b[1] && c.n[e][0] <= (r.o + r.d) * 1000) e++; s = e; }); add(b[1]);
+  }
+  // was the beat even? Works without a sheet: 1 steady, 2 the speed changed, 0 cannot tell
+  function beat(n) {
+    var on = [], k, f = []; n.forEach(function (x) { if (!on.length || x[0] - on[on.length - 1] > 60) on.push(x[0]); }); if (on.length < 20) return 0;
+    for (var t0 = on[0]; t0 + 10000 <= on[on.length - 1] + 1000; t0 += 5000) {
+      var l = on.filter(function (x) { return x >= t0 && x < t0 + 10000; }), best = [0, 0], all = 0; if (l.length < 8) continue; all = l.length;
+      for (var p = 300; p < 900; p *= 1.01) { var s = 0; l.forEach(function (x) { var d = 1e9; l.forEach(function (y) { d = Math.min(d, Math.abs(y - x - p)); }); s += Math.exp(-d * d / 1250); }); if (s > best[0]) best = [s, p]; }
+      if (best[0] > .45 * all) f.push(best[1]);
+    }
+    if (f.length < 3) return 0; var m = f.slice().sort(function (a, b) { return a - b; })[f.length >> 1]; f = f.map(function (x) { var b = 9; [1 / 3, .5, 2 / 3, 1, 1.5, 2, 3].forEach(function (q) { if (Math.abs(x * q / m - 1) < Math.abs(b - 1)) b = x * q / m; }); return b; }).sort(function (a, b) { return a - b; });
+    var sp = f[Math.floor(.9 * (f.length - 1))] - f[Math.ceil(.1 * (f.length - 1))]; return sp <= .05 ? 1 : sp >= .12 ? 2 : 0;
   }
   // the known pieces first; what is left over is compared with the whole library
   function find(notes) {
@@ -164,14 +202,14 @@
   function hm(x) { return new Date(x).toLocaleTimeString(S.lang === 'vi' ? 'vi' : 'en', { hour: 'numeric', minute: '2-digit' }); }
   // parts with less than a quarter of an hour between them are one sitting
   function sittings(p, d) {
-    var out = []; Object.keys(p.plays || {}).filter(function (id) { var m = p.plays[id]; return !m.del && Store.day(new Date(m.at)) === d; }).sort(function (a, b) { return p.plays[a].at - p.plays[b].at; }).forEach(function (id) { var m = p.plays[id], z = out[out.length - 1]; if (!z || m.at - z.end > 15 * 60000) out.push(z = { id: id, ids: [], at: m.at, secs: 0, runs: [] }); z.ids.push(id); z.end = m.at + m.len * 1000; z.secs += m.secs; (m.runs || []).forEach(function (r) { z.runs.push({ r: r, id: id }); }); });
+    var out = []; Object.keys(p.plays || {}).filter(function (id) { var m = p.plays[id]; return !m.del && Store.day(new Date(m.at)) === d; }).sort(function (a, b) { return p.plays[a].at - p.plays[b].at; }).forEach(function (id) { var m = p.plays[id], z = out[out.length - 1]; if (!z || m.at - z.end > 15 * 60000) out.push(z = { id: id, ids: [], at: m.at, secs: 0, runs: [], free: [] }); z.ids.push(id); z.end = m.at + m.len * 1000; z.secs += m.secs; (m.runs || []).forEach(function (r) { z.runs.push({ r: r, id: id }); }); (m.free || []).forEach(function (f) { z.free.push({ f: f, id: id }); }); });
     return out;
   }
   function mins(s) { return s < 60 ? t('rlUnder') : t('min', { n: Math.round(s / 60) }); }
   function html(who, p, d, names) {
     var s = Day.reals(d, p), l = sittings(p, d); if (!s && !l.length) return '';
     return '<div class="rl"><h4>🎹 ' + t('rlT') + '</h4><p><b>' + mins(s) + '</b> <span class="muted">' + t('rlOf', { n: Day.goal(p).min }) + '</span></p>' + l.map(function (z) {
-      var ks = []; z.runs.forEach(function (x) { var n = names(x.r.k, x.r); if (ks.indexOf(n) < 0) ks.push(n); });
+      var ks = []; z.runs.forEach(function (x) { var n = names(x.r.k, x.r); if (ks.indexOf(n) < 0) ks.push(n); }); z.free.forEach(function (x) { var n = x.f.name || t('rlFree'); if (ks.indexOf(n) < 0) ks.push(n); });
       return '<a class="recrow" href="#/family/' + who + '/real/' + z.id + '"><span class="grow"><b>' + hm(z.at) + '–' + hm(z.end) + '</b><small class="muted">' + mins(z.secs) + ' · ' + (ks.length ? esc(ks.slice(0, 4).join(', ')) + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : t('rlFree')) + '</small></span><span class="btn sm">▶ ' + t('hearIt') + '</span></a>';
     }).join('') + '<p class="small muted">' + t('rlNote') + '</p></div>';
   }
@@ -200,15 +238,27 @@
   }
   function page(who, id, nm, name) {
     var p = Store.fill((Family.profiles[who] || {}).data), m = p.plays[id], z = m && sittings(p, Store.day(new Date(m.at))).filter(function (x) { return x.ids.indexOf(id) >= 0; })[0]; if (!z) return false;
+    // the same bars played several times in a row are one line, with the best try
+    var rows = []; z.runs.forEach(function (x) { var g = rows[rows.length - 1], r = x.r, o = g && g.x.r; if (g && !r.w && !o.w && o.k === r.k && (o.h || '') === (r.h || '') && Math.abs(o.a - r.a) < 2 && Math.abs(o.b - r.b) < 2) { g.n++; if (r.n > o.n) g.x = x; } else rows.push({ x: x, first: x, n: 1 }); });
     var back = '#/family/' + who;
-    App.frame(null, '', '<a class="back" href="' + back + '">← ' + esc(name) + '</a><div class="hero"><h1>' + t('rlT') + '</h1><p class="muted">' + new Date(z.at).toLocaleDateString(S.lang === 'vi' ? 'vi' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + hm(z.at) + '–' + hm(z.end) + ' · ' + mins(z.secs) + '</p></div><div class="card" id="rlp"><p class="muted">' + t('loading') + '</p></div><div class="card"><h3>' + t('rlWhat') + '</h3>' + (z.runs.map(function (x, q) {
-      var r = x.r; return '<button class="recrow rlr" data-q="' + q + '"><span class="grow"><b>' + esc(nm(r.k, r)) + '</b><small class="muted">' + hm(p.plays[x.id].at + r.o * 1000) + ' · ' + (r.w ? t('rlWhole') : t(r.a === r.b ? 'rlBar' : 'rlBars', { a: r.a, b: r.b })) + (r.h ? ' · ' + t('rl' + r.h) : '') + '</small></span><b>' + r.n + '</b><span class="btn sm">▶</span></button>';
-    }).join('') || '<p class="muted">' + t('rlNoRun') + '</p>') + '<p class="small muted">' + t('rlRunN') + '</p></div><p><button class="btn ghost" id="rld">' + t('rlDel') + '</button></p>');
+    App.frame(null, '', '<a class="back" href="' + back + '">← ' + esc(name) + '</a><div class="hero"><h1>' + t('rlT') + '</h1><p class="muted">' + new Date(z.at).toLocaleDateString(S.lang === 'vi' ? 'vi' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + hm(z.at) + '–' + hm(z.end) + ' · ' + mins(z.secs) + '</p></div><div class="card" id="rlp"><p class="muted">' + t('loading') + '</p></div><div class="card"><h3>' + t('rlWhat') + '</h3>' + (rows.map(function (g, q) {
+      var x = g.x, r = x.r; return '<button class="recrow rlr" data-q="' + q + '"><span class="grow"><b>' + esc(nm(r.k, r)) + '</b><small class="muted">' + hm(p.plays[g.first.id].at + g.first.r.o * 1000) + ' · ' + (r.w ? t('rlWhole') : t(r.a === r.b ? 'rlBar' : 'rlBars', { a: r.a, b: r.b })) + (r.h ? ' · ' + t('rl' + r.h) : '') + (g.n > 1 ? ' · ' + t('rlTimes', { n: g.n }) : '') + '</small></span><b>' + (g.n > 1 ? '<small class="muted">' + t('rlBest') + '</small> ' : '') + r.n + '</b><span class="btn sm">▶</span></button>';
+    }).join('') || (z.free.length ? '' : '<p class="muted">' + t('rlNoRun') + '</p>')) + (z.free.length ? '<h4>' + t('rlOther') + '</h4><p class="small muted">' + t('rlOtherN') + '</p>' + z.free.map(function (x, q) {
+      var f = x.f; return '<div class="recrow rlf" data-q="' + q + '"><span class="grow"><input type="text" maxlength="60" value="' + esc(f.name || '') + '" placeholder="' + t('rlName') + '" aria-label="' + t('rlName') + '"><small class="muted">' + hm(p.plays[x.id].at + f.o * 1000) + ' · ' + (f.d < 60 ? t('rlSecs', { n: f.d }) : mins(f.d)) + (f.st ? ' · ' + t('rlSt' + f.st) : '') + '</small></span><button class="btn sm" data-hear aria-label="' + t('hearIt') + '">▶</button></div>';
+    }).join('') + '<div class="row"><a class="btn sm" href="#/' + (course() || { id: 'piano-intermediate' }).id + '/pieces">' + t('rlSheet') + '</a><button class="btn sm" id="rlre">' + t('rlRe') + '</button> <span class="small" id="rlrm" role="status"></span></div>' : '') + '<p class="small muted">' + t('rlRunN') + '</p></div><p><button class="btn ghost" id="rld">' + t('rlDel') + '</button></p>');
+    document.querySelectorAll('.rlf input').forEach(function (e) { e.onchange = function () { var x = z.free[+e.closest('.rlf').dataset.q], m = Family.profiles[who].data.plays[x.id]; x.f.name = e.value.trim() || undefined; m.t = Date.now(); Store.progress(true); Sync.changed(true); }; });
     document.getElementById('rld').onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = t('delSure'); this.classList.add('danger'); return; } z.ids.forEach(function (i) { var x = Family.profiles[who].data.plays[i]; x.del = true; delete x.runs; x.t = Date.now(); }); Plays.all().then(function (l) { l.forEach(function (x) { if (z.ids.indexOf(x.rid) >= 0) Plays.del(x.id); }); }); Store.progress(true); Sync.changed(true); location.hash = back; };
     return Promise.all(z.ids.map(function (i) { return Sync.keys(who, i).then(function (o) { return { id: i, n: unflat(o.n) }; }, function (e) { return { id: i, n: [], e: e }; }); })).then(function (l) {
       var box = document.getElementById('rlp'); if (!box) return; var ok = l.filter(function (x) { return x.n.length; }); if (!ok.length) { box.innerHTML = '<p>' + t((l[0].e || {}).gone ? 'notYet' : 'soundErr') + '</p>'; return; }
-      var pl = player(box, ok); document.querySelectorAll('.rlr').forEach(function (b) { b.onclick = function () { var x = z.runs[+b.dataset.q]; pl.at(x.id, x.r.o); }; });
+      var pl = player(box, ok); document.querySelectorAll('.rlr').forEach(function (b) { b.onclick = function () { var x = rows[+b.dataset.q].x; pl.at(x.id, x.r.o); }; }); document.querySelectorAll('.rlf [data-hear]').forEach(function (b) { b.onclick = function () { var x = z.free[+b.parentNode.dataset.q]; pl.at(x.id, x.f.o); }; });
+      var re = document.getElementById('rlre'); if (re) re.onclick = function () { re.disabled = true; document.getElementById('rlrm').textContent = t('loading'); recheck(who, ok).then(function (n) { if (n) return App.route(true); re.disabled = false; document.getElementById('rlrm').textContent = t('rlReNo'); }); };
     });
+  }
+  // after a sheet was added: look at the unknown stretches once more
+  function recheck(who, parts) {
+    var found = 0; own = ''; return parts.reduce(function (q, o) { return q.then(function () {
+      var m = Family.profiles[who].data.plays[o.id], c = { rid: o.id, who: who, at: m.at, runs: m.runs || [] }, left = []; return (m.free || []).reduce(function (q, f) { return q.then(function () { return find(o.n.filter(function (n) { return n[0] >= f.o * 1000 && n[0] <= (f.o + f.d) * 1000; }), m.mic); }).then(function (l) { if (!l.length) return left.push(f); found += l.length; l.forEach(function (r) { c.runs.push(r); count(c, r); }); }); }, Promise.resolve()).then(function () { c.runs.sort(function (a, b) { return a.o - b.o; }); m.runs = c.runs; if (left.length) m.free = left; else delete m.free; m.t = Date.now(); });
+    }); }, Promise.resolve()).then(function () { if (found) { Store.progress(true); Sync.changed(true); } return found; });
   }
   // the strip under the tabs: is the piano on, and is the playing being saved
   function strip() {
@@ -229,7 +279,7 @@
   function mend() {
     var now = Date.now(); return Plays.all().then(function (l) {
       var real = {}; return l.reduce(function (p, x) {
-        var D = (Family.profiles[x.who] || {}).data, m = D && D.plays && D.plays[x.rid], c = { rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), ms: x.ms, seen: x.seen, runs: x.runs || [], counted: x.counted }; if (!D || Family.profiles[x.who].del) return p;
+        var D = (Family.profiles[x.who] || {}).data, m = D && D.plays && D.plays[x.rid], c = { rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), ms: x.ms, seen: x.seen, runs: x.runs || [], free: x.free, counted: x.counted }; if (!D || Family.profiles[x.who].del) return p;
         var k = x.who + ' ' + Store.day(new Date(x.at)); if (!m || !m.del) real[k] = (real[k] || 0) + x.ms;
         if (x.done) { if (x.at < now - 30 * 864e5 && m && (m.up || m.del)) Plays.del(x.id); else if (!m) tell(c); return p; }
         return cur && cur.rid === x.rid || x.t > now - 90000 ? p : p.then(function () { return finish(c); });
@@ -237,10 +287,12 @@
     }).catch(function (e) { console.warn(e); });
   }
   window.Real = {
-    on: on, active: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, meet: meet, match: match, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib, find: find,
+    on: on, active: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, meet: meet, match: match, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib, find: find, beat: beat,
     // while the record button is used, the recording is what gets graded
     recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close, mend: mend, // may the page load a new release by itself? Not with a Bluetooth piano, connected or expected back: after a reload it needs a press again
-    idle: function () { return !cur && !busy && Date.now() - lastKey > 60000 && !Ble.on() && !(Ble.waiting() && Date.now() - Ble.since() < 3 * 3600000); }
+    // the app was playing the piano until then: that time is not the learner's
+    skip: function (at) { lastAt = Math.max(lastAt, at); },
+    idle: function () { return !cur && !busy && !Out.busy() && Date.now() - lastKey > 60000 && !Ble.on() && !(Ble.waiting() && Date.now() - Ble.since() < 3 * 3600000); }
   };
   Midi.listen(key); setInterval(function () { tick(); strip(); }, 1000);
   addEventListener('pagehide', function () { if (cur) { tell(cur); keep(cur); Store.now(); } });
