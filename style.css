@@ -131,3 +131,6 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 .evme > label:not(.chk) { display:block; margin-top:10px; } .evme textarea, .evme input[type=text] { display:block; font:inherit; font-size:15px; padding:9px 11px; margin-top:4px; box-sizing:border-box; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
 .tabs .clock { box-shadow:0 0 0 8px var(--card), -14px 0 8px 4px var(--card); } .card .meter + p { margin-top:8px; } .game .row + p { margin-top:10px; } .back { display:inline-flex; align-items:center; min-height:36px; }
 @media (max-width:560px) { .chip-me span { max-width:104px; } }
+.pl .btn { flex:none; white-space:nowrap; }
+.yearbar span { min-width:46px; }
+.vid a.small { display:inline-block; padding:7px 0; }

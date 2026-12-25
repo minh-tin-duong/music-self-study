@@ -28,7 +28,7 @@
     var l = document.getElementById('lang'); l.value = S.lang; l.onchange = function () { S.lang = l.value; Store.settings(); route(true); };
     document.getElementById('theme').onclick = function () { S.theme = S.theme === 'dark' ? 'light' : 'dark'; Store.settings(); route(true); };
     // keep the open tab in view, clear of the practice clock that covers the right end
-    function tabs() { var on = app.querySelector('.tabs .on'); if (!on) return; var ck = on.parentNode.querySelector('.clock'); on.parentNode.scrollLeft = on.offsetLeft + on.offsetWidth / 2 - (on.parentNode.clientWidth - (ck ? ck.offsetWidth : 0)) / 2; }
+    function tabs() { var on = app.querySelector('.tabs .on'); if (!on) return; var ck = on.parentNode.querySelector('.clock'); var room = on.parentNode.clientWidth - (ck ? ck.offsetWidth : 0) - 12, end = on.offsetLeft + on.offsetWidth; on.parentNode.scrollLeft = end <= room ? 0 : on.offsetLeft + (on.offsetWidth - room) / 2; }
     tabs(); setTimeout(tabs, 0); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(tabs);
     App.me(); Clock.paint(); document.title = t('app') + (i ? ' · ' + L(i.name) : '');
   }
@@ -84,7 +84,7 @@
       var n = nextOf(i, ix), ss = sessions(ix), started = ss.some(function (x) { return P.done[key(i, x.w, x.s)]; }), title = {}; ix.pieces.forEach(function (p) { title[p.id] = p; });
       var last = ss.filter(function (x) { return P.done[key(i, x.w, x.s)]; }).pop(), lastEx = last && (last.d.exercises.slice(-1)[0]);
       var rv = due(i).filter(function (id) { return title[id]; }), quick = rv[0] || lastEx || (ss.filter(function (x) { return x.d.exercises.length; })[0] || { d: { exercises: [] } }).d.exercises[0];
-      var h = '<div class="grid2 top"><div class="card next">' + (n ? '<h4>' + t('next') + '</h4><h2>' + esc(L(n.d.title)) + '</h2><p class="muted">' + t('week', { n: n.w }) + ' · ' + t('session', { n: n.s }) + ' · ' + t('min', { n: n.d.minutes }) + '</p><a class="btn primary lg" href="' + href(i.id, 'week', n.w, n.s) + '">' + t(started ? 'cont' : 'startS') + '</a>' : '<p>' + t('alldone') + '</p><a class="btn primary" href="' + href(i.id, 'pieces') + '">' + t('pieces') + '</a>') +
+      var h = '<h1 class="sr">' + t('lessons') + '</h1><div class="grid2 top"><div class="card next">' + (n ? '<h4>' + t('next') + '</h4><h2>' + esc(L(n.d.title)) + '</h2><p class="muted">' + t('week', { n: n.w }) + ' · ' + t('session', { n: n.s }) + ' · ' + t('min', { n: n.d.minutes }) + '</p><a class="btn primary lg" href="' + href(i.id, 'week', n.w, n.s) + '">' + t(started ? 'cont' : 'startS') + '</a>' : '<p>' + t('alldone') + '</p><a class="btn primary" href="' + href(i.id, 'pieces') + '">' + t('pieces') + '</a>') +
         (quick && started ? '<div class="quick"><b>' + t('short') + '</b> ' + t('shortText') + ' <a href="' + href(i.id, 'play', quick) + '">' + t('shortBtn') + ': ' + esc(L(title[quick].title)) + '</a></div>' : '') + '</div>' + weekDots() + '</div>';
       if (rv.length) h += '<div class="card"><h3>' + t('review') + '</h3><div class="chips">' + rv.map(function (id) { return '<a class="chip" href="' + href(i.id, 'play', id) + '">' + esc(L(title[id].title)) + '</a>'; }).join('') + '</div><p class="small muted">' + t('reviewText') + '</p></div>';
       h += '<a class="card pick planl" href="' + href(i.id, 'plan') + '"><span class="pic">🗓</span><span><b>' + t('plYear') + '</b><span class="muted">' + t('plYearN', { n: n ? n.w : ready(ix).length }) + '</span></span></a>';
@@ -263,7 +263,9 @@
       Object.keys(r[0]).forEach(function (id) { var e = r[0][id]; if (e.events && e.week <= Math.max(2, upto)) Music.normalize(id, e, i).events.forEach(function (ev) { ev.notes.forEach(function (x) { pool[x.string ? x.string + ':' + x.fret : x.midi] = x; }); }); });
       if (i.strings) i.strings.forEach(function (m, k) { var s = i.strings.length - k; pool[s + ':0'] = { string: s, fret: 0, midi: m }; });
       pool = Object.keys(pool).map(function (k) { return pool[k]; });
-      frame(i, 'tools', '<a class="back" href="' + href(i.id, 'tools') + '">← ' + t('tools') + '</a><h1>' + t('notes') + '</h1><div class="card tuner"><div class="seg"><button data-md="inst" class="on">' + t('onInst') + '</button><button data-md="staff">' + t('onStaff') + '</button></div><p>' + t('whichPos') + '</p><div id="q"></div><div class="ans"></div><p class="tmsg" role="status"></p><p class="small muted"><span id="sc"></span> ' + t('notesOnly') + '</p></div>');
+      // full scores carry no note list here: ask over five octaves, up to the ledger lines a reader of this level meets
+      var wide = !pool.length; if (wide) for (var m = 36; m <= 88; m++) pool.push({ midi: m });
+      frame(i, 'tools', '<a class="back" href="' + href(i.id, 'tools') + '">← ' + t('tools') + '</a><h1>' + t('notes') + '</h1><div class="card tuner"><div class="seg"><button data-md="inst" class="on">' + t('onInst') + '</button><button data-md="staff">' + t('onStaff') + '</button></div><p>' + t('whichPos') + '</p><div id="q"></div><div class="ans"></div><p class="tmsg" role="status"></p><p class="small muted"><span id="sc"></span> ' + t(wide ? 'notesWide' : 'notesOnly') + '</p></div>');
       function ask() {
         var x; do { x = pool[Math.floor(Math.random() * pool.length)]; } while (pool.length > 1 && x === cur); cur = x; var nm = Music.spell(x).name;
         $('#q').innerHTML = mode === 'staff' ? Music.staffNote(x) : i.view === 'keyboard' ? Music.keyboard([{ midi: x.midi, label: '?', cls: x.midi < 60 ? 'L' : 'R' }], [Math.min(x.midi, 55), Math.max(x.midi, 72)]) : Music.fretboard([{ string: x.string, fret: x.fret, label: '?' }], 4);
