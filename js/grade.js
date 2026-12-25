@@ -64,21 +64,32 @@
     });
     // rhythm: compare each gap between notes with the player's own usual beat
     var on = []; want.forEach(function (w, a) { if (hit[a] == null) return; var t = got[hit[a]].at, z = on[on.length - 1]; if (z && Math.abs(z.beat - w.beat) < .01) z.at = Math.min(z.at, t); else on.push({ beat: w.beat, at: t, i: w.i }); });
-    var ratios = [], late = {}; for (k = 1; k < on.length; k++) ratios.push((on[k].at - on[k - 1].at) / (on[k].beat - on[k - 1].beat));
+    var ratios = [], late = {}, off = {}; for (k = 1; k < on.length; k++) ratios.push((on[k].at - on[k - 1].at) / (on[k].beat - on[k - 1].beat));
     var beat = median(ratios) || best.spb, good = 0;
-    for (k = 1; k < on.length; k++) { var gap = on[k].beat - on[k - 1].beat, err = (on[k].at - on[k - 1].at) / beat - gap; if (Math.abs(err) <= Math.max(.25, .12 * gap)) good++; else late[on[k].i] = err > 0 ? 'late' : 'early'; }
+    for (k = 1; k < on.length; k++) { var gap = on[k].beat - on[k - 1].beat, err = (on[k].at - on[k - 1].at) / beat - gap; if (Math.abs(err) <= Math.max(.25, .12 * gap)) good++; else late[on[k].i] = err > 0 ? 'late' : 'early'; if (late[on[k].i]) off[on[k].i] = err; }
+    // steadily faster or slower from the first half to the second
+    var h = ratios.length >> 1, drift = ratios.length >= 10 ? median(ratios.slice(0, h)) / median(ratios.slice(h)) : 1;
+    drift = drift > 1.12 ? 1 : drift < .89 ? -1 : 0;
     // sounds that belong to no note: skip quiet ones, and overtones or echoes of notes that were right
     var t0 = on.length ? on[0].at - .3 : 0, t1 = on.length ? on[on.length - 1].at + beat : 0, extra = got.filter(function (g, q) {
       if (used[q] || g.amp < .42 || g.dur < .09 || g.at < t0 || g.at > t1) return false;
       return !got.some(function (h, z) { var d = Math.abs(g.midi - h.midi); return used[z] && h.at < g.at + .08 && h.at + h.dur > g.at - .3 && (d % 12 === 0 || d === 19 || d === 28); });
     }).length;
+    // for a missing note: was another, unused sound heard where it should have been? Overtones of neighbours do not count
+    var lost = {}; want.forEach(function (w, a) {
+      if (hit[a] != null) return; var p = null, q = null; on.forEach(function (o) { if (o.beat <= w.beat) p = o; else if (!q) q = o; });
+      var at = p && q ? p.at + (q.at - p.at) * (w.beat - p.beat) / (q.beat - p.beat) : p ? p.at + (w.beat - p.beat) * beat : q ? q.at - (q.beat - w.beat) * beat : 0, as = null, bd = 9;
+      got.forEach(function (g, z) { var d = Math.abs(g.midi - w.midi), far = Math.abs(g.at - at) / beat; if (used[z] || used['s' + z] || g.amp < .38 || d > 7 || far > .35) return; if (got.some(function (o, y) { var e = g.midi - o.midi; return used[y] && Math.abs(o.at - g.at) < .12 && (e === 12 || e === 19 || e === 24 || e === 28); })) return; if (d + far < bd) { bd = d + far; as = z; } });
+      if (as != null) used['s' + as] = 1; (lost[w.i] = lost[w.i] || []).push({ midi: w.midi, as: as == null ? null : got[as].midi });
+    });
     var right = hit.filter(function (x) { return x != null; }).length, bars = {}, state = {};
     want.forEach(function (w, a) { var b = bars[w.bar] = bars[w.bar] || { ok: 0, n: 0 }; b.n++; if (hit[a] != null) b.ok++; if (hit[a] == null) state[w.i] = 'miss'; else if (!state[w.i]) state[w.i] = late[w.i] || 'ok'; });
     Object.keys(late).forEach(function (i) { var w = want.filter(function (x) { return x.i === +i; })[0]; bars[w.bar].ok -= .4; });
     var acc = right / N, tim = on.length > 1 ? good / (on.length - 1) : right ? 1 : 0;
     var score = Math.max(0, Math.round(100 * (acc * .7 + acc * tim * .3) - Math.min(10, 40 * extra / N)));
+    var worst = Object.keys(bars).map(Number).sort(function (a, b) { return bars[a].ok / bars[a].n - bars[b].ok / bars[b].n || a - b; })[0];
     var weak = Object.keys(bars).map(Number).filter(function (b) { return bars[b].ok / bars[b].n < .8; }).sort(function (a, b) { return bars[a].ok / bars[a].n - bars[b].ok / bars[b].n || a - b; }).slice(0, 3).sort(function (a, b) { return a - b; });
-    return { score: score, notes: Math.round(acc * 100), timing: Math.round(tim * 100), right: right, total: N, extra: extra, bpm: on.length > 2 ? Math.round(60 / beat) : 0, weak: weak, state: state, heard: got.length };
+    return { score: score, notes: Math.round(acc * 100), timing: Math.round(tim * 100), right: right, total: N, extra: extra, bpm: on.length > 2 ? Math.round(60 / beat) : 0, weak: weak, worst: worst, bars: bars, lost: lost, gap: off, drift: drift, state: state, heard: got.length };
   }
   window.Grade = {
     load: model, hear: hear, compare: compare,

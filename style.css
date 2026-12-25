@@ -80,7 +80,7 @@ section { margin-bottom:22px; } .gstart p { margin:8px 0 0; }
 .ev.g-ok { --ink:var(--good); } .ev.g-miss { --ink:var(--bad); } .ev.g-late,.ev.g-early { --ink:var(--late); } .ev.g-miss .hit { fill:var(--bad); opacity:.14; }
 .dlg textarea { width:100%; font:inherit; font-size:14px; padding:10px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--ink); box-sizing:border-box; margin-bottom:10px; } .dlg .row { flex-wrap:wrap; }
 .take .btn { margin-left:4px; }
-.stand:has(.grade) { height:auto; } .px.big:has(.grade) .sheet { flex:none; height:44vh; }
+.stand:has(.grade) { height:auto; } .px.big:has(.grade) .sheet { flex:none; height:auto; max-height:44vh; }
 
 /* full scores stay black on white paper, also in the dark theme */
 .osmd { position:relative; background:#fff; border-radius:6px; padding:4px 0; --good:#1d7a3a; --bad:#b3261e; --late:#a86400; } .osmd svg { display:block; } .band { position:absolute; background:#9a4a16; opacity:.2; border-radius:6px; pointer-events:none; }
@@ -112,3 +112,5 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 /* drawings in lessons */
 .fig { margin:12px 0; } .fig svg { width:100%; height:auto; display:block; } .fig text { font:600 14px var(--font); text-anchor:middle; fill:var(--ink); } .fig .fs { font-weight:500; font-size:13px; } .fig .st { stroke:var(--muted); } .fig text.st { text-anchor:start; stroke:none; } .fig .en { text-anchor:end; } .fig .wood { fill:var(--wood); } .fig .hole { fill:#0006; } .fig .nut { fill:#f2ead8; } .fig .str { stroke:var(--string); stroke-width:1.6; } .fig .peg { fill:#efe6d2; stroke:#0005; } .fig .axle { stroke:var(--muted); stroke-width:3; } .fig .fret { stroke:#e6d9b8; stroke-width:4; } .fdot circle { fill:var(--soft); } .fdot.hl circle { fill:var(--accent); } .fdot.good circle { fill:var(--good); } .fdot.bad circle { fill:var(--bad); } .fig .fdot text { fill:var(--accent-ink); font-size:14px; } .fig .skin { fill:var(--accent-soft); stroke:none; } .fing { stroke:var(--accent-soft); stroke-width:25; stroke-linecap:round; } .fing.th { stroke-width:28; } .figrow { display:flex; flex-wrap:wrap; gap:10px; text-align:center; } .figrow > div { width:150px; }
 .vids.one { grid-template-columns:minmax(0,520px); } .btn.primary:disabled { opacity:.5; }
+/* teaching notes after a grade */
+.cfix ul { margin:4px 0 10px; padding-left:20px; } .cfix li { margin:4px 0; } .cnext { margin-bottom:8px; } .drill { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:10px; padding:12px 16px; margin:12px 0; } .drill h3 { margin:0 0 6px; } .drill li { margin:8px 0; } .drill .btn { margin-left:4px; } .post ul { margin:6px 0; padding-left:20px; }

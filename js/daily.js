@@ -34,9 +34,13 @@
   // ------------------------------------------------------------------ today's plan, fixed once per day so that it does not change while practising
   function plan(i, ix, lib) {
     var day = Store.day(), had = (P.plan[day] || {})[i.id]; if (had && had.items.length) return had.items;
-    var goal = goalFor(i).min, items = [], sum = 0, now = A.sessions(ix).filter(function (x) { return (P.done[A.key(i, x.w, x.s)] || {}).d === day; }), n = now.length ? null : A.nextOf(i, ix), used = {}, k = function (id) { return i.id + '/' + id; };
+    var goal = goalFor(i).min, items = [], sum = 0, now = A.sessions(ix).filter(function (x) { return (P.done[A.key(i, x.w, x.s)] || {}).d === day; }), rp = P.focus[i.id], n = now.length ? null : A.nextOf(i, ix), used = {}, k = function (id) { return i.id + '/' + id; };
     function add(id, min, why) { if (!id || used[id] || sum >= goal) return; used[id] = 1; min = Math.min(min, Math.max(3, goal - sum)); items.push({ id: id, min: min, why: why }); sum += min; }
-    now.concat(n || []).forEach(function (n) { items.push({ w: n.w, s: n.s, min: n.d.minutes }); sum += n.d.minutes; n.d.exercises.forEach(function (x) { used[x] = 1; }); });
+    // a session to do once more comes before the next one, with its blocks open again
+    if (!now.length && rp && !rp.ok && Store.day(new Date(rp.t)) < day) { var rs = A.sessions(ix).filter(function (x) { return x.w === rp.w && x.s === rp.s; })[0]; if (rs) { n = rs; for (var q = 0; q < (rs.d.blocks || 0); q++) P.checks[A.key(i, rs.w, rs.s) + '/b' + q] = { on: false, t: Date.now() }; rp.ok = true; rp.t = Date.now(); } }
+    // first, the bars that went wrong last time
+    var all0 = {}; ix.pieces.concat(lib).forEach(function (p) { all0[p.id] = 1; }); Coach.open(i).filter(function (id) { return all0[id]; }).slice(0, goal >= 30 ? 2 : 1).forEach(function (id) { var m = goal >= 30 ? 5 : 3, f = P.focus[k(id)]; items.push({ id: id, min: m, why: 'pFix', fix: [f.a, f.b, f.f0] }); sum += goal >= 30 ? m : 0; });
+    now.concat(n || []).forEach(function (n) { items.push({ w: n.w, s: n.s, min: n.d.minutes, re: rp && rp.ok && rp.w === n.w && rp.s === n.s && Store.day(new Date(rp.t)) === day ? 1 : undefined }); sum += n.d.minutes; n.d.exercises.forEach(function (x) { used[x] = 1; }); });
     if (sum < goal * .5) {
       var known = {}; ix.pieces.concat(lib).forEach(function (p) { known[p.id] = p; });
       var due = Object.keys(P.review).filter(function (x) { return P.review[x].due <= day; }).map(function (x) { return x.slice(i.id.length + 1); }).filter(function (id) { return known[id] && P.review[k(id)]; });
@@ -80,6 +84,13 @@
     }
   };
 
+  // a quick look at how the player sits; the app cannot see it, so the learner or a helper checks
+  var POST = {
+    fretboard: [['Sit on the front half of a chair, back tall, shoulders loose.', 'Ngồi nửa trước của ghế, lưng thẳng, vai thả lỏng.'], ['The neck of the guitar points up a little, with the head near eye level.', 'Cần đàn hơi hướng lên, đầu đàn ngang tầm mắt.'], ['The right forearm rests on the edge of the guitar. The wrist is relaxed, not pressed against the top.', 'Cẳng tay phải tựa lên cạnh đàn. Cổ tay thả lỏng, không tì vào mặt đàn.'], ['The left thumb is behind the neck. Fingers are curved and press with the tips, just behind the fret.', 'Ngón cái tay trái đặt sau cần đàn. Các ngón khum lại, bấm bằng đầu ngón, sát phím đàn.']],
+    keyboard: [['Sit on the front half of the bench with both feet on the floor or on a footstool.', 'Ngồi nửa trước của ghế, hai bàn chân đặt trên sàn hoặc bục kê chân.'], ['Elbows are level with the keys or a little higher, with some space from the body.', 'Khuỷu tay ngang mặt phím hoặc cao hơn một chút, cách thân người một khoảng nhỏ.'], ['Shoulders are down. Take one breath and let them drop.', 'Vai hạ thấp. Hít một hơi rồi thả lỏng vai.'], ['Hands are round as if holding a ball. The wrist is neither high nor sunk.', 'Bàn tay khum như đang ôm quả bóng. Cổ tay không gồng cao, không trũng xuống.']]
+  }, postOpen = false;
+  function posture(i) { return '<details class="more post" id="post"' + (postOpen ? ' open' : '') + '><summary>' + t('postT') + '</summary><ul>' + POST[i.view].map(function (x) { return '<li>' + x[S.lang === 'vi' ? 1 : 0] + '</li>'; }).join('') + '</ul><p class="small muted">' + t('postN') + ' <b>' + t('postPain') + '</b></p></details>'; }
+
   // ------------------------------------------------------------------ the page
   function page(i) {
     return Promise.all([A.indexOf(i), A.sheets(i)]).then(function (r) {
@@ -88,19 +99,20 @@
       var redraw = Calendar.mount($('#cal'), P, names);
       function draw() {
         var items = plan(i, ix, lib), day = Store.day(), secs = Day.secs(), goal = Day.goal().min, rec = Day.recs(), st = Day.state(day), l = (P.log[day] || {}).i || {}, first = true;
-        function done(x) { return x.w ? !!P.done[A.key(i, x.w, x.s)] : Day.has(i.id + '/' + x.id); }
+        function done(x) { return x.w ? x.re ? (P.done[A.key(i, x.w, x.s)] || {}).d === day : !!P.done[A.key(i, x.w, x.s)] : Day.has(i.id + '/' + x.id); }
         var rows = items.map(function (x) {
           var d = done(x), go = !d && first; if (go) first = false; var u, title, sub, stars = '';
-          if (x.w) { var s = ((ix.weeks.filter(function (w) { return w.week === x.w; })[0] || { sessions: [] }).sessions)[x.s - 1]; if (!s) return ''; u = A.href(i.id, 'week', x.w, x.s); title = L(s.title); sub = t('week', { n: x.w }) + ' · ' + t('session', { n: x.s }); if (s.blocks) { for (var q = 0, b = 0; q < s.blocks; q++) if ((P.checks[A.key(i, x.w, x.s) + '/b' + q] || {}).on) b++; stars = '<span class="stars">' + new Array(b + 1).join('<i class="on">★</i>') + new Array(s.blocks - b + 1).join('<i>★</i>') + '</span>'; } }
-          else { if (!byId[x.id]) return ''; u = A.href(i.id, 'play', x.id); title = L(byId[x.id].title); sub = t(x.why); }
+          if (x.w) { var s = ((ix.weeks.filter(function (w) { return w.week === x.w; })[0] || { sessions: [] }).sessions)[x.s - 1]; if (!s) return ''; u = A.href(i.id, 'week', x.w, x.s); title = L(s.title); sub = (x.re ? t('pAgain') + ' · ' : '') + t('week', { n: x.w }) + ' · ' + t('session', { n: x.s }); if (s.blocks) { for (var q = 0, b = 0; q < s.blocks; q++) if ((P.checks[A.key(i, x.w, x.s) + '/b' + q] || {}).on) b++; stars = '<span class="stars">' + new Array(b + 1).join('<i class="on">★</i>') + new Array(s.blocks - b + 1).join('<i>★</i>') + '</span>'; } }
+          else { if (!byId[x.id]) return ''; u = A.href(i.id, 'play', x.id) + (x.fix ? '/fix' : ''); title = L(byId[x.id].title); sub = t(x.why) + (x.fix ? ', ' + Coach.barName({ firstBar: x.fix[2] || 1 }, x.fix[0], x.fix[1]) : ''); }
           return '<li class="card pl' + (d ? ' ok' : '') + '"><span class="num">' + (d ? '✓' : '') + '</span><span class="grow"><b>' + esc(title) + '</b><small class="muted">' + esc(sub) + ' · ' + t('min', { n: x.min }) + '</small>' + stars + '</span><a class="btn' + (go ? ' primary' : '') + '" href="' + u + '">' + t(d ? 'open' : go ? (secs ? 'cont' : 'startS') : 'open') + '</a></li>';
         }).join('');
         var recKey = null; items.slice().reverse().forEach(function (x) { if (recKey) return; if (!x.w) recKey = x.id; else { var s = ix.weeks.filter(function (w) { return w.week === x.w; })[0]; recKey = s && (s.sessions[x.s - 1] || { exercises: [] }).exercises.slice(-1)[0]; } });
         var recOk = rec || l.norec || l.nomic, all = items.length && items.every(done), nx = all && A.nextOf(i, ix);
         $('#dp').innerHTML = '<div class="hero"><h4>' + esc(nice(day)) + '</h4><h1>' + (st === 'full' ? t('dayDone') : t('daily')) + '</h1></div><div class="card today' + (st === 'full' ? ' full' : '') + '"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + mm(secs) + '"><i style="width:' + Math.min(100, secs / goal / .6) + '%"></i></div><ul class="need"><li class="' + (secs >= goal * 57 ? 'ok' : '') + '">' + t('minOf', { a: mm(secs), b: goal }) + '</li><li class="' + (recOk ? 'ok' : '') + '">' + (rec ? t('recMade') : l.nomic ? t('noMicDay') : l.norec ? t('noRecNeeded') : t('recTodo')) + '</li></ul>' +
           (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">● ' + t('goRecord') + '</a> ' : '') + (!recOk ? '<button class="btn sm ghost" id="nomic">' + t('noMic') + '</button>' : '') + '</div>' +
-          '<h2>' + t('todayPlan') + '</h2>' + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + ': ' + esc(L(nx.d.title)) + '</a></p>' : '');
+          posture(i) + '<h2>' + t('todayPlan') + '</h2>' + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + ': ' + esc(L(nx.d.title)) + '</a></p>' : '');
         var nm = $('#nomic'); if (nm) nm.onclick = function () { if (!nm.dataset.sure) { nm.dataset.sure = 1; nm.textContent = t('noMicSure'); return; } Day.mark('nomic'); draw(); redraw(); };
+        var pb = $('#post'); if (pb) pb.ontoggle = function () { postOpen = pb.open; };
         Notes.show($('#dp'), draw);
       }
       draw(); var iv = setInterval(function () { if (!document.hidden && $('#dp') && (Clock.on || isPractising())) draw(); }, 10000); A.cleanup.push(function () { clearInterval(iv); });

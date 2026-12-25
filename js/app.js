@@ -180,9 +180,13 @@
         if (!toRec) Day.mark('norec'); s.steps.forEach(function (x, q) { if (!tick(q)) P.checks[ck(q)] = { on: true, t: Date.now() }; }); g = null; Clock.set(false); draw();
         stopSound(); paint();
         P.done[key(i, n, k)] = { d: Store.day(), t: Date.now() }; Store.progress();
-        var pick = (s.exercises || []).slice(-1)[0];
-        dialog('<h2>' + t('well') + ' ✓</h2>' + (pick ? '<p>' + t('feel') + '</p><div class="row center feel"><button class="btn" data-d="1">' + t('hard') + '</button><button class="btn" data-d="3">' + t('ok') + '</button><button class="btn" data-d="7">' + t('easy') + '</button></div><p class="small muted">' + t('feelNote') + '</p>' : '') + '<div class="row center"><a class="btn primary" href="' + href(i.id) + '">' + t('daily') + '</a>' + (nx ? '<a class="btn" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + '</a>' : '') + '</div>');
+        // repeat, go on with a review, or simply go on: from today's grade of the piece that was recorded
+        var pick = (s.exercises || []).slice(-1)[0], gr = toRec && P.grades[i.id + '/' + toRec], sc = gr && Store.day(new Date(gr.t)) === Store.day() ? Math.max.apply(null, gr.h.filter(function (x) { return Store.day(new Date(x[0])) === Store.day(); }).map(function (x) { return x[1]; }).concat(0)) : null, name = toRec && ex[toRec] ? esc(L(ex[toRec].title)) : '';
+        if (sc != null && sc < 85) P.review[i.id + '/' + toRec] = { due: Store.addDays(sc < 75 ? 1 : 3), days: sc < 75 ? 1 : 3, t: Date.now() };
+        var adv = sc == null ? '' : '<p>' + t(sc < 60 ? 'aRepeat' : sc < 85 ? 'aReview' : 'aOn', { n: name, s: sc }) + '</p>' + (sc < 60 ? '<div class="row center"><button class="btn" data-rep>↻ ' + t('aRepeatB') + '</button></div>' : '');
+        dialog('<h2>' + t('well') + ' ✓</h2>' + adv + (sc == null && pick ? '<p>' + t('feel') + '</p><div class="row center feel"><button class="btn" data-d="1">' + t('hard') + '</button><button class="btn" data-d="3">' + t('ok') + '</button><button class="btn" data-d="7">' + t('easy') + '</button></div><p class="small muted">' + t('feelNote') + '</p>' : '') + '<div class="row center"><a class="btn primary" href="' + href(i.id) + '">' + t('daily') + '</a>' + (nx ? '<a class="btn" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + '</a>' : '') + '</div>');
         modal.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { var d = +b.dataset.d; P.review[i.id + '/' + pick] = { due: Store.addDays(d), days: d, t: Date.now() }; Store.progress(); modal.querySelectorAll('[data-d]').forEach(function (z) { z.classList.toggle('primary', z === b); }); }; });
+        if (modal.querySelector('[data-rep]')) modal.querySelector('[data-rep]').onclick = function () { P.focus[i.id] = { w: n, s: k, t: Date.now() }; Store.progress(); this.classList.add('primary'); this.textContent = '✓ ' + t('aRepeatOk'); };
         $('#fin').textContent = t('again');
       }
       $('#fin').onclick = finish;
@@ -205,12 +209,12 @@
       frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p></div>' + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + Object.keys(by).map(function (w) { return '<h3 class="phase">' + t('week', { n: w }) + '</h3><div class="plist">' + by[w].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>♪ ' + esc(L(p.title)) + '</b><span class="muted small">' + p.bars + ' ' + t('bars').toLowerCase() + ' · ' + p.bpm + ' bpm</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; }).join(''));
     });
   }
-  function pPlay(i, id) {
+  function pPlay(i, id, fx) {
     return Promise.all([pieces(i).catch(function () { return {}; }), sheets(i)]).then(function (r) {
       var m = r[0]; r[1].forEach(function (x) { m[x.id] = x; });
       if (!m[id]) return pMissing();
       frame(i, 'pieces', '<a class="back" href="' + href(i.id, 'pieces') + '">← ' + t('pieces') + '</a><div id="stand"></div>', 'stand');
-      var p; mount($('#stand'), m[id], i, { big: true }).then(function (x) { p = x; }); var onKey = function (e) { if (e.code === 'Space' && !/^(INPUT|SELECT|BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); if (p) p.play(); } };
+      var p; mount($('#stand'), m[id], i, { big: true, fix: fx && P.focus[i.id + '/' + id] }).then(function (x) { p = x; }); var onKey = function (e) { if (e.code === 'Space' && !/^(INPUT|SELECT|BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); if (p) p.play(); } };
       addEventListener('keydown', onKey); cleanup.push(function () { removeEventListener('keydown', onKey); });
       var rk = i.id + '/' + id; if (P.review[rk] && P.review[rk].due <= Store.day()) { var dd = Math.min(30, P.review[rk].days * 2); P.review[rk] = { due: Store.addDays(dd), days: dd, t: Date.now() }; Store.progress(); }
     });
@@ -290,7 +294,7 @@
       Clock.off = a[0] === 'family'; if (!a[0]) return pHome(); if (a[0] !== 'daily' && App.pages[a[0]]) return App.pages[a[0]](a); if (!i) return pMissing();
       if (!a[1]) return App.pages.daily(i); if (a[1] === 'lessons') return pInst(i);
       if (a[1] === 'week' && +a[2]) return +a[3] ? pSession(i, +a[2], +a[3]) : pWeek(i, +a[2]);
-      if (a[1] === 'pieces') return pPieces(i); if (a[1] === 'play' && a[2]) return pPlay(i, a[2]);
+      if (a[1] === 'pieces') return pPieces(i); if (a[1] === 'play' && a[2]) return pPlay(i, a[2], a[3] === 'fix');
       if (a[1] === 'tools') return a[2] === 'tuner' ? pTuner(i) : a[2] === 'metronome' ? pMetro(i) : a[2] === 'notes' ? pNotes(i) : pTools(i);
       if (a[1] === 'progress') return pProgress(i);
       return pMissing();

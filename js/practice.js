@@ -88,7 +88,7 @@
     this.play = play;
     function claim() { if (current && current !== self) current.stopAll(); current = self; keepAwake(true); }
     function play() { if (rec || locked) return; if (player.playing) return player.stop(); endWait(); claim(); sheet._l = null; playB.textContent = '■ ' + t('stop'); player.start(); }
-    playB.onclick = play;
+    playB.onclick = function () { opts.hand = null; play(); };
     function say(x) { status.innerHTML = '<span class="reco"><i></i>' + x + '</span>'; }
     host.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { opts.speed = Math.max(.3, Math.min(1.5, Math.round((opts.speed + b.dataset.s / 100) * 100) / 100)); speed(); player.setTempo(); }; });
     $('.more').onclick = function () { showOpts = !showOpts; $('.opts').hidden = !showOpts; this.setAttribute('aria-expanded', showOpts); };
@@ -194,34 +194,53 @@
           busy = false; if (!host.isConnected) return;
           if (r.heard < 2) { result.innerHTML = '<div class="grade"><p>' + t('heardNone') + '</p></div>'; return; }
           var whole = a === 0 && b === ex.bars - 1;
-          if (take.score == null && !take.view) {
+          var fresh = take.score == null && !take.view; if (fresh) {
             take.score = r.score; var mt = P.takes[take.rid]; if (mt) { mt.score = r.score; mt.t = Date.now(); Store.progress(true); Sync.changed(true); } if (take.id) Takes.put(take).then(takes).catch(function () {});
             if (whole) { var g = P.grades[key] || { best: 0, n: {}, h: [] }; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; if (ex.own) g.name = L(ex.title); g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
           }
-          mark(r.state); show(r, a, b, whole);
+          mark(r.state); show(r, a, b, whole, fresh);
         }).catch(function (e) { console.warn(e); busy = false; result.innerHTML = '<div class="grade"><p>' + t(navigator.onLine ? 'gradeErr' : 'gradeOff') + '</p></div>'; });
     }
-    function show(r, a, b, whole) {
-      var stars = r.score >= 90 ? 3 : r.score >= 75 ? 2 : r.score >= 60 ? 1 : 0, g = P.grades[key];
+    // one button of the short exercise: set the player up, then play or record
+    var fix = null, fast = 1;
+    function set(a, b, sp, x) {
+      player.stop(); endWait(); opts.from = a; opts.to = b; opts.speed = sp; opts.hand = null; opts.loop = opts.click = opts.trainer = false; opts.sound = ex.chords && !(x && x.sound) ? 'backing' : 'all'; for (var k in x || {}) opts[k] = x[k];
+      ['loop', 'click', 'trainer'].forEach(function (k) { $('[data-o=' + k + ']').checked = opts[k]; }); if ($('[data-b=from]')) { $('[data-b=from]').value = a; $('[data-b=to]').value = b; } if ($('[data-snd]')) $('[data-snd]').value = opts.sound; speed(); range_();
+    }
+    function act(d) {
+      if (rec || busy) return; var f = fix, w = ex.bars - 1; sheet.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (d === 'hear') set(f.a, f.b, f.speed, { sound: 'all' }); else if (d === 'clap') set(f.a, f.b, f.speed, { sound: 'none', click: true, loop: true }); else if (d === 'R' || d === 'L') set(f.a, f.b, f.speed, { sound: 'all', hand: d, loop: true });
+      else if (d === 'loop') set(f.a, f.b, f.speed, { sound: 'all', loop: true, click: true }); else if (d === 'rec') { set(f.a, f.b, f.speed); mark(null); return recB.onclick(); }
+      else if (d === 'whole') { set(0, w, f ? Math.max(.6, f.speed) : 1); mark(null); return recB.onclick(); }
+      else if (d === 'slow') set(0, w, .6, { sound: 'all', loop: true, click: true }); else if (d === 'click') set(0, w, .8, { loop: true, click: true }); else if (d === 'faster') set(0, w, Math.max(.6, Math.min(1, fast || 1)), { sound: 'all', loop: true });
+      play();
+    }
+    function wire(el) { el.querySelectorAll('[data-do]').forEach(function (x) { x.onclick = function () { act(x.dataset.do); }; }); }
+    function showFix(head) { result.innerHTML = '<div class="grade">' + head + Coach.drill(ex, inst, fix) + '</div>'; wire(result); }
+    function keep(f) { f.t = Date.now(); f.f0 = ex.firstBar; P.focus[key] = f; Store.progress(); }
+    function show(r, a, b, whole, fresh) {
+      var stars = r.score >= 90 ? 3 : r.score >= 75 ? 2 : r.score >= 60 ? 1 : 0, g = P.grades[key], c = Coach.look(r, ex, a, b), tried = !whole && fix && fix.a === a && fix.b === b, say2 = '', btn = '';
+      function b1(d, x, p) { return '<button class="btn' + (p === false ? '' : ' primary') + '" data-do="' + d + '">' + x + '</button>'; }
+      if (tried) { var v = fresh ? Coach.verdict(r, fix) : r.score >= 80 ? 'dOk' : 'dAgain'; say2 = t(v, { n: Coach.barName(ex, a, b), p: Math.round(fix.speed * 100) }); if (fresh) keep(fix); btn = v === 'dAgain' ? '' : b1('whole', '● ' + t('dWhole')); }
+      else {
+        if (whole || c.fix) fix = c.fix ? c.fix : null;
+        if (whole && fresh && !c.unsure) { if (c.fix) keep(c.fix); else if (P.focus[key]) { P.focus[key].ok = true; keep(P.focus[key]); } }
+        say2 = t('n_' + c.next); fast = r.bpm / ex.bpm + .1; btn = c.next === 'slow' ? b1('slow', '▶ ' + t('nbSlow'), !c.fix) : c.next === 'click' ? b1('click', '▶ ' + t('nbClick')) : c.next === 'faster' ? b1('faster', '▶ ' + t('nbFast')) : c.next === 'on' ? '' : c.next === 'fix' ? '' : b1('whole', '● ' + t('dWhole'));
+      }
+      var drill = fix && (!tried || say2 && !fix.ok && fix.tries < 3);
       result.innerHTML = '<div class="grade"><div class="gtop"><div class="gnum"><b>' + r.score + '</b><small>/100</small></div><div><div class="stars" aria-hidden="true">' + [1, 2, 3].map(function (n) { return '<i' + (n <= stars ? ' class="on"' : '') + '>★</i>'; }).join('') + '</div><b>' + t('g' + stars) + '</b>' + (whole && g ? '<div class="small muted">' + t('best', { n: g.best }) + '</div>' : !whole ? '<div class="small muted">' + t('partOnly', { a: ex.firstBar + a, b: ex.firstBar + b }) + '</div>' : '') + '</div></div>' +
-        '<div class="gbits"><span>' + t('gNotes') + ' <b>' + r.right + '/' + r.total + '</b></span><span>' + t('gTime') + ' <b>' + r.timing + '%</b></span>' + (r.bpm ? '<span>' + t('gTempo') + ' <b>' + r.bpm + '</b> <small class="muted">(' + t('gTarget', { n: ex.bpm }) + ')</small></span>' : '') + (r.extra ? '<span>' + t('gExtra') + ' <b>' + r.extra + '</b></span>' : '') + '</div>' +
-        '<p class="legend small"><span class="l-ok">' + t('lOk') + '</span><span class="l-miss">' + t('lMiss') + '</span><span class="l-late">' + t('lLate') + '</span></p>' +
-        '<p>' + t(r.weak.length ? 'advBars' : r.timing < 75 ? 'advTime' : r.score >= 90 && r.bpm && r.bpm < ex.bpm * .9 ? 'advFast' : 'advGood') + '</p><div class="row">' +
-        r.weak.map(function (n) { return '<button class="btn" data-w="' + n + '">↻ ' + t('practBar', { n: n }) + '</button>'; }).join('') + (P.set.ask === false ? '' : '<button class="btn primary askb">' + t('ask') + '</button>') + '<button class="btn ghost clr">' + t('clear') + '</button></div><p class="small muted">' + t('gradeNote') + '</p></div>';
-      result.querySelectorAll('[data-w]').forEach(function (x) {
-        x.onclick = function () {
-          var n = +x.dataset.w - ex.firstBar; player.stop(); opts.from = opts.to = n; opts.loop = true; opts.speed = Math.min(opts.speed, .7); $('[data-o=loop]').checked = true;
-          if ($('[data-b=from]')) { $('[data-b=from]').value = $('[data-b=to]').value = n; } if (!showOpts) $('.more').click();
-          speed(); range_(); sheet.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); play();
-        };
-      });
-      result.querySelector('.clr').onclick = function () { mark(null); result.innerHTML = ''; };
+        (c.good.length ? '<p class="cgood"><b>' + t('cGood') + '</b> ' + c.good.join(' ') + '</p>' : '') + (c.probs.length ? '<div class="cfix"><b>' + t('cFix') + '</b><ul>' + c.probs.map(function (x) { return '<li>' + (x.n ? '<b>' + t('cBar1', { n: x.n }) + ':</b> ' : '') + x.html + '</li>'; }).join('') + '</ul></div>' : '') +
+        '<p class="cnext"><b>' + t('cNext') + '</b> ' + say2 + '</p>' + (btn ? '<div class="row nomt">' + btn + '</div>' : '') + (drill ? Coach.drill(ex, inst, fix) + (whole ? '<p class="small">' + t('dThen') + ' <button class="btn sm" data-do="whole">● ' + t('dWhole') + '</button></p>' : '') : '') +
+        '<details class="more"><summary>' + t('gMore') + '</summary><div class="gbits"><span>' + t('gNotes') + ' <b>' + r.right + '/' + r.total + '</b></span><span>' + t('gTime') + ' <b>' + r.timing + '%</b></span>' + (r.bpm ? '<span>' + t('gTempo') + ' <b>' + r.bpm + '</b> <small class="muted">(' + t('gTarget', { n: ex.bpm }) + ')</small></span>' : '') + (r.extra ? '<span>' + t('gExtra') + ' <b>' + r.extra + '</b></span>' : '') + '</div></details>' +
+        '<p class="legend small"><span class="l-ok">' + t('lOk') + '</span><span class="l-miss">' + t('lMiss') + '</span><span class="l-late">' + t('lLate') + '</span></p><div class="row">' + (P.set.ask === false ? '' : '<button class="btn askb">' + t('ask') + '</button>') + '<button class="btn ghost clr">' + t('clear') + '</button></div><p class="small muted">' + t('gradeNote') + '</p></div>';
+      wire(result); result.querySelector('.clr').onclick = function () { mark(null); result.innerHTML = ''; };
       if (P.set.ask !== false) result.querySelector('.askb').onclick = function () { askAI(question(ex, inst, r, a, b)); };
       result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
     var lastW = innerWidth, onSize = function () { if (innerWidth !== lastW) { lastW = innerWidth; engrave(); } };
     addEventListener('resize', onSize);
     engrave(); showInst([]); speed(); takes();
+    if (o.fix) { fix = Object.assign({}, o.fix, { tries: 0 }); set(fix.a, fix.b, fix.speed); showFix('<p>' + t('dFrom', { n: Coach.barName(ex, fix.a, fix.b) }) + '</p>'); }
   };
 
   // the words sent to the learner's own chat: results only, nothing about the person

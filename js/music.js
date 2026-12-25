@@ -276,7 +276,7 @@
             if (rel > 1e-6 && inPass < 1e-6) { run.pass++; if (opts.trainer && opts.speed < 1) { opts.speed = Math.min(1, Math.round((opts.speed + .05) * 100) / 100); rebase(g, ex.bpm * opts.speed); cb.speed && cb.speed(opts.speed); } }
 clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1e-6 && (!k.bar || opts.click) && (rel < 0) === !k.bar) click(T(g + k.at - inPass), k.strong); });
             if (rel >= 0 && opts.sound !== 'none') {
-              if (opts.sound !== 'backing') evs.forEach(function (o) { if (o.at >= inPass - 1e-6 && o.at < inPass + w - 1e-6) o.e.notes.forEach(function (n) { var d = ex.ring ? Math.max(n.dur, ex.bpb - ((o.at + from) % ex.bpb)) : n.dur; pluck(need[n.midi], T(g + o.at - inPass), d * 60 / run.bpm + .1, o.e.notes.length > 1 ? .75 : 1); }); });
+              if (opts.sound !== 'backing') evs.forEach(function (o) { if (o.at >= inPass - 1e-6 && o.at < inPass + w - 1e-6) o.e.notes.forEach(function (n) { if (opts.hand && (n.hand === 'L' ? 'L' : 'R') !== opts.hand) return; var d = ex.ring ? Math.max(n.dur, ex.bpb - ((o.at + from) % ex.bpb)) : n.dur; pluck(need[n.midi], T(g + o.at - inPass), d * 60 / run.bpm + .1, o.e.notes.length > 1 ? .75 : 1); }); });
               back.forEach(function (b) { var at = b.at - from; if (at >= inPass - 1e-6 && at < inPass + w - 1e-6) pluck(need[b.midi], T(g + at - inPass), b.dur * 60 / run.bpm, .4); });
             }
             run.next += w;
