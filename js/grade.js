@@ -100,6 +100,8 @@
       got.forEach(function (n) { if (n.at - g0 > .045) g0 = n.at; n.g = g0; }); got.sort(function (x, y) { return x.g - y.g || x.midi - y.midi; });
       return compare(wanted(ex, a, b, hand), got, ex.bpm, true);
     },
+    // notes already heard through the microphone: [seconds, length, key, clearness from 0 to 1]
+    heard: function (list, ex, a, b, hand) { return compare(wanted(ex, a, b, hand), list.map(function (n) { return { at: n[0], dur: n[1], midi: n[2], amp: n[3] }; }), ex.bpm); },
     run: function (buf, from, ex, a, b, progress) {
       var want = wanted(ex, a, b);
       return hear(buf, from, progress).then(function (got) { return compare(want, got, ex.bpm); });

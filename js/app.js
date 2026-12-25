@@ -59,7 +59,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.yt[data-yt] button'); if (!b) return; var d = b.parentNode, x = d.dataset; stopSound();
     if (!navigator.onLine) { d.innerHTML = '<p>' + t('vidOff') + '</p>'; return; }
-    d.innerHTML = '<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(x.t) + '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.yt) + '?autoplay=1&rel=0&playsinline=1' + (x.s ? '&start=' + x.s : '') + (x.e ? '&end=' + x.e : '') + '&hl=' + S.lang + '"></iframe>';
+    d.innerHTML = '<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(x.t) + '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.yt) + '?autoplay=1&enablejsapi=1&rel=0&playsinline=1' + (x.s ? '&start=' + x.s : '') + (x.e ? '&end=' + x.e : '') + '&hl=' + S.lang + '"></iframe>';
   });
 
   // ------------------------------------------------------------------ pages

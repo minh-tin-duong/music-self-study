@@ -15,7 +15,7 @@
     Object.keys(p.plays || {}).forEach(function (id) { var c = p.plays[id]; if (c.del || Store.day(new Date(c.at)) !== d) return; (c.runs || []).forEach(function (r) { add(r.k, { m: { name: r.name, sum: r.sum }, n: r.n, at: c.at + r.o * 1000, w: !!r.w, a: r.a, b: r.b, q: r.q, h: r.h }); }); });
     return Object.keys(by).map(function (k) {
       var l = by[k].sort(function (a, b) { return a.at - b.at; }), w = l.filter(function (x) { return x.w; }), t0 = l.filter(function (x) { return x.take; }), top = w.length ? w.reduce(function (a, b) { return b.n >= a.n ? b : a; }) : t0.slice(-1)[0], c = change(l);
-      return { k: k, m: (top || l[l.length - 1]).m, n: top ? top.n : null, first: top ? (w.length ? w : t0)[0].n : null, tries: l.length, whole: w.length, at: l[l.length - 1].at, better: c.better, still: c.still };
+      return { k: k, m: (top || l[l.length - 1]).m, n: top ? top.n : null, first: top ? (w.length ? w : t0)[0].n : null, tries: l.filter(function (x) { return !x.m || !x.m.auto; }).length || 1, whole: w.length, at: l[l.length - 1].at, better: c.better, still: c.still };
     }).sort(function (a, b) { return a.at - b.at; });
   }
   // bars that went wrong at first and right at the last try, and bars still wrong; a hand played alone is left out

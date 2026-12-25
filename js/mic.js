@@ -20,6 +20,7 @@
     // the chosen microphone, or the default one if it is not plugged in any more
     stream: function () {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('unsupported'));
+      var mine = window.Listen && Listen.share(); if (mine) return Promise.resolve(mine);
       if (!S.mic) return get(WANT);
       return get(Object.assign({ deviceId: { exact: S.mic } }, WANT)).catch(function (e) { if (why(e) === 'blocked') throw e; return get(WANT); });
     },
