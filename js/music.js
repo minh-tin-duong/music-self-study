@@ -262,8 +262,10 @@
     this.start = function () {
       if (self.playing) return Promise.resolve();
       audio(); self.playing = true; var token = run = {};
-      var need = {}; ex.events.forEach(function (e) { e.notes.forEach(function (n) { need[n.midi] = 1; }); });
-      var back = backing(ex); back.forEach(function (b) { need[b.midi] = 1; });
+      var need = {}; var piano = opts.piano, off = Infinity, back = piano ? [] : backing(ex);
+      if (!piano) { ex.events.forEach(function (e) { e.notes.forEach(function (n) { need[n.midi] = 1; }); }); back.forEach(function (b) { need[b.midi] = 1; }); }
+      // the same moment on the clock of the piano's notes; the sound clock moves in small steps, so its best reading counts
+      function ms(at) { off = Math.min(off, performance.now() - ctx.currentTime * 1000); return at * 1000 + off; }
       return Promise.all(Object.keys(need).map(function (m) { return sample(ex.sound, +m).then(function (s) { need[m] = s; }); })).then(function () {
         if (!self.playing || run !== token) return;
         var from = ex.barAt[opts.from], len = ex.barAt[opts.to + 1] - from; if (len < .01) return self.stop();
@@ -281,7 +283,7 @@
             if (rel > 1e-6 && inPass < 1e-6) { run.pass++; if (opts.trainer && opts.speed < 1) { opts.speed = Math.min(1, Math.round((opts.speed + .05) * 100) / 100); rebase(g, ex.bpm * opts.speed); cb.speed && cb.speed(opts.speed); } }
 clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1e-6 && (!k.bar || opts.click) && (rel < 0) === !k.bar) click(T(g + k.at - inPass), k.strong); });
             if (rel >= 0 && opts.sound !== 'none') {
-              if (opts.sound !== 'backing') evs.forEach(function (o) { if (o.at >= inPass - 1e-6 && o.at < inPass + w - 1e-6) o.e.notes.forEach(function (n) { if (opts.hand && (n.hand === 'L' ? 'L' : 'R') !== opts.hand) return; var d = ex.ring ? Math.max(n.dur, ex.bpb - ((o.at + from) % ex.bpb)) : n.dur; pluck(need[n.midi], T(g + o.at - inPass), d * 60 / run.bpm + .1, o.e.notes.length > 1 ? .75 : 1); }); });
+              if (opts.sound !== 'backing') evs.forEach(function (o) { if (o.at >= inPass - 1e-6 && o.at < inPass + w - 1e-6) o.e.notes.forEach(function (n) { if (opts.hand && (n.hand === 'L' ? 'L' : 'R') !== opts.hand) return; if (piano) return Out.note(n.midi, ms(T(g + o.at - inPass)), n.dur * 60000 / run.bpm * .95 - 10, (n.hand === 'L' ? 52 : 62) - (o.e.notes.length > 3 ? 4 : 0)); var d = ex.ring ? Math.max(n.dur, ex.bpb - ((o.at + from) % ex.bpb)) : n.dur; pluck(need[n.midi], T(g + o.at - inPass), d * 60 / run.bpm + .1, o.e.notes.length > 1 ? .75 : 1); }); });
               back.forEach(function (b) { var at = b.at - from; if (at >= inPass - 1e-6 && at < inPass + w - 1e-6) pluck(need[b.midi], T(g + at - inPass), b.dur * 60 / run.bpm, .4); });
             }
             run.next += w;
@@ -299,7 +301,7 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
         paint();
       }).catch(function (e) { self.stop(); cb.error && cb.error(e); });
     };
-    this.stop = function (ended) { if (!self.playing) return; self.playing = false; clearInterval(timer); cancelAnimationFrame(raf); if (!ended) hush(); cb.stop && cb.stop(!!ended); };
+    this.stop = function (ended) { if (!self.playing) return; self.playing = false; clearInterval(timer); cancelAnimationFrame(raf); if (!ended) hush(); if (opts.piano) { opts.piano = false; Out.stop(); } cb.stop && cb.stop(!!ended); };
   }
 
   function Metronome(get, beat) {

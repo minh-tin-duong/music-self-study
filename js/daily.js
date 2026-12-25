@@ -24,7 +24,7 @@
   ['pointerdown', 'keydown', 'scroll', 'midikey'].forEach(function (n) { addEventListener(n, function () { last = Date.now(); }, { passive: true, capture: true }); });
   setInterval(function () {
     if (Clock.off) return; var real = Real.active(); if (isPractising() || real) last = Date.now(); else if (Clock.on && Date.now() - last > 20 * 60000) Clock.set(false);
-    if (real || (Clock.on || isPractising()) && !document.hidden) { var was = Day.state(Store.day()); Day.tick(1); settle(); paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); }
+    if (real || (Clock.on || isPractising()) && !document.hidden && !Out.busy()) { var was = Day.state(Store.day()); Day.tick(1); settle(); paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); }
   }, 1000);
 
   // until a learner has practised for a minute, the goal is the one of the course on screen

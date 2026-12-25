@@ -2,9 +2,9 @@
    While recording, the same keys are played into a sound file with the app's own piano, so the family can listen as usual. */
 (function () {
   'use strict';
-  // MIDIWeb: a free browser for iPhone and iPad that gives web pages the piano, over Bluetooth too; the system remembers the piano
-  var MW = window.midiweb && window.midiweb.openBluetoothMIDI ? window.midiweb : null, acc = null, subs = [], held = {}, pedal = false, voices = {}, sink = null, state = [];
-  function inputs() { var r = []; if (acc) acc.inputs.forEach(function (i) { if (i.state !== 'disconnected' && !/through/i.test(i.name || '')) r.push(i); }); return r; }
+  // our own app for iPhone and iPad shows this page and hands it the piano as Web MIDI; its Bluetooth list opens with showBluetoothPicker()
+  var APP = window.MusicNative || null, acc = null, subs = [], held = {}, pedal = false, voices = {}, sink = null, state = [];
+  function inputs() { var r = []; if (acc) acc.inputs.forEach(function (i) { if (i.state !== 'disconnected' && !/through|network session|iac driver/i.test(i.name || '')) r.push(i); }); return r; }
   function tell(e) { subs.slice().forEach(function (f) { f(e); }); }
   function names() { return Ble.on() ? [Ble.name()] : inputs().map(function (i) { return i.name || 'MIDI'; }); }
   function drop() { Object.keys(voices).forEach(function (k) { voices[k].stop(); delete voices[k]; }); Object.keys(held).forEach(function (k) { delete held[k]; tell({ on: false, midi: +k, at: performance.now() }); }); pedal = false; }
@@ -12,14 +12,18 @@
   // in the system: only the one heard first counts, until it is silent for 3 s or gone, so that no key press is counted double
   var from = null, fromAt = 0;
   function msg(m) { var now = performance.now(), at = m.timeStamp, me = m.target || this; if (Ble.on()) return; if (from && from !== me && now - fromAt < 3000 && inputs().indexOf(from) >= 0) return; from = me; fromAt = now; take(m.data, at > now - 200 && at <= now ? at : now); }
+  function outputs() { var r = []; if (acc && acc.outputs) acc.outputs.forEach(function (o) { if (o.state !== 'disconnected' && !/through|network session|iac driver/i.test(o.name || '')) r.push(o); }); return r; }
+  // the piano that was heard last, else the first one
+  function port() { var l = outputs(); return l.filter(function (o) { return from && o.name === from.name; })[0] || l[0]; }
   function take(d, at) {
+    if (window.Out && Out.deaf()) return;                        // the app itself is playing the piano
     if ((d[0] & 0xef) === 0x89) return;                          // channel 10 is the rhythm box, not the keys
     var c = d[0] & 0xf0, on = c === 0x90 && d[2] > 0, off = c === 0x80 || c === 0x90 && !d[2];
     if (on) { held[d[1]] = 1; sound(d[1], d[2]); dispatchEvent(new Event('midikey')); tell({ on: true, midi: d[1], vel: d[2] / 127, at: at }); }
     else if (off) { delete held[d[1]]; release(d[1]); tell({ on: false, midi: d[1], at: at }); }
     else if (c === 0xb0 && d[1] === 64) { pedal = d[2] >= 64; if (!pedal) Object.keys(voices).forEach(function (k) { if (!held[k]) release(k); }); }
   }
-  function hook() { var l = inputs(); l.forEach(function (i) { i.onmidimessage = msg; }); if (l.length) via('sys'); drop(); state.slice().forEach(function (f) { f(); }); label(); }
+  function hook() { var l = inputs(); l.forEach(function (i) { i.onmidimessage = msg; }); if (l.length) via('sys'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); }
   // how the piano was connected last, so that the app knows what to offer when it is missing
   function via(x) { if (S.via !== x && !(x === 'sys' && Ble.on())) { S.via = x; Store.settings(); } }
   function ask() {
@@ -34,7 +38,11 @@
     usb: !!navigator.requestMIDIAccess, can: !!navigator.requestMIDIAccess || Ble.can,
     ready: function () { return S.midi !== false && names().length > 0; },
     listen: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; },
-    held: function () { return held; },
+    held: function () { return held; }, clear: drop,
+    // to the piano: Bluetooth first, as for the keys
+    sends: function () { return Ble.on() ? Ble.sends() : outputs().length > 0; },
+    send: function (d, at) { if (Ble.on()) return Ble.send(d); var o = port(); if (!o) return false; try { if (at) o.send(d, at); else o.send(d); return true; } catch (e) { return false; } },
+    drain: function () { if (Ble.on()) Ble.drain(); else { var o = port(); if (o && o.clear) try { o.clear(); } catch (e) { /* not in every browser */ } } },
     button: function (cls) { return '<button class="btn ' + (cls || 'sm ghost') + '" data-midi>🎹 ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')) + '</button>'; },
     // a sound stream made from the key presses, for the recorder
     stream: function () {
@@ -46,7 +54,7 @@
     },
     // one press for a piano that was connected before: the browser's own list opens at once
     quick: function () {
-      if (MW) { S.midi = true; Store.settings(); ask().catch(function () {}).then(function () { if (!Midi.ready()) Midi.open(); }); return; }
+      if (APP) { S.midi = true; Store.settings(); ask().catch(function () {}).then(function () { if (!Midi.ready()) Midi.open(); }); return; }
       if (S.via !== 'ble' || !Ble.can) return Midi.open(); S.midi = true; Store.settings();
       Ble.connect(false).catch(function (e) { if (e.name !== 'NotFoundError') Midi.open(); });
     },
@@ -60,13 +68,13 @@
       var watch = new MutationObserver(function () { if (!dlg.isConnected) end(); }); watch.observe(modal, { childList: true });
       $$('[data-x]').onclick = function () { modal.innerHTML = ''; end(); };
       $$('[data-mic2]').onclick = function () { end(); S.midi = false; Store.settings(); label(); MicPick.open(); };
-      $$('[data-ble]').hidden = !Ble.can && !MW; $$('[data-again]').hidden = !Midi.usb;
-      $$('[data-ble]').onclick = function () { if (MW) { MW.openBluetoothMIDI(); say = md(t('miMw')); draw(); ask().catch(function () {}); } else blue(false); }; $$('[data-again]').onclick = go;
+      $$('[data-ble]').hidden = !Ble.can && !APP; $$('[data-again]').hidden = !Midi.usb;
+      $$('[data-ble]').onclick = function () { if (APP) { APP.showBluetoothPicker(); say = md(t('miNat')); draw(); ask().catch(function () {}); } else blue(false); }; $$('[data-again]').onclick = go;
       function list(k) { return '<ol class="todo">' + t(k).split('|').map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ol>'; }
       function help() {
         var ios = d === 'ios' && !Midi.usb;
         guide.innerHTML = '<h3>' + t('mgT') + '</h3><div class="seg" role="group" aria-label="' + t('mgDev') + '">' + ['mac', 'win', 'ios', 'android'].map(function (x) { return '<button class="btn sm' + (x === d ? ' primary' : '') + '" aria-pressed="' + (x === d) + '" data-dev="' + x + '">' + t('mg_' + x) + '</button>'; }).join('') + '</div>' +
-          (ios ? '<p>' + t('mgIos') + '</p>' : d === 'ios' ? '<details open><summary>' + t('mgBle') + '</summary>' + list('mgMw') + '</details><details><summary>' + t('mgUsb') + '</summary>' + list('miSteps') + '</details>' : '<details open><summary>' + t('mgBle') + '</summary><p class="small">' + md(t('mgKind')) + '</p>' + list('mgBle1') + (d === 'mac' ? '<p class="small">' + md(t('mgMac')) + '</p>' : '') + '</details><details><summary>' + t('mgUsb') + '</summary>' + list('miSteps') + (d === 'android' ? '<p class="small">' + t('mgOtg') + '</p>' : '') + '</details>') +
+          (ios ? '<p>' + t('mgIos') + '</p>' : d === 'ios' ? '<details open><summary>' + t('mgBle') + '</summary>' + list('mgNat') + '</details><details><summary>' + t('mgUsb') + '</summary>' + list('miSteps') + '</details>' : '<details open><summary>' + t('mgBle') + '</summary><p class="small">' + md(t('mgKind')) + '</p>' + list('mgBle1') + (d === 'mac' ? '<p class="small">' + md(t('mgMac')) + '</p>' : '') + '</details><details><summary>' + t('mgUsb') + '</summary>' + list('miSteps') + (d === 'android' ? '<p class="small">' + t('mgOtg') + '</p>' : '') + '</details>') +
           '<details' + (ios ? ' open' : '') + '><summary>' + t('mgMic') + '</summary>' + list('mgMic1') + '</details>' + (d === 'ios' ? '' : '<details class="mifix"><summary>' + t('mgFix') + '</summary>' + list('mgFix_' + d) + (Ble.can ? '<button class="btn sm" data-all>' + t('miAll') + '</button>' : '') + '</details>');
         guide.querySelectorAll('[data-dev]').forEach(function (b) { b.onclick = function () { d = b.dataset.dev; help(); }; }); var a = guide.querySelector('[data-all]'); if (a) a.onclick = function () { blue(true); };
       }
@@ -96,14 +104,15 @@
       }
       state.push(draw); help(); draw();
       un = Midi.listen(function (e) { keys(); var p = box.querySelector('.mik'); if (e.on && p) p.innerHTML = '<b class="ok-ink">✓ ' + t('miKey', { n: esc(noteLabel(Music.nameOf(e.midi).replace('#', '♯'))) }) + '</b> ' + t('miReady'); });
-      if (acc || !Ble.can && Midi.usb && !MW) go();
+      if (acc || !Ble.can && Midi.usb && !APP) go();
     }
   };
-  Ble.onmidi = function (d, at) { take(d, at); }; Ble.onchange = function () { if (Ble.on()) via('ble'); drop(); state.slice().forEach(function (f) { f(); }); label(); };
+  Ble.onmidi = function (d, at) { take(d, at); }; Ble.onchange = function () { if (Ble.on()) via('ble'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); };
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-quick]')) return Midi.quick(); if (e.target.closest && e.target.closest('[data-midi]') && !isPractising()) Midi.open(); });
   // allowed before on this device: connect again without asking
   if (S.midi !== false && S.via === 'ble') Ble.known();
-  if (Midi.usb && S.midi !== false && navigator.permissions) navigator.permissions.query({ name: 'midi' }).then(function (p) { if (p.state === 'granted') return ask(); }).catch(function () { if (MW && S.via === 'sys') ask().catch(function () {}); });
+  if (Midi.usb && S.midi !== false && navigator.permissions) navigator.permissions.query({ name: 'midi' }).then(function (p) { if (p.state === 'granted') return ask(); }).catch(function () {});
+  if (APP && Midi.usb && S.midi !== false) ask().catch(function () {});
   // no notice of a piano that was switched on again: look when the page comes back into view
-  if (MW) document.addEventListener('visibilitychange', function () { if (!document.hidden && acc && S.midi !== false) hook(); });
+  if (APP) document.addEventListener('visibilitychange', function () { if (!document.hidden && acc && S.midi !== false) hook(); });
 })();

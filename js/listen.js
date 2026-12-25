@@ -11,7 +11,7 @@
 
   // ------------------------------------------------------------------ is the app itself making sound? Then nothing is listened to
   function noisy() {
-    if (Music.sounding() || Real.sounding() || Object.keys(video).some(function (k) { return video[k].el.isConnected && video[k].on; })) return true;
+    if (Out.deaf() || Music.sounding() || Real.sounding() || Object.keys(video).some(function (k) { return video[k].el.isConnected && video[k].on; })) return true;
     return [].some.call(document.querySelectorAll('audio,video'), function (a) { return !a.paused && !a.muted; });
   }
   // YouTube's player tells the page whether it is playing, once it is asked
