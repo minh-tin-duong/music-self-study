@@ -90,16 +90,24 @@
     state: function (d, p) { var s = Day.secs(d, p), l = (p || P).log[d] || {}; if (s >= Day.goal(p).min * 57 && (Day.recs(d, p) || (l.i || {}).norec)) return 'full'; return s >= 60 || Day.recs(d, p) ? 'part' : 'none'; }
   };
 
-  var dbp;
-  function db() {
-    return dbp || (dbp = new Promise(function (ok, no) {
-      var r = indexedDB.open('music-study', 3);
-      r.onupgradeneeded = function () { ['takes', 'sheets', 'plays'].forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id', autoIncrement: true }); }); };
-      r.onsuccess = function () { r.result.onversionchange = function () { r.result.close(); dbp = null; }; ok(r.result); }; r.onerror = function () { dbp = null; no(r.error); };
-    }));
+  // Two databases, each opened at the version it has: raising a version would wait for every other open tab of the app.
+  // "music-study" holds recordings and own sheets, "music-piano" the keys played on a connected piano.
+  var HOME = { takes: 'music-study', sheets: 'music-study', plays: 'music-piano' }, dbs = {};
+  function open(base, version) {
+    var need = Object.keys(HOME).filter(function (n) { return HOME[n] === base; });
+    return new Promise(function (ok, no) {
+      var r = version ? indexedDB.open(base, version) : indexedDB.open(base);
+      r.onupgradeneeded = function () { need.forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id', autoIncrement: true }); }); };
+      r.onsuccess = function () {
+        var d = r.result; if (need.some(function (n) { return !d.objectStoreNames.contains(n); })) { var v = d.version + 1; d.close(); return open(base, v).then(ok, no); }
+        d.onversionchange = function () { d.close(); delete dbs[base]; }; ok(d);
+      };
+      r.onerror = function () { no(r.error); };
+    });
   }
+  function db(name) { var b = HOME[name]; if (!dbs[b]) { dbs[b] = open(b); dbs[b].catch(function () { delete dbs[b]; }); } return dbs[b]; }
   function store(name) {
-    function tx(mode, fn) { return db().then(function (d) { return new Promise(function (ok, no) { var q = fn(d.transaction(name, mode).objectStore(name)); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { no(q.error); }; }); }); }
+    function tx(mode, fn) { return db(name).then(function (d) { return new Promise(function (ok, no) { var q = fn(d.transaction(name, mode).objectStore(name)); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { no(q.error); }; }); }); }
     return {
       add: function (x) { return tx('readwrite', function (o) { return o.add(x); }); }, put: function (x) { return tx('readwrite', function (o) { return o.put(x); }); }, get: function (id) { return tx('readonly', function (o) { return o.get(id); }); },
       all: function () { return tx('readonly', function (o) { return o.getAll(); }).catch(function () { return []; }); }, del: function (id) { return tx('readwrite', function (o) { return o.delete(id); }); }
