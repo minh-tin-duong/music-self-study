@@ -122,3 +122,5 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 .nonet { display:none; margin:0; padding:6px 16px; background:var(--soft); text-align:center; font-size:14px; } .offline .nonet { display:block; }
 /* microphone panel */
 [hidden] { display:none !important; } .micbox { text-align:left; } .micsel { display:block; } .micsel select { width:100%; margin-top:4px; } .level { height:18px; border-radius:9px; background:var(--soft); overflow:hidden; border:1px solid var(--line); } .level i { display:block; height:100%; width:0; background:var(--good); } .level i.hot { background:var(--bad); }
+.key.dn > :first-child { fill:var(--good) !important; } .has-midi .ctl [data-mic] { display:none; }
+.newver { position:fixed; left:50%; bottom:calc(76px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:20; font:inherit; font-weight:700; padding:12px 20px; border:0; border-radius:24px; background:var(--accent); color:#fff; box-shadow:0 4px 16px #0005; cursor:pointer; }

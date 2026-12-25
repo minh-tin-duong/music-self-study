@@ -46,6 +46,16 @@
   };
   // a saved course follows new versions by itself, quietly
   addEventListener('load', function () { setTimeout(function () { if (!A.offline.can || !navigator.onLine) return; var c = Object.keys(have().courses || {}); (function next() { var id = c.shift(); if (id) save(id).then(next, function () {}); })(); }, 8000); });
+  // is there a newer version on the site? The page itself is asked past every cache
+  var told = false;
+  function look() {
+    if (told || !navigator.onLine || document.hidden) return;
+    fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (x) {
+      var m = /js\/app\.js\?v=(\d+)/.exec(x); if (!m || +m[1] <= +A.version || told) return; told = true;
+      var b = document.createElement('button'); b.className = 'newver'; b.textContent = '↻ ' + t('newVer'); b.onclick = function () { Store.now(); location.reload(); }; document.body.appendChild(b);
+    }).catch(function () {});
+  }
+  addEventListener('load', function () { setTimeout(look, 1500); }); document.addEventListener('visibilitychange', look); addEventListener('online', look); setInterval(look, 5 * 60000);
   // a line at the top while there is no connection
   function net() { document.documentElement.classList.toggle('offline', !navigator.onLine); } addEventListener('online', net); addEventListener('offline', net); net();
 })();

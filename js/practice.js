@@ -25,7 +25,7 @@
       '<div class="ctl"><button class="btn primary play">▶ ' + t('playBtn') + '</button>' +
       '<span class="spd"><button class="btn icon" data-s="-5" aria-label="' + t('slower') + '">−</button><output></output><button class="btn icon" data-s="5" aria-label="' + t('faster') + '">+</button></span>' +
       (ex.chords ? '<label class="barsel">' + t('sound') + ' <select data-snd><option value="backing">' + t('sBack') + '</option><option value="all">' + t('sAll') + '</option><option value="none">' + t('sNone') + '</option></select></label>' : '') +
-      '<button class="btn own">' + t('ownPace') + '</button><button class="btn recb">● ' + t('recGrade') + '</button>' + MicPick.button('ghost') + '<button class="btn ghost more" aria-expanded="false">' + t('options') + '</button></div>' +
+      '<button class="btn own">' + t('ownPace') + '</button><button class="btn recb">● ' + t('recGrade') + '</button>' + MicPick.button('ghost') + (inst.view === 'keyboard' ? Midi.button('ghost') : '') + '<button class="btn ghost more" aria-expanded="false">' + t('options') + '</button></div>' +
       '<div class="opts" hidden>' + opt('loop') + opt('trainer') + opt('click') + (ex.osmd ? '<span class="barsel">' + t('size') + ' <button class="btn icon" data-z="-.1" aria-label="' + t('smaller') + '">−</button><button class="btn icon" data-z=".1" aria-label="' + t('larger') + '">+</button></span>' : opt('names', names)) + (!ex.osmd && inst.view === 'fretboard' ? opt('staff', staff) : '') +
       (ex.bars > 1 ? '<span class="barsel">' + t('bars') + ' <select data-b="from" aria-label="' + t('bars') + '">' + bars + '</select> ' + t('to') + ' <select data-b="to" aria-label="' + t('to') + '">' + bars + '</select></span>' : '') +
       (ex.audio ? '<a class="small" href="content/' + inst.id + '/' + esc(ex.audio) + '" download>' + t('mp3') + '</a>' : '') + '<p class="muted small">' + t('trainerTip') + '. ' + t('tapNote') + '</p></div>' + (ex.credit ? '<p class="credit small muted">' + (ex.where ? esc(ex.where) + ' ' : '') + esc(L(ex.credit)) + (ex.licenseUrl ? ' <a target="_blank" rel="license noopener" href="' + esc(ex.licenseUrl) + '">' + esc(ex.license) + '</a>' : '') + '</p>' : '') + '<div class="result" aria-live="polite"></div><div class="takes"></div>';
@@ -84,7 +84,7 @@
     this.review = function (take) { take.view = true; grade(take); };
     this.busy = function () { return player.playing || !!wait || !!rec; };
     this.stopAll = function () { player.stop(); endWait(); if (rec) rec.stop(); };
-    this.destroy = function () { self.stopAll(); if (current === self) current = null; removeEventListener('resize', onSize); };
+    this.destroy = function () { self.stopAll(); unKeys(); if (current === self) current = null; removeEventListener('resize', onSize); };
     this.play = play;
     function claim() { if (current && current !== self) current.stopAll(); current = self; keepAwake(true); }
     function play() { if (rec || locked) return; if (player.playing) return player.stop(); endWait(); claim(); sheet._l = null; playB.textContent = '■ ' + t('stop'); player.start(); }
@@ -130,6 +130,14 @@
         $('.skip').onclick = next;
       };
       var next = function () { if (++wait.k >= wait.list.length) { endWait(); status.innerHTML = '<b class="ok-ink">' + t('waitDone') + '</b>'; Music.chime(); return; } wait.hits = 0; show(); };
+      if (inst.view === 'keyboard' && Midi.ready()) {
+        // a chord counts when all of its keys were pressed since the last step
+        var down = {}, un = Midi.listen(function (e) {
+          if (!wait) return; if (!e.on) return; var want = ex.events[wait.list[wait.k]].notes, h = $('.heard'); if (h) h.textContent = want.some(function (n) { return n.midi === e.midi; }) ? '' : t('heard', { n: noteLabel(Music.nameOf(e.midi).replace('#', '♯')) });
+          down[e.midi] = 1; if (want.every(function (n) { return down[n.midi]; })) { down = {}; next(); }
+        });
+        mic = { stop: un }; show(); return;
+      }
       mic = new Music.Mic(function (hz, rms) {
         if (!wait) return;
         // a new pluck is a clear rise in loudness over the recent quietest level
@@ -160,24 +168,25 @@
     }
     recB.onclick = function () {
       if (rec) return rec.stop(); if (busy) return;
-      if (!window.MediaRecorder || !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
+      var cable = inst.view === 'keyboard' && Midi.ready(), keys = [], un = null;
+      if (!window.MediaRecorder || !cable && !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
       player.stop(); endWait(); claim(); busy = true; result.innerHTML = ''; mark(null); Music.audio();
       // the count-in clicks, then the app stays silent so that only the player is heard
       var was = { sound: opts.sound, click: opts.click, loop: opts.loop, trainer: opts.trainer }, range = [opts.from, opts.to];
       function restore() { for (var k in was) opts[k] = was[k]; }
       Grade.load().catch(function () {});
-      Music.setMic(true);
-      MicPick.stream().then(function (st) {
+      if (!cable) Music.setMic(true);
+      (cable ? Midi.stream() : MicPick.stream()).then(function (st) {
         var chunks = [], mr = new MediaRecorder(st, { audioBitsPerSecond: 64000 }), me = rec = { t0: performance.now(), from: null, stop: function () { if (mr.state !== 'inactive') mr.stop(); } }, limit;
         busy = false;
         mr.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
-        mr.onstart = function () { me.t0 = performance.now(); opts.sound = 'none'; opts.click = opts.loop = opts.trainer = false; sheet._l = null; player.start(); };
+        mr.onstart = function () { me.t0 = performance.now(); if (cable) { var down = {}; un = Midi.listen(function (e) { var s = (e.at - me.t0) / 1000; if (e.on) { keys.push(down[e.midi] = [s, .1, e.midi, Math.round(e.vel * 100)]); } else if (down[e.midi]) { down[e.midi][1] = Math.round((s - down[e.midi][0]) * 1000) / 1000; delete down[e.midi]; } }); } opts.sound = 'none'; opts.click = opts.loop = opts.trainer = false; sheet._l = null; player.start(); };
         mr.onstop = function () {
           clearTimeout(limit); var secs = (performance.now() - me.t0) / 1000;
-          rec = null; player.stop(); restore(); st.getTracks().forEach(function (x) { x.stop(); }); Music.setMic(false);
+          rec = null; if (un) un(); player.stop(); restore(); if (st.end) st.end(); st.getTracks().forEach(function (x) { x.stop(); }); Music.setMic(false);
           recB.textContent = '● ' + t('recGrade'); recB.classList.remove('danger'); playB.disabled = ownB.disabled = locked; status.textContent = ''; keepAwake(false);
           if (me.from == null || secs - me.from < 1 || !chunks.length) { status.textContent = t('recShort'); return; }
-          var take = { rid: Store.rid(), who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) };
+          var take = { rid: Store.rid(), who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) }; if (cable) take.keys = keys.filter(function (n) { return n[0] >= take.from - .5; });
           Day.recorded(key); Takes.share(take);
           Takes.add(take).then(function (id) { take.id = id; }).catch(function () {}).then(function () { takes(); if (host.isConnected) grade(take); });
         };
@@ -188,17 +197,17 @@
       if (busy || rec) return; busy = true; mark(null);
       var a = take.a || 0, b = take.b == null ? ex.bars - 1 : take.b, tick = function (x) { var p = result.querySelector('progress'); if (p) p.value = x; };
       result.innerHTML = '<div class="grade"><p>' + t('grading') + '</p><progress max="1" value="0"></progress></div>'; result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      take.blob.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { Music.audio().decodeAudioData(d, ok, no); }); })
-        .then(function (buf) { return Grade.run(buf, take.from || 0, ex, a, b, tick); })
+      (take.keys ? Promise.resolve().then(function () { return take.keys.length > 1 ? Grade.keys(take.keys, ex, a, b) : { heard: 0 }; }) : take.blob.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { Music.audio().decodeAudioData(d, ok, no); }); })
+        .then(function (buf) { return Grade.run(buf, take.from || 0, ex, a, b, tick); }))
         .then(function (r) {
           busy = false; if (!host.isConnected) return;
-          if (r.heard < 2) { result.innerHTML = '<div class="grade"><p>' + t('heardNone') + '</p></div>'; return; }
+          if (r.heard < 2) { result.innerHTML = '<div class="grade"><p>' + t(take.keys ? 'miEmpty' : 'heardNone') + '</p></div>'; return; }
           var whole = a === 0 && b === ex.bars - 1;
           var fresh = take.score == null && !take.view; if (fresh) {
             take.score = r.score; var mt = P.takes[take.rid]; if (mt) { mt.score = r.score; mt.t = Date.now(); Store.progress(true); Sync.changed(true); } if (take.id) Takes.put(take).then(takes).catch(function () {});
             if (whole) { var g = P.grades[key] || { best: 0, n: {}, h: [] }; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; if (ex.own) g.name = L(ex.title); g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
           }
-          mark(r.state); show(r, a, b, whole, fresh);
+          r.exact = !!take.keys; mark(r.state); show(r, a, b, whole, fresh);
         }).catch(function (e) { console.warn(e); busy = false; result.innerHTML = '<div class="grade"><p>' + t(navigator.onLine ? 'gradeErr' : 'gradeOff') + '</p></div>'; });
     }
     // one button of the short exercise: set the player up, then play or record
@@ -232,11 +241,13 @@
         (c.good.length ? '<p class="cgood"><b>' + t('cGood') + '</b> ' + c.good.join(' ') + '</p>' : '') + (c.probs.length ? '<div class="cfix"><b>' + t('cFix') + '</b><ul>' + c.probs.map(function (x) { return '<li>' + (x.n ? '<b>' + t('cBar1', { n: x.n }) + ':</b> ' : '') + x.html + '</li>'; }).join('') + '</ul></div>' : '') +
         '<p class="cnext"><b>' + t('cNext') + '</b> ' + say2 + '</p>' + (btn ? '<div class="row nomt">' + btn + '</div>' : '') + (drill ? Coach.drill(ex, inst, fix) + (whole ? '<p class="small">' + t('dThen') + ' <button class="btn sm" data-do="whole">● ' + t('dWhole') + '</button></p>' : '') : '') +
         '<details class="more"><summary>' + t('gMore') + '</summary><div class="gbits"><span>' + t('gNotes') + ' <b>' + r.right + '/' + r.total + '</b></span><span>' + t('gTime') + ' <b>' + r.timing + '%</b></span>' + (r.bpm ? '<span>' + t('gTempo') + ' <b>' + r.bpm + '</b> <small class="muted">(' + t('gTarget', { n: ex.bpm }) + ')</small></span>' : '') + (r.extra ? '<span>' + t('gExtra') + ' <b>' + r.extra + '</b></span>' : '') + '</div></details>' +
-        '<p class="legend small"><span class="l-ok">' + t('lOk') + '</span><span class="l-miss">' + t('lMiss') + '</span><span class="l-late">' + t('lLate') + '</span></p><div class="row">' + (P.set.ask === false ? '' : '<button class="btn askb">' + t('ask') + '</button>') + '<button class="btn ghost clr">' + t('clear') + '</button></div><p class="small muted">' + t('gradeNote') + '</p></div>';
+        '<p class="legend small"><span class="l-ok">' + t('lOk') + '</span><span class="l-miss">' + t('lMiss') + '</span><span class="l-late">' + t('lLate') + '</span></p><div class="row">' + (P.set.ask === false ? '' : '<button class="btn askb">' + t('ask') + '</button>') + '<button class="btn ghost clr">' + t('clear') + '</button></div><p class="small muted">' + t(r.exact ? 'miGrade' : 'gradeNote') + '</p></div>';
       wire(result); result.querySelector('.clr').onclick = function () { mark(null); result.innerHTML = ''; };
       if (P.set.ask !== false) result.querySelector('.askb').onclick = function () { askAI(question(ex, inst, r, a, b)); };
       result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
+    // show the keys of a connected piano on the drawn keyboard
+    var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { var k = instEl.querySelector('.key[data-m="' + e.midi + '"]'); if (k) k.classList.toggle('dn', e.on); }) : function () {};
     var lastW = innerWidth, onSize = function () { if (innerWidth !== lastW) { lastW = innerWidth; engrave(); } };
     addEventListener('resize', onSize);
     engrave(); showInst([]); speed(); takes();

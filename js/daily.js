@@ -21,7 +21,7 @@
   }
   Clock.paint = paint;
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#clock')) Clock.set(!Clock.on); });
-  ['pointerdown', 'keydown', 'scroll'].forEach(function (n) { addEventListener(n, function () { last = Date.now(); }, { passive: true, capture: true }); });
+  ['pointerdown', 'keydown', 'scroll', 'midikey'].forEach(function (n) { addEventListener(n, function () { last = Date.now(); }, { passive: true, capture: true }); });
   setInterval(function () {
     if (Clock.off) return; if (isPractising()) last = Date.now(); else if (Clock.on && Date.now() - last > 20 * 60000) Clock.set(false);
     if ((Clock.on || isPractising()) && !document.hidden) { var was = Day.state(Store.day()); Day.tick(1); settle(); paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); }
@@ -109,7 +109,7 @@
         var recKey = null; items.slice().reverse().forEach(function (x) { if (recKey) return; if (!x.w) recKey = x.id; else { var s = ix.weeks.filter(function (w) { return w.week === x.w; })[0]; recKey = s && (s.sessions[x.s - 1] || { exercises: [] }).exercises.slice(-1)[0]; } });
         var recOk = rec || l.norec, all = items.length && items.every(done), nx = all && A.nextOf(i, ix);
         $('#dp').innerHTML = '<div class="hero"><h4>' + esc(nice(day)) + '</h4><h1>' + (st === 'full' ? t('dayDone') : t('daily')) + '</h1></div><div class="card today' + (st === 'full' ? ' full' : '') + '"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + mm(secs) + '"><i style="width:' + Math.min(100, secs / goal / .6) + '%"></i></div><ul class="need"><li class="' + (secs >= goal * 57 ? 'ok' : '') + '">' + t('minOf', { a: mm(secs), b: goal }) + '</li><li class="' + (recOk ? 'ok' : '') + '">' + (rec ? t('recMade') : l.norec ? t('noRecNeeded') : t('recTodo')) + '</li></ul>' +
-          (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">● ' + t('goRecord') + '</a> ' : '') + (!recOk ? MicPick.button() : '') + '</div>' +
+          (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">● ' + t('goRecord') + '</a> ' : '') + '<div class="row">' + MicPick.button('') + (i.view === 'keyboard' ? Midi.button('') : '') + '</div>' + '</div>' +
           posture(i) + '<h2>' + t('todayPlan') + '</h2>' + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + ': ' + esc(L(nx.d.title)) + '</a></p>' : '');
         var pb = $('#post'); if (pb) pb.ontoggle = function () { postOpen = pb.open; };
         Notes.show($('#dp'), draw);

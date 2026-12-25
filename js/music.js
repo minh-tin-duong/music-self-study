@@ -232,6 +232,11 @@
   }
   function hush() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; }
   function playNote(set, m, d) { audio(); return sample(set, m).then(function (s) { pluck(s, ctx.currentTime + .02, d || 2.5); }); }
+  // one key of a digital piano, sounding into "to" until it is let go
+  function voice(set, m, vel, to) {
+    var off = false, src, g; sample(set, m).then(function (s) { if (off) return; src = ctx.createBufferSource(); g = ctx.createGain(); src.buffer = s.b; g.gain.value = .5 + 2.6 * vel * vel; src.connect(g); g.connect(to); src.start(0, s.at); }).catch(function () {});
+    return { stop: function () { off = true; if (!src) return; var n = ctx.currentTime; g.gain.setTargetAtTime(0, n, .06); try { src.stop(n + .5); } catch (e) {} src = null; } };
+  }
   function chime() { audio(); [76, 80, 83].forEach(function (m, i) { sample('piano', m).then(function (s) { pluck(s, ctx.currentTime + .05 + i * .13, 1.2, .8); }); }); }
 
   // Backing chords by name: bass first, then the chord. "DG" is two beats of each.
@@ -335,5 +340,5 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
     this.stop = function () { self.want = false; self.on = false; micOn = false; clearTimeout(raf); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
   }
 
-  window.Music = { barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, playNote: playNote, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
+  window.Music = { barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, playNote: playNote, voice: voice, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
 })();
