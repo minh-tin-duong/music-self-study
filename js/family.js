@@ -70,6 +70,19 @@
   };
   function why(x) { return t(!x ? 'syErr_net' : x.classic ? 'syClassic' : x.bad ? 'syBad' : x.open ? 'syOpen' : x.perm ? 'syPerm' : x.gone ? 'syNoRepo' : x.auth ? 'syErr_auth' : x.limit ? 'syErr_wait' : 'syErr_net'); }
 
+  // ------------------------------------------------------------------ a new device: whose practice is this? Asked once, before the first recording
+  A.known = function () { return Sync.on() || !!S.alone || !!(Family.profiles[S.who] || {}).name; };
+  A.ready = function (go) {
+    if (A.known()) return go(); var m = document.getElementById('modal');
+    dialog('<h2>' + t('jnT') + '</h2><p>' + t('jnP', { n: esc(Store.name(S.who)) }) + '</p><div class="row center"><button class="btn primary" data-fam>' + t('jnJoin') + '</button><button class="btn" data-solo>' + t('jnSolo') + '</button></div>');
+    m.querySelector('[data-solo]').onclick = function () { S.alone = 1; Store.settings(); m.innerHTML = ''; go(); }; m.querySelector('[data-fam]').onclick = joinHelp;
+  };
+  function joinHelp() {
+    var m = document.getElementById('modal'); dialog('<h2>' + t('joinT') + '</h2><ol class="todo">' + t('jnSteps').split('|').map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ol><div class="row"><input type="text" class="grow" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="…#/join/…" aria-label="' + t('jnPaste') + '"><button class="btn primary">' + t('joinB') + '</button></div><p class="bad-ink small" role="status"></p>');
+    m.querySelector('.btn.primary').onclick = function () { var v = m.querySelector('input').value; if (Sync.readInvite(v)) { m.innerHTML = ''; location.hash = '#/join/' + v.replace(/^.*#\/join\//, '').trim(); } else m.querySelector('[role=status]').textContent = t('joinBad'); };
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-join]')) joinHelp(); });
+
   // ------------------------------------------------------------------ a device joining the family
   A.pages.join = function (a) {
     var x = Sync.readInvite(a[1] || ''); if (a[1]) history.replaceState(null, '', '#/join');       // the key should not stay in the address bar

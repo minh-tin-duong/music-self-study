@@ -177,7 +177,7 @@
     // a recording that was left before its grade was ready is graded when the piece is opened again
     function catchUp() { if (o.view) return; Takes.mine().then(function (l) { var x = l.filter(function (z) { return z.key === key; }).pop(); if (x && x.score == null && !x.none && x.from != null && Store.day(new Date(x.at)) === Store.day() && host.isConnected && !busy && !rec && P.takes[x.rid]) grade(x); }).catch(function () {}); }
     recB.onclick = function () {
-      if (rec) return rec.stop(); if (busy) return;
+      if (rec) return rec.stop(); if (busy) return; if (!App.known()) return App.ready(recB.onclick);
       var cable = inst.view === 'keyboard' && Midi.ready(), keys = [], un = null;
       if (!window.MediaRecorder || !cable && !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
       player.stop(); endWait(); claim(); busy = true; result.innerHTML = ''; mark(null); Music.audio();
