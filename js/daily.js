@@ -10,7 +10,7 @@
 
   // ------------------------------------------------------------------ practice clock: runs by hand, or by itself while something plays
   var last = Date.now(), Clock = window.Clock = {
-    on: false,
+    on: false, last: function () { return last; },
     set: function (v) { Clock.on = v; last = Date.now(); keepAwake(v || isPractising()); paint(); },
     pill: function () { return '<button class="clock" id="clock" title="' + t('clock') + '"></button>'; }
   };

@@ -7,6 +7,9 @@ root = pathlib.Path(__file__).resolve().parent.parent
 def group(*pats):
     fs = sorted({f for p in pats for f in root.glob(p) if f.is_file() and f.name not in ('files.json', 'LICENSE')})
     return [[f.relative_to(root).as_posix(), f.stat().st_size, hashlib.sha1(f.read_bytes()).hexdigest()[:8]] for f in fs]
+# the release number in sw.js follows the ?v= of index.html, so that every publish retires old tabs
+v = re.search(r'app\.js\?v=(\d+)', (root / 'index.html').read_text(encoding='utf-8')).group(1); sw = root / 'sw.js'
+sw.write_text(re.sub(r"RELEASE = '\w*'", f"RELEASE = '{v}'", sw.read_text(encoding='utf-8')), encoding='utf-8')
 courses = re.findall(r"id: '([\w-]+)', family: '(\w+)'(, hidden: true)?", (root / 'js/instruments.js').read_text(encoding='utf-8'))
 out = {'core': group('index.html', 'style.css', 'manifest.webmanifest', 'icon-*.png', 'js/*.js', 'vendor/**/*', 'samples/piano/76.mp3', 'samples/piano/80.mp3', 'samples/piano/83.mp3', 'content/sheets/index.json')}
 for cid, fam, hidden in courses:

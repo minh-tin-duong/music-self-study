@@ -319,4 +319,9 @@
   };
   addEventListener('hashchange', route); addEventListener('DOMContentLoaded', route);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hash === '#sw')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  // a newer release is out: load it as soon as nobody is playing, typing or practising here
+  var newer = false, tried = ''; try { tried = sessionStorage.getItem('study.release'); } catch (e) { /* private window */ }
+  function typing() { return /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName); }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (!e.data || !e.data.release) return; newer = e.data.release !== '0' && e.data.release !== V && e.data.release !== tried ? e.data.release : false; });
+  setInterval(function () { if (newer && navigator.onLine && Real.idle() && !isPractising() && !Clock.on && !typing() && !modal.innerHTML && (document.hidden || Date.now() - Clock.last() > 3 * 60000)) { try { sessionStorage.setItem('study.release', newer); } catch (e) { return; } newer = false; Store.now(); location.reload(); } }, 15000);
 })();

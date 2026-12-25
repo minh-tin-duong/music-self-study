@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('save failed', e); } }
+  function save(k, v) { try { var s = JSON.stringify(v); localStorage.setItem(k, s); return s; } catch (e) { console.warn('save failed', e); } }
   function rid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
   var S = window.S = load('study.settings', {});
   if (!S.lang) S.lang = document.documentElement.lang === 'vi' ? 'vi' : 'en';
@@ -21,19 +21,21 @@
      events {<event id>: {on, steps, pieces, status, result, t}}   plays: see js/real.js */
   var PARTS = ['set', 'done', 'checks', 'log', 'grades', 'review', 'start', 'plan', 'takes', 'notes', 'focus', 'events', 'plays'];
   function blank() { var o = {}; PARTS.forEach(function (k) { o[k] = {}; }); return o; }
-  function fill(o) { var b = blank(); PARTS.forEach(function (k) { if (o && o[k] && typeof o[k] === 'object') b[k] = o[k]; }); return b; }
+  function fill(o) { var b = blank(); PARTS.forEach(function (k) { if (o && o[k] && typeof o[k] === 'object') b[k] = o[k]; }); for (var k in o || {}) if (!(k in b) && o[k] && typeof o[k] === 'object') b[k] = o[k]; return b; }
   function newer(a, b) { return !a ? b : !b ? a : (b.t || 0) > (a.t || 0) ? b : a; }
   function union(a, b, f) { var o = {}, k; a = a || {}; b = b || {}; for (k in a) o[k] = k in b ? f(a[k], b[k]) : a[k]; for (k in b) if (!(k in o)) o[k] = b[k]; return o; }
   var max = Math.max;
   function mergeP(a, b) {
     a = fill(a); b = fill(b);
-    return {
+    var o = {
       set: newer(Object.keys(a.set).length ? a.set : null, Object.keys(b.set).length ? b.set : null) || {}, done: union(a.done, b.done, newer), checks: union(a.checks, b.checks, newer), review: union(a.review, b.review, newer), start: union(a.start, b.start, newer), takes: union(a.takes, b.takes, newer), notes: union(a.notes, b.notes, newer), focus: union(a.focus, b.focus, newer), events: union(a.events, b.events, newer), plays: union(a.plays, b.plays, newer),
       log: union(a.log, b.log, function (x, y) { var o = { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; if (x.p || y.p) o.p = union(x.p, y.p, max); return o; }),
       grades: union(a.grades, b.grades, function (x, y) { var n = newer(x, y), h = {}; (x.h || []).concat(y.h || []).forEach(function (z) { h[z[0]] = z; }); return { best: max(x.best, y.best), last: n.last, t: n.t, name: n.name || x.name || y.name, n: union(x.n, y.n, max), h: Object.keys(h).sort().map(function (k) { return h[k]; }).slice(-30) }; }),
       // whichever device planned the day first keeps its plan
       plan: union(a.plan, b.plan, function (x, y) { return union(x, y, function (p, q) { return p.t <= q.t ? p : q; }); })
     };
+    // parts written by a newer version of the app are kept, not dropped
+    [a, b].forEach(function (x) { for (var k in x) if (PARTS.indexOf(k) < 0) o[k] = union(a[k], b[k], newer); }); return o;
   }
   function mergeF(a, b) { return { profiles: union(a.profiles, b.profiles, function (x, y) { var n = newer(x, y); return { name: n.name, t: n.t, del: n.del, data: mergeP(x.data, y.data) }; }) }; }
   function canon(x) { return JSON.stringify(x, function (k, v) { return v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (o, z) { o[z] = v[z]; return o; }, {}) : v; }); }
@@ -51,17 +53,27 @@
     S.who = id; F.profiles[id].data = fill(F.profiles[id].data); window.P = F.profiles[id].data;
   }
   pick(S.who);
-  var saveT;
+  // take over a joined copy without replacing the objects that pages hold on to
+  function adopt(m) {
+    Object.keys(m.profiles).forEach(function (id) { var x = m.profiles[id], y = F.profiles[id]; if (!y) { F.profiles[id] = x; return; } y.name = x.name; y.t = x.t; if (x.del) y.del = x.del; else delete y.del; y.data = y.data || {}; Object.keys(x.data).forEach(function (k) { y.data[k] = x.data[k]; }); });
+    window.Family = F; pick(S.who);
+  }
+  // another tab may have saved in the meantime: join with it instead of writing over it
+  var saveT, mineRaw = localStorage.getItem('study.family');
+  function saveF() {
+    var raw = null; try { raw = localStorage.getItem('study.family'); if (raw && raw !== mineRaw) { var o = JSON.parse(raw); if (o && o.profiles) adopt(mergeF(F, o)); } } catch (e) { console.warn(e); }
+    mineRaw = save('study.family', F) || mineRaw;
+  }
   window.Store = {
     settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', S.theme); document.documentElement.lang = S.lang; },
     // save soon; tell sync unless only the clock moved
-    progress: function (quiet) { clearTimeout(saveT); saveT = setTimeout(function () { save('study.family', F); }, 200); if (!quiet && window.Sync) Sync.changed(); },
-    now: function () { clearTimeout(saveT); save('study.family', F); save('study.settings', S); },
+    progress: function (quiet) { clearTimeout(saveT); saveT = setTimeout(saveF, 200); if (!quiet && window.Sync) Sync.changed(); },
+    now: function () { clearTimeout(saveT); saveF(); save('study.settings', S); },
     live: live, pick: function (id) { pick(id); Store.settings(); }, idle: function (d) { d = fill(d); return !['done', 'log', 'grades', 'takes', 'plays', 'notes'].some(function (k) { return Object.keys(d[k]).length; }); }, fill: fill, rid: rid, canon: canon, merge: mergeF,
     name: function (id) { return F.profiles[id].name || t('learner') + ' ' + (live().indexOf(id) + 1); },
     add: function (name) { var id = rid(); F.profiles[id] = { name: name || '', t: Date.now(), data: blank() }; pick(id); Store.now(); Store.progress(); return id; },
     remove: function (id) { F.profiles[id] = { name: '', t: Date.now(), del: true, data: blank() }; if (S.who === id) pick(); Store.now(); Store.progress(); },
-    absorb: function (remote) { var before = canon(F), m = mergeF(F, remote); F = window.Family = m; pick(S.who); Store.now(); return canon(F) !== before; },
+    absorb: function (remote) { var before = canon(F); adopt(mergeF(F, remote)); Store.now(); return canon(F) !== before; },
     day: function (d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); },
     addDays: function (n, from) { var d = from ? new Date(from + 'T12:00') : new Date(); d.setDate(d.getDate() + n); return Store.day(d); }
   };
@@ -75,7 +87,7 @@
 
   // ------------------------------------------------------------------ the practice day
   function sum(o) { var n = 0; for (var k in o || {}) n += o[k]; return n; }
-  function entry(d) { var l = P.log[d] = P.log[d] || {}; l.s = l.s || {}; l.r = l.r || {}; l.i = l.i || {}; return l; }
+  function entry(d, p) { p = p || P; var l = p.log[d] = p.log[d] || {}; l.s = l.s || {}; l.r = l.r || {}; l.i = l.i || {}; return l; }
   window.Day = {
     goal: function (p) { p = p || P; var f = Day.def || { min: 10, days: 7 }; return { min: p.set.min || f.min, days: p.set.days || f.days }; },
     secs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).s); },
@@ -85,36 +97,38 @@
     real: function (n) { var l = entry(Store.day()); l.p = l.p || {}; l.p[S.device] = (l.p[S.device] || 0) + n; Store.progress(true); },
     reals: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).p); },
     mark: function (item) { entry(Store.day()).i[item] = 1; Store.progress(); },
-    recorded: function (item) { var l = entry(Store.day()); l.r[S.device] = (l.r[S.device] || 0) + 1; if (item) l.i[item] = 1; Store.progress(); },
+    recorded: function (item, d, p) { var l = entry(d || Store.day(), p); l.r[S.device] = (l.r[S.device] || 0) + 1; if (item) l.i[item] = 1; Store.progress(); },
     // full: the time goal and a recording; "norec": the lesson had nothing to record; without a recording a day stays "part", whatever the reason
     state: function (d, p) { var s = Day.secs(d, p), l = (p || P).log[d] || {}; if (s >= Day.goal(p).min * 57 && (Day.recs(d, p) || (l.i || {}).norec)) return 'full'; return s >= 60 || Day.recs(d, p) ? 'part' : 'none'; }
   };
 
-  // Two databases, each opened at the version it has: raising a version would wait for every other open tab of the app.
-  // "music-study" holds recordings and own sheets, "music-piano" the keys played on a connected piano.
-  var HOME = { takes: 'music-study', sheets: 'music-study', plays: 'music-piano' }, dbs = {};
-  function open(base, version) {
-    var need = Object.keys(HOME).filter(function (n) { return HOME[n] === base; });
+  // One database that never changes its version: raising it would wait for every other open tab of the app.
+  // Recordings, own sheets and piano playing from the two earlier databases are moved over, as soon as no old tab holds them.
+  var NAMES = ['takes', 'sheets', 'plays'], dbp, stamp = 0;
+  function open(base) {
     return new Promise(function (ok, no) {
-      var r = version ? indexedDB.open(base, version) : indexedDB.open(base);
-      r.onupgradeneeded = function () { need.forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id', autoIncrement: true }); }); };
-      r.onsuccess = function () {
-        var d = r.result; if (need.some(function (n) { return !d.objectStoreNames.contains(n); })) { var v = d.version + 1; d.close(); return open(base, v).then(ok, no); }
-        d.onversionchange = function () { d.close(); delete dbs[base]; }; ok(d);
-      };
-      r.onerror = function () { no(r.error); };
+      var r = indexedDB.open(base); r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+      r.onupgradeneeded = function () { if (base !== 'music-data') return r.transaction.abort(); NAMES.forEach(function (n) { r.result.createObjectStore(n, { keyPath: 'id', autoIncrement: true }); }); };
     });
   }
-  // an older tab can still hold the recordings: say so after a few seconds instead of waiting without a word
-  function held(on) { var el = document.getElementById('held'); if (!on) { if (el) el.remove(); return; } if (el || !document.body) return; el = document.createElement('p'); el.id = 'held'; el.className = 'held'; el.setAttribute('role', 'alert'); el.textContent = t('heldTab'); document.body.appendChild(el); }
-  function patient(b) {
-    var p = open(b); return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('held')); }, 6000); })]).then(function (d) { held(false); return d; }, function (e) { if (e.message === 'held') { held(true); p.then(function () { held(false); }, function () {}); } throw e; });
+  function req(d, name, mode, fn) { return new Promise(function (ok, no) { var x = d.transaction(name, mode), q = fn(x.objectStore(name)); x.oncomplete = function () { ok(q.result); }; x.onerror = x.onabort = function () { no(x.error || q.error); }; }); }
+  function move(d, base) {
+    return open(base).then(function (o) {
+      o.onversionchange = function () { o.close(); };
+      return NAMES.filter(function (n) { return o.objectStoreNames.contains(n); }).reduce(function (p, n) {
+        return p.then(function () { return req(o, n, 'readonly', function (s) { return s.getAll(); }); }).then(function (l) { return l.reduce(function (p, x) { return p.then(function () { return req(d, n, 'readwrite', function (s) { return s.put(x); }); }).then(function () { return req(o, n, 'readwrite', function (s) { return s.delete(x.id); }); }); }, Promise.resolve()); });
+      }, Promise.resolve()).then(function () { o.close(); });
+    }).catch(function (e) { if (e && e.name !== 'AbortError') console.warn(e); });
   }
-  function db(name) { var b = HOME[name]; if (!dbs[b]) { dbs[b] = patient(b); dbs[b].catch(function () { delete dbs[b]; }); } return dbs[b]; }
+  function db() {
+    if (dbp) return dbp;
+    dbp = open('music-data').then(function (d) { d.onclose = function () { dbp = null; }; return Promise.race([Promise.all([move(d, 'music-study'), move(d, 'music-piano')]), new Promise(function (ok) { setTimeout(ok, 2500); })]).then(function () { return d; }); });
+    dbp.catch(function () { dbp = null; }); return dbp;
+  }
   function store(name) {
-    function tx(mode, fn) { return db(name).then(function (d) { return new Promise(function (ok, no) { var q = fn(d.transaction(name, mode).objectStore(name)); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { no(q.error); }; }); }); }
+    function tx(mode, fn) { return db().then(function (d) { return req(d, name, mode, fn); }); }
     return {
-      add: function (x) { return tx('readwrite', function (o) { return o.add(x); }); }, put: function (x) { return tx('readwrite', function (o) { return o.put(x); }); }, get: function (id) { return tx('readonly', function (o) { return o.get(id); }); },
+      add: function (x) { if (x.id == null) x.id = stamp = Math.max(Date.now(), stamp + 1); return tx('readwrite', function (o) { return o.add(x); }); }, put: function (x) { return tx('readwrite', function (o) { return o.put(x); }); }, get: function (id) { return tx('readonly', function (o) { return o.get(id); }); },
       all: function () { return tx('readonly', function (o) { return o.getAll(); }).catch(function () { return []; }); }, del: function (id) { return tx('readwrite', function (o) { return o.delete(id); }); }
     };
   }

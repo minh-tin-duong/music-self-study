@@ -6,14 +6,16 @@
 (function () {
   'use strict';
   var REST = 6000, END = 45000, LONG = 15 * 60000, LEAST = 8;
-  var cur = null, down = {}, lastAt = 0, lastKey = 0, part = 0, busy = false, mine = false, awake = false, rec = [], lib = {}, loading = null, planned = '';
+  var cur = null, down = {}, lastAt = 0, lastKey = 0, part = 0, busy = false, mine = !navigator.locks, asked = 0, pend = [], awake = false, rec = [], lib = {}, loading = null, planned = '';
   function course() { var c = P.set.course ? App.course(P.set.course) : Clock.course; return c && c.view === 'keyboard' ? c : null; }
-  function on() { return mine && P.set.real !== false && Midi.ready() && !!course(); }
+  function on() { return P.set.real !== false && Midi.ready() && !!course(); }
 
   // ------------------------------------------------------------------ saving the keys
   function key(e) {
     if (!on()) { if (cur) close(); return; }
-    if (cur && cur.who !== S.who) close();
+    if (!mine) { if (document.hidden && !Ble.on()) return; pend.push(e); claim(); return; }
+    // another learner, another day, or the computer slept: a new part starts
+    if (cur && (cur.who !== S.who || Store.day(new Date(cur.at)) !== Store.day() && Date.now() - lastKey > 2500 || Date.now() - lastKey > END + 5000)) close();
     if (e.on) {
       if (!cur) { cur = { rid: Store.rid(), who: S.who, at: Math.round(Date.now() - (performance.now() - e.at)), p0: e.at, n: [], ms: 0, seen: 0, runs: [], saved: 0 }; lastAt = e.at - 500; down = {}; }
       down[e.midi] = [Math.max(0, Math.round(e.at - cur.p0)), 60, e.midi, Math.max(1, Math.round(e.vel * 100))]; cur.n.push(down[e.midi]); lastKey = Date.now(); if (!awake) { awake = true; keepAwake(true); }
@@ -24,13 +26,13 @@
   }
   function flat(n) { var o = [], z = 0; n.forEach(function (x) { o.push(x[0] - z, x[1], x[2], x[3]); z = x[0]; }); return o; }
   function unflat(f) { var o = [], z = 0; for (var k = 0; k + 3 < f.length; k += 4) o.push([z += f[k], f[k + 1], f[k + 2], f[k + 3]]); return o; }
-  function keep(c, done) { c.saved = c.n.length; return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), ms: c.ms, seen: c.seen, runs: c.runs, counted: c.counted, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
+  function keep(c, done) { c.saved = c.n.length; c.kept = Date.now(); return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), ms: c.ms, seen: c.seen, runs: c.runs, counted: c.counted, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
   // the short account the family sees; full detail only for the best whole run of a piece, or the last one if there is none
   function tell(c) {
     var D = (Family.profiles[c.who] || {}).data; if (!D) return; var l = c.n[c.n.length - 1], best = {}; if (!l) return;
     c.runs.forEach(function (r) { var b = best[r.k]; if (!b || r.w > b.w || r.w === b.w && (r.w ? r.n >= b.n : true)) best[r.k] = r; });
     D.plays = D.plays || {}; D.plays[c.rid] = { at: c.at, len: Math.round((l[0] + l[1]) / 1000), secs: Math.round(c.ms / 1000), runs: c.runs.map(function (r) { var o = Object.assign({}, r); if (best[r.k] !== r) delete o.sum; return o; }), t: Date.now() };
-    if (c.ms >= 60000 && !c.counted && c.who === S.who) { c.counted = 1; Day.recorded(); }
+    if (c.ms >= 60000 && !c.counted) { c.counted = 1; Day.recorded(null, Store.day(new Date(c.at)), D); }
     Object.keys(D.plays).forEach(function (id) { var m = D.plays[id]; if (!m.thin && m.runs && m.at < Date.now() - 30 * 864e5) { m.runs = m.runs.filter(function (r) { return r.w; }).map(function (r) { delete r.sum; return r; }); m.thin = 1; m.t = Date.now(); } });
     Store.progress();
   }
@@ -45,9 +47,9 @@
   function tick() {
     var idle = Date.now() - lastKey; if (awake && idle > 90000) { awake = false; if (!isPractising() && !Clock.on) keepAwake(false); }
     if (!cur) { if (on() && idle > REST && !loading) plan(); return; } var len = cur.n[cur.n.length - 1][0], held = Object.keys(down).length && idle < 20000;
-    if (!held && !busy && (idle > END || len > LONG && idle > 2500 || document.hidden && idle > 2500)) { close(); return; }
+    if (!held && !busy && (idle > END || len > LONG && idle > REST || len > 2 * LONG && idle > 2500 || document.hidden && idle > 2500 || idle > 2500 && Store.day(new Date(cur.at)) !== Store.day())) { close(); return; }
     if (!held && !busy && idle > REST && cur.n.length > cur.seen) { var c = cur; look(c).then(function () { tell(c); if (c === cur) keep(c); }); }
-    else if (cur.n.length - cur.saved > 100) keep(cur);
+    else if (cur.n.length > cur.saved && Date.now() - (cur.kept || 0) > 5000) keep(cur);
   }
 
   // ------------------------------------------------------------------ the pieces it could be: on screen, in today's plan, graded lately
@@ -129,15 +131,15 @@
     }); }, Promise.resolve()); }).catch(function (e) { console.warn(e); }).then(function () { c.seen = to; busy = false; });
   }
   function count(c, r) {
-    var D = (Family.profiles[c.who] || {}).data; if (!D || c.who !== S.who) return; var f = r.full, day = Store.day(), at = c.at + r.o * 1000, foc = P.focus[r.k], cover = foc && foc.a != null && !r.h && f.a <= foc.a && f.b >= foc.b;
-    if (Store.day(new Date(at)) === day && !Day.has(r.k) && (r.w || cover || !r.h && (r.b - r.a + 1) / f.ex.bars >= .5)) Day.mark(r.k);
+    var D = (Family.profiles[c.who] || {}).data; if (!D) return; var me = c.who === S.who, f = r.full, day = Store.day(), at = c.at + r.o * 1000, foc = D.focus[r.k], cover = foc && foc.a != null && !r.h && f.a <= foc.a && f.b >= foc.b;
+    if (me && Store.day(new Date(at)) === day && !Day.has(r.k) && (r.w || cover || !r.h && (r.b - r.a + 1) / f.ex.bars >= .5)) Day.mark(r.k);
     if (r.w) {
-      var g = P.grades[r.k] || { best: 0, n: {}, h: [] }, d0 = Store.day(new Date(at)), top = (g.h || []).filter(function (h) { return Store.day(new Date(h[0])) === d0; }).reduce(function (m, h) { return Math.max(m, h[1]); }, -1);
+      var g = D.grades[r.k] || { best: 0, n: {}, h: [] }, d0 = Store.day(new Date(at)), top = (g.h || []).filter(function (h) { return Store.day(new Date(h[0])) === d0; }).reduce(function (m, h) { return Math.max(m, h[1]); }, -1);
       f.up = g.best && r.n > g.best ? r.n - g.best : 0; g.n[S.device] = (g.n[S.device] || 0) + 1; if (r.name) g.name = r.name;
-      if (r.n > top) { g.best = Math.max(g.best, r.n); g.last = r.n; g.t = at; g.h = (g.h || []).concat([[at, r.n]]).sort(function (x, y) { return x[0] - y[0]; }).slice(-30); var fx = Coach.look(f.r, f.ex, f.a, f.b).fix; if (fx) P.focus[r.k] = Object.assign(fx, { t: Date.now(), f0: f.ex.firstBar }); else if (foc) { foc.ok = true; foc.t = Date.now(); } }
-      P.grades[r.k] = g;
+      if (r.n > top) { g.best = Math.max(g.best, r.n); g.last = r.n; g.t = at; g.h = (g.h || []).concat([[at, r.n]]).sort(function (x, y) { return x[0] - y[0]; }).slice(-30); var fx = Coach.look(f.r, f.ex, f.a, f.b).fix; if (fx) D.focus[r.k] = Object.assign(fx, { t: Date.now(), f0: f.ex.firstBar }); else if (foc) { foc.ok = true; foc.t = Date.now(); } }
+      D.grades[r.k] = g;
     } else if (cover && !foc.ok && r.n >= 80) { foc.ok = true; foc.t = Date.now(); }
-    Store.progress(); dispatchEvent(new CustomEvent('realrun', { detail: r }));
+    Store.progress(); if (me && Date.now() - at < 20 * 60000) dispatchEvent(new CustomEvent('realrun', { detail: r }));
   }
 
   // ------------------------------------------------------------------ what is shown
@@ -194,23 +196,34 @@
   function strip() {
     var el = document.getElementById('ps'); if (!el) return; var c = course(), r = Midi.ready(), h = '';
     if (c && Clock.course && Clock.course.view === 'keyboard') {
-      if (r) h = '<span class="on">🎹 ✓ ' + t('miOn') + '</span> <span>' + (on() ? '<i class="dotr"></i>' + t('rlSaving') + (Day.reals() ? ' · <b>' + mins(Day.reals()) + '</b>' : '') : t(P.set.real === false ? 'rlOff' : 'rlOther')) + '</span>';
+      if (r) h = '<span class="on">🎹 ✓ ' + t('miOn') + '</span> <span>' + (on() ? '<i class="dotr"></i>' + t('rlSaving') + (Day.reals() ? ' · <b>' + mins(Day.reals()) + '</b>' : '') : t('rlOff')) + '</span>';
       else if (S.midi !== false && S.via && Midi.can) h = Ble.waiting() ? '<span>🎹 ' + t('rlWait') + '</span>' : '<span>🎹 ' + t(S.via === 'ble' ? 'rlTap' : 'rlPlug') + '</span> <button class="btn sm primary" data-quick>' + t('miB') + '</button>';
     }
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
   }
+  // with the app open in two tabs, only one saves the playing: the one in view, or the one that holds the Bluetooth piano
   function claim() {
-    if (!navigator.locks) { mine = true; return; }
-    // with the app open in two tabs, only the one in view saves the playing
-    navigator.locks.request('piano-keys', { steal: true }, function () { mine = true; strip(); return new Promise(function () {}); }).catch(function () { mine = false; if (cur) close(); strip(); });
+    if (mine || Date.now() - asked < 3000) return; asked = Date.now();
+    navigator.locks.request('piano-keys', { steal: true }, function () { mine = true; pend.splice(0).forEach(key); return new Promise(function () {}); }).catch(function () { mine = false; if (cur) close(); });
+  }
+  // playing that was cut off (the page closed, the battery died) is finished later; and if an old version of the app wrote over
+  // the family's progress, what this device recorded is put back
+  function mend() {
+    var now = Date.now(); return Plays.all().then(function (l) {
+      var real = {}; return l.reduce(function (p, x) {
+        var D = (Family.profiles[x.who] || {}).data, m = D && D.plays && D.plays[x.rid], c = { rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), ms: x.ms, seen: x.seen, runs: x.runs || [], counted: x.counted }; if (!D || Family.profiles[x.who].del) return p;
+        var k = x.who + ' ' + Store.day(new Date(x.at)); if (!m || !m.del) real[k] = (real[k] || 0) + x.ms;
+        if (x.done) { if (x.at < now - 30 * 864e5 && m && (m.up || m.del)) Plays.del(x.id); else if (!m) tell(c); return p; }
+        return cur && cur.rid === x.rid || x.t > now - 90000 ? p : p.then(function () { return finish(c); });
+      }, Promise.resolve()).then(function () { Object.keys(real).forEach(function (k) { var a = k.split(' '), D = Family.profiles[a[0]].data, L0 = D.log[a[1]] = D.log[a[1]] || { s: {}, r: {}, i: {} }, s = Math.floor(real[k] / 1000); L0.p = L0.p || {}; if ((L0.p[S.device] || 0) < s - 2) { L0.p[S.device] = s; Store.progress(); } }); });
+    }).catch(function (e) { console.warn(e); });
   }
   window.Real = {
     on: on, active: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, meet: meet, match: match, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib,
     // while the record button is used, the recording is what gets graded
-    recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close
+    recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close, mend: mend, idle: function () { return !cur && !busy && Date.now() - lastKey > 60000; }
   };
   Midi.listen(key); setInterval(function () { tick(); strip(); }, 1000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !mine) claim(); }); addEventListener('pagehide', function () { if (cur) { tell(cur); keep(cur); Store.now(); } }); if (!document.hidden) claim();
-  // playing that was cut off by closing the page is finished the next time
-  setTimeout(function () { Plays.all().then(function (l) { l.forEach(function (x) { if (x.done) { var m = (((Family.profiles[x.who] || {}).data || {}).plays || {})[x.rid]; if (x.at < Date.now() - 30 * 864e5 && m && (m.up || m.del)) Plays.del(x.id); return; } if (!mine || cur && cur.rid === x.rid) return; finish({ rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), ms: x.ms, seen: x.seen, runs: x.runs || [], counted: x.counted }); }); }); }, 4000);
+  addEventListener('pagehide', function () { if (cur) { tell(cur); keep(cur); Store.now(); } });
+  setTimeout(mend, 5000); setInterval(function () { if (!cur && !busy && !document.hidden) mend(); }, 60000);
 })();
