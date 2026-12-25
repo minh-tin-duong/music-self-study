@@ -7,8 +7,10 @@
   function tell(e) { subs.slice().forEach(function (f) { f(e); }); }
   function names() { return Ble.on() ? [Ble.name()] : inputs().map(function (i) { return i.name || 'MIDI'; }); }
   function drop() { Object.keys(voices).forEach(function (k) { voices[k].stop(); delete voices[k]; }); Object.keys(held).forEach(function (k) { delete held[k]; tell({ on: false, midi: +k, at: performance.now() }); }); pedal = false; }
-  // the same piano can arrive twice, over Bluetooth and through the system: Bluetooth wins
-  function msg(m) { var now = performance.now(), at = m.timeStamp; if (!Ble.on()) take(m.data, at > now - 200 && at <= now ? at : now); }
+  // the same piano can arrive twice. Over Bluetooth and through the system: Bluetooth wins. By cable and by a Bluetooth adapter paired
+  // in the system: only the one heard first counts, until it is silent for 3 s or gone, so that no key press is counted double
+  var from = null, fromAt = 0;
+  function msg(m) { var now = performance.now(), at = m.timeStamp, me = m.target || this; if (Ble.on()) return; if (from && from !== me && now - fromAt < 3000 && inputs().indexOf(from) >= 0) return; from = me; fromAt = now; take(m.data, at > now - 200 && at <= now ? at : now); }
   function take(d, at) {
     if ((d[0] & 0xef) === 0x89) return;                          // channel 10 is the rhythm box, not the keys
     var c = d[0] & 0xf0, on = c === 0x90 && d[2] > 0, off = c === 0x80 || c === 0x90 && !d[2];
@@ -26,7 +28,7 @@
   // the keys as sound, into the recording only: the piano itself is what the player hears
   function sound(m, v) { if (!sink) return; release(m); voices[m] = Music.voice('piano', m, v / 127, sink); }
   function release(m) { if (!voices[m] || pedal && !held[m]) return; voices[m].stop(); delete voices[m]; }
-  function label() { document.querySelectorAll('[data-midi]').forEach(function (b) { b.innerHTML = '🎹 ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')); }); document.documentElement.classList.toggle('has-midi', Midi.ready()); }
+  function label() { document.querySelectorAll('[data-midi]').forEach(function (b) { b.innerHTML = '🎹 ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')); }); document.documentElement.classList.toggle('has-midi', Midi.ready()); if (window.Real) Real.strip(); }
   var Midi = window.Midi = {
     usb: !!navigator.requestMIDIAccess, can: !!navigator.requestMIDIAccess || Ble.can,
     ready: function () { return S.midi !== false && names().length > 0; },
