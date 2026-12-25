@@ -11,7 +11,7 @@
   // the same piano can arrive twice. Over Bluetooth and through the system: Bluetooth wins. By cable and by a Bluetooth adapter paired
   // in the system: only the one heard first counts, until it is silent for 3 s or gone, so that no key press is counted double
   var from = null, fromAt = 0;
-  function msg(m) { var now = performance.now(), at = m.timeStamp, me = m.target || this; if (Ble.on()) return; if (from && from !== me && now - fromAt < 3000 && inputs().indexOf(from) >= 0) return; from = me; fromAt = now; take(m.data, at > now - 200 && at <= now ? at : now); }
+  function msg(m) { var now = performance.now(), at = m.timeStamp, me = m.target || this; if (S.midi === false || Ble.on()) return; if (from && from !== me && now - fromAt < 3000 && inputs().indexOf(from) >= 0) return; from = me; fromAt = now; take(m.data, at > now - 200 && at <= now ? at : now); }
   function outputs() { var r = []; if (acc && acc.outputs) acc.outputs.forEach(function (o) { if (o.state !== 'disconnected' && !/through|network session|iac driver/i.test(o.name || '')) r.push(o); }); return r; }
   // the piano that was heard last, else the first one
   function port() { var l = outputs(); return l.filter(function (o) { return from && o.name === from.name; })[0] || l[0]; }
@@ -23,7 +23,7 @@
     else if (off) { delete held[d[1]]; release(d[1]); tell({ on: false, midi: d[1], at: at }); }
     else if (c === 0xb0 && d[1] === 64) { pedal = d[2] >= 64; if (!pedal) Object.keys(voices).forEach(function (k) { if (!held[k]) release(k); }); }
   }
-  function hook() { var l = inputs(); l.forEach(function (i) { i.onmidimessage = msg; }); if (l.length) via('sys'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); }
+  function hook() { var l = inputs(); l.forEach(function (i) { i.onmidimessage = S.midi === false ? null : msg; }); if (l.length) via('sys'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); }
   // how the piano was connected last, so that the app knows what to offer when it is missing
   function via(x) { if (S.via !== x && !(x === 'sys' && Ble.on())) { S.via = x; Store.settings(); } }
   function ask() {
@@ -33,7 +33,18 @@
   // the keys as sound, into the recording only: the piano itself is what the player hears
   function sound(m, v) { if (!sink) return; release(m); voices[m] = Music.voice('piano', m, v / 127, sink); }
   function release(m) { if (!voices[m] || pedal && !held[m]) return; voices[m].stop(); delete voices[m]; }
-  function label() { document.querySelectorAll('[data-midi]').forEach(function (b) { b.innerHTML = '🎹 ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')); }); document.documentElement.classList.toggle('has-midi', Midi.ready()); if (window.Real) Real.strip(); }
+  function label() { document.querySelectorAll('[data-midi]').forEach(function (b) { b.innerHTML = '🎹 ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')); }); document.querySelectorAll('[data-off]').forEach(function (b) { b.hidden = !Midi.frees(); }); document.documentElement.classList.toggle('has-midi', Midi.ready()); if (window.Real) Real.strip(); }
+  // in every open tab of the app: whatever sounds is ended first, then the connection
+  var tabs = window.BroadcastChannel ? new BroadcastChannel('music-piano-off') : null; if (tabs) tabs.onmessage = function () { letGo(true); };
+  function letGo(other) {
+    var bt = Ble.on() || Ble.waiting(), sys = !bt && inputs().some(function (i) { return /bluetooth|\bBT|WU-/i.test(i.name || ''); }), n = 0;
+    stopSound(); if (window.Out) Out.stop(); S.midi = false; Midi.freed = sys && !APP ? 'miFreeSys' : 'miFree'; if (!other) Store.settings();
+    inputs().forEach(function (i) { i.onmidimessage = null; if (i.close) try { i.close(); } catch (e) { /* closed already */ } }); from = null; drop();
+    (function end() { if (bt && !Ble.idle() && ++n < 12) return setTimeout(end, 40); if (S.midi !== false) return; if (bt) Ble.close(); if (APP && APP.disconnectPiano && !other) APP.disconnectPiano(); state.slice().forEach(function (f) { f(); }); label(); })();
+  }
+  function wanted() { S.midi = true; Midi.freed = false; Store.settings(); }
+  // our app brings the same piano back without a list
+  function native() { if (APP.connectPiano) APP.connectPiano(); else APP.showBluetoothPicker(); }
   var Midi = window.Midi = {
     usb: !!navigator.requestMIDIAccess, can: !!navigator.requestMIDIAccess || Ble.can,
     ready: function () { return S.midi !== false && names().length > 0; },
@@ -44,6 +55,10 @@
     send: function (d, at) { if (Ble.on()) return Ble.send(d); var o = port(); if (!o) return false; try { if (at) o.send(d, at); else o.send(d); return true; } catch (e) { return false; } },
     drain: function () { if (Ble.on()) Ble.drain(); else { var o = port(); if (o && o.clear) try { o.clear(); } catch (e) { /* not in every browser */ } } },
     button: function (cls) { return '<button class="btn ' + (cls || 'sm ghost') + '" data-midi>🎹 ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')) + '</button>'; },
+    // lets the piano go, so that another device can take it; it stays free until someone presses Connect again
+    frees: function () { return Midi.ready() && (!APP || typeof APP.disconnectPiano === 'function'); }, freed: false,
+    offButton: function (cls) { return '<button class="btn ' + (cls || 'sm') + '" data-off' + (Midi.frees() ? '' : ' hidden') + '>' + t('miOff1') + '</button>'; },
+    off: function () { if (tabs) tabs.postMessage('off'); letGo(); },
     // a sound stream made from the key presses, for the recorder
     stream: function () {
       var ctx = Music.audio(), lo = 21, all = []; for (; lo <= 108; lo++) all.push(Music.ready('piano', lo));
@@ -54,8 +69,11 @@
     },
     // one press for a piano that was connected before: the browser's own list opens at once
     quick: function () {
-      if (APP) { S.midi = true; Store.settings(); ask().catch(function () {}).then(function () { if (!Midi.ready()) Midi.open(); }); return; }
-      if (S.via !== 'ble' || !Ble.can) return Midi.open(); S.midi = true; Store.settings();
+      if (APP) {
+        var was = Midi.freed || S.midi === false; wanted(); if (was && APP.connectPiano) { APP.connectPiano(); label(); setTimeout(function () { if (!Midi.ready() && S.midi !== false && !isPractising()) Midi.open(); }, 8000); ask().catch(function () {}); return; }
+        ask().catch(function () {}).then(function () { if (!Midi.ready()) Midi.open(); }); return;
+      }
+      if (S.via !== 'ble' || !Ble.can) return Midi.open(); wanted();
       Ble.connect(false).catch(function (e) { if (e.name !== 'NotFoundError') Midi.open(); });
     },
     // the panel: connect by Bluetooth or cable, see the keys light up, and a guide for each kind of device
@@ -70,7 +88,7 @@
       $$('[data-x]').onclick = function () { modal.innerHTML = ''; end(); };
       $$('[data-mic2]').onclick = function () { end(); S.midi = false; Store.settings(); label(); MicPick.open(); };
       $$('[data-ble]').hidden = !Ble.can && !APP; $$('[data-again]').hidden = !Midi.usb;
-      $$('[data-ble]').onclick = function () { if (APP) { APP.showBluetoothPicker(); say = md(t('miNat')); draw(); ask().catch(function () {}); } else blue(false); }; $$('[data-again]').onclick = go;
+      $$('[data-ble]').onclick = function () { if (APP) { var back = S.midi === false || Midi.freed; wanted(); if (back) native(); else APP.showBluetoothPicker(); say = md(t('miNat')); draw(); ask().catch(function () {}); } else blue(false); }; $$('[data-again]').onclick = go;
       function list(k) { return '<ol class="todo">' + t(k).split('|').map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ol>'; }
       function help() {
         var ios = d === 'ios' && !Midi.usb;
@@ -80,9 +98,9 @@
         guide.querySelectorAll('[data-dev]').forEach(function (b) { b.onclick = function () { d = b.dataset.dev; help(); }; }); var a = guide.querySelector('[data-all]'); if (a) a.onclick = function () { blue(true); };
       }
       function draw() {
-        if (!box.isConnected) return; var l = names(); $$('[data-ble]').classList.toggle('primary', !l.length);
-        if (l.length) { box.innerHTML = '<p><b class="ok-ink">✓ ' + esc(l.join(', ')) + '</b></p><p class="mik">' + t('miPress') + '</p><div class="inst"></div><p class="small muted">' + t('miNote') + '</p><button class="btn primary" data-ok>' + t('micDone') + '</button>'; box.querySelector('[data-ok]').onclick = $$('[data-x]').onclick; keys(); }
-        else box.innerHTML = '<p>' + (say || (Ble.can || Midi.usb ? t('miStart') : t('miNo'))) + '</p>';
+        if (!box.isConnected) return; var l = S.midi === false ? [] : names(); $$('[data-ble]').classList.toggle('primary', !l.length);
+        if (l.length) { box.innerHTML = '<p><b class="ok-ink">✓ ' + esc(l.join(', ')) + '</b></p><p class="mik">' + t('miPress') + '</p><div class="inst"></div><p class="small muted">' + t('miNote') + '</p><div class="row center"><button class="btn primary" data-ok>' + t('micDone') + '</button>' + Midi.offButton('x') + '</div>'; box.querySelector('[data-ok]').onclick = $$('[data-x]').onclick; keys(); }
+        else box.innerHTML = '<p>' + (Midi.freed ? '<b>' + t('miFree') + '</b>' + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) : say || (Ble.can || Midi.usb ? t('miStart') : t('miNo'))) + '</p>';
       }
       function keys() { var b = box.querySelector('.inst'); if (b) b.innerHTML = Music.keyboard(Object.keys(held).map(function (m) { return { midi: +m, label: '', cls: 'R' }; }), [36, 84]); }
       function tell2(x) { say = '<b>' + x + '</b>'; draw(); }
@@ -92,7 +110,7 @@
         box.querySelector('[data-re]').onclick = function () { blue(false); }; box.querySelector('[data-all]').onclick = function () { blue(true); };
       }
       function blue(all) {
-        S.midi = true; Store.settings(); say = t('miPick'); draw();
+        wanted(); say = t('miPick'); draw();
         Ble.connect(all).then(function () { say = ''; draw(); }, function (e) {
           if (e.name === 'NoMidi') return tell2(t('miAudio')); if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { var f = guide.querySelector('.mifix'); if (f) f.open = true; return tell2(t('miBlock')); }
           if (e.name !== 'NotFoundError') return lostList(t('miFail'));
@@ -100,7 +118,7 @@
         });
       }
       function go() {
-        S.midi = true; Store.settings(); say = t('miAsk'); draw();
+        wanted(); say = t('miAsk'); draw();
         ask().then(function () { say = '<b>' + t('miNone') + '</b> ' + t('miNoneN'); draw(); }, function () { say = '<b>' + t('miDenied') + '</b><br>' + md(t('miDeniedN')); draw(); });
       }
       state.push(draw); help(); draw();
@@ -108,8 +126,8 @@
       if (acc || !Ble.can && Midi.usb && !APP) go();
     }
   };
-  Ble.onmidi = function (d, at) { take(d, at); }; Ble.onchange = function () { if (Ble.on()) via('ble'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); };
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-quick]')) return Midi.quick(); if (e.target.closest && e.target.closest('[data-midi]') && !isPractising()) Midi.open(); });
+  Ble.onmidi = function (d, at) { if (S.midi !== false) take(d, at); }; Ble.onchange = function () { if (Ble.on()) via('ble'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); };
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-off]')) return Midi.off(); if (e.target.closest && e.target.closest('[data-quick]')) return Midi.quick(); if (e.target.closest && e.target.closest('[data-midi]') && !isPractising()) Midi.open(); });
   // allowed before on this device: connect again without asking
   if (S.midi !== false && S.via === 'ble') Ble.known();
   if (Midi.usb && S.midi !== false && navigator.permissions) navigator.permissions.query({ name: 'midi' }).then(function (p) { if (p.state === 'granted') return ask(); }).catch(function () {});

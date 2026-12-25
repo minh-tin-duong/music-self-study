@@ -113,7 +113,8 @@
   }
   function req(d, name, mode, fn) { return new Promise(function (ok, no) { var x = d.transaction(name, mode), q = fn(x.objectStore(name)); x.oncomplete = function () { ok(q.result); }; x.onerror = x.onabort = function () { no(x.error || q.error); }; }); }
   function move(d, base) {
-    return open(base).then(function (o) {
+    // most devices never had the old store: ask first, so that it is not created and undone again
+    return (indexedDB.databases ? indexedDB.databases() : Promise.resolve(null)).then(function (l) { if (l && !l.some(function (x) { return x.name === base; })) throw { name: 'AbortError' }; return open(base); }).then(function (o) {
       o.onversionchange = function () { o.close(); };
       return NAMES.filter(function (n) { return o.objectStoreNames.contains(n); }).reduce(function (p, n) {
         return p.then(function () { return req(o, n, 'readonly', function (s) { return s.getAll(); }); }).then(function (l) { return l.reduce(function (p, x) { return p.then(function () { return req(d, n, 'readwrite', function (s) { return s.put(x); }); }).then(function () { return req(o, n, 'readwrite', function (s) { return s.delete(x.id); }); }); }, Promise.resolve()); });

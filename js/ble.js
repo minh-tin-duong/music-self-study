@@ -50,7 +50,7 @@
   var tabs = window.BroadcastChannel ? new BroadcastChannel('music-piano') : null; if (tabs) tabs.onmessage = function () { if (dev) Ble.close(); };
   var Ble = window.Ble = {
     can: !!(navigator.bluetooth && navigator.bluetooth.requestDevice), parse: parse, onmidi: function () {}, onchange: function () {},
-    name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; }, sends: function () { return !!(on && chr && chr.properties && (chr.properties.writeWithoutResponse || chr.properties.write)); }, send: function (d) { if (!on || !chr) return false; queue.push(d); write(); return true; }, drain: function () { queue = []; }, known: known, since: function () { return gone; }, waiting: function () { return !!dev && !on && wait > 0; },
+    name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; }, sends: function () { return !!(on && chr && chr.properties && (chr.properties.writeWithoutResponse || chr.properties.write)); }, send: function (d) { if (!on || !chr) return false; queue.push(d); write(); return true; }, drain: function () { queue = []; }, idle: function () { return !queue.length && !writing; }, known: known, since: function () { return gone; }, waiting: function () { return !!dev && !on && wait > 0; },
     connect: function (all) {
       if (tabs) tabs.postMessage('free');
       return navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [SVC] } : { filters: [{ services: [SVC] }, { namePrefix: 'WU-BT' }, { namePrefix: 'CASIO' }], optionalServices: [SVC] }).then(function (d) {

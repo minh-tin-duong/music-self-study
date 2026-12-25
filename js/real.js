@@ -297,8 +297,9 @@
   function strip() {
     var el = document.getElementById('ps'); if (!el) return; var c = course(), r = Midi.ready(), h = '';
     if (Listen.busy()) h = Listen.html();
-    else if (c && Clock.course && Clock.course.view === 'keyboard' && (r || !document.querySelector('.lsrow') || S.midi !== false && S.via && Midi.can)) {
-      if (r) h = '<span class="on">🎹 ✓ ' + t('miOn') + '</span> <span>' + (on() ? '<i class="dotr"></i>' + t('rlSaving') + (Day.reals() ? ' · <b>' + mins(Day.reals()) + '</b>' : '') : t('rlOff')) + '</span>';
+    else if (c && Clock.course && Clock.course.view === 'keyboard' && (r || Midi.freed || !document.querySelector('.lsrow') || S.midi !== false && S.via && Midi.can)) {
+      if (r) h = '<span class="on">🎹 ✓ ' + t('miOn') + '</span> <span>' + (on() ? '<i class="dotr"></i>' + t('rlSaving') + (Day.reals() ? ' · <b>' + mins(Day.reals()) + '</b>' : '') : t('rlOff')) + '</span> ' + Midi.offButton('sm');
+      else if (Midi.freed) h = '<span>🎹 ' + t('miFree') + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) + '</span> <button class="btn sm" data-quick>' + t('miB') + '</button>' + (Listen.can ? ' ' + Listen.button('sm') : '');
       else if (S.midi !== false && S.via && Midi.can) h = Ble.waiting() ? '<span>🎹 ' + t('rlWait') + '</span>' : '<span>🎹 ' + t(S.via === 'ble' ? 'rlTap' : 'rlPlug') + '</span> <button class="btn sm primary" data-quick>' + t('miB') + '</button>' + (Listen.can ? ' ' + Listen.button('sm') : '');
       if (!r) h = Listen.html() || h || (Listen.can ? '<span>' + t('lsOffer') + '</span> ' + Listen.button() : '');
     }
