@@ -10,7 +10,7 @@ Plain HTML, CSS and JavaScript, with no build step. Open it with any static serv
 - `js/music.js`: draws sheet music, tablature, fretboard and keyboard from the exercise events, and plays them.
 - `js/practice.js`: the practice panel. `js/grade.js`: grades a recording. `js/xmlscore.js`: full pieces from MusicXML. `js/app.js`: pages. `js/daily.js`: today's plan, practice clock, calendar. `js/family.js`: learners, settings, family progress. `js/store.js`: progress. `js/sync.js`: optional sync through the user's own private GitHub repository (no key is stored in this repository). `js/texts.js`: interface words in both languages.
 - `js/coach.js`: what to fix and the next step. `js/plan.js`: one-year plan. `js/events.js`: exams and competitions (`content/events/`). `js/game.js`: stars, levels, weekly boss piece.
-- `js/mic.js`: microphone panel. `js/midi.js`: digital piano by cable, connection guide. `js/ble.js`: piano over Bluetooth MIDI. `js/own.js`: own sheets, kept on the device. `js/offline.js`: offline copy.
+- `js/mic.js`: microphone panel. `js/midi.js`: digital piano by cable, connection guide. `js/ble.js`: piano over Bluetooth MIDI. `js/real.js`: saves what is played on a connected piano and finds which piece it was; `content/sheets/piano-notes.json` for it comes from `tools/make_notes.js` (run after importing sheets). `js/own.js`: own sheets, kept on the device. `js/offline.js`: offline copy.
 - To publish: refresh `?v=` in `index.html`, run `python3 tools/make_files.py` last, commit, push.
 - `content/<instrument>/`: lessons. Refresh them with `python3 tools/import_course.py <course folder> <instrument>`.
 

@@ -72,6 +72,17 @@
       }, Promise.resolve()).then(function () { if (items.length) planned = day; });
     }).catch(function (e) { console.warn(e); }).then(function () { loading = null; });
   }
+  // a longer stretch that fits none of those: look through the whole library and the learner's own sheets, and load the likely piece
+  var songs = null, own = '', tried = {};
+  function wider(p) {
+    var i = course(); if (!i || p.length < 30) return Promise.resolve(false); p = p.slice().sort(function (x, y) { return x[4] - y[4] || x[2] - y[2]; });
+    return Promise.all([songs || App.get('content/sheets/piano-notes.json').then(function (o) { songs = {}; Object.keys(o).forEach(function (id) { var two = {}, s = o[id]; for (var k = 1; k < s.length; k++) two[s.charCodeAt(k - 1) * 128 + s.charCodeAt(k)] = 1; songs[id] = two; }); }).catch(function () { songs = null; }), own === S.who ? null : Sheets.all().then(function (l) {
+      own = S.who; return l.filter(function (x) { return x.type === 'xml' && x.course === i.id && (!x.who || x.who === S.who); }).sort(function (a, b) { return b.at - a.at; }).slice(0, 15).reduce(function (q, x) { return q.then(quiet).then(function () { return App.openEx({ id: x.id, title: x.title, xmlText: x.data }, i); }).then(function (ex) { meet(i.id + '/' + x.id, ex); }).catch(function (e) { console.warn(e); }); }, Promise.resolve()).then(function () { return l.length; });
+    }).catch(function () {})]).then(function (r) {
+      var top = Object.keys(songs || {}).filter(function (id) { return !lib[i.id + '/' + id] && !tried[id]; }).map(function (id) { return [near(p, 0, p.length, songs[id]), id]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 2).filter(function (x) { return x[0] >= .3 * p.length; });
+      if (!top.length) return !!r[1]; return App.sheets(i).then(function (l) { return top.reduce(function (q, x) { var s = l.filter(function (z) { return z.id === x[1]; })[0]; return !s ? q : q.then(quiet).then(function () { return App.openEx(s, i); }).then(function (ex) { meet(i.id + '/' + x[1], ex); }).catch(function (e) { tried[x[1]] = 1; console.warn(e); }); }, Promise.resolve()); }).then(function () { return true; });
+    });
+  }
   // heavy work waits for a pause in the playing
   function quiet() { return new Promise(function (ok) { (function f() { if (Date.now() - lastKey > 1500) setTimeout(ok, 0); else setTimeout(f, 400); })(); }); }
 
@@ -126,9 +137,16 @@
     var from = c.seen, to = c.n.length; if (to <= from) return Promise.resolve(); busy = true;
     // silences of more than six seconds divide the playing
     var bl = [], s = from, k; for (k = from + 1; k < to; k++) if (c.n[k][0] - c.n[k - 1][0] - Math.min(c.n[k - 1][1], 4000) > REST) { bl.push([s, k]); s = k; } bl.push([s, to]);
-    return plan().then(function () { return bl.reduce(function (p, b) { return p.then(function () { return b[1] - b[0] < LEAST ? [] : match(c.n.slice(b[0], b[1])); }).then(function (l) {
+    return plan().then(function () { return bl.reduce(function (p, b) { return p.then(function () { return b[1] - b[0] < LEAST ? [] : find(c.n.slice(b[0], b[1])); }).then(function (l) {
       l.forEach(function (r) { var mid = c.at + (r.o + r.d / 2) * 1000; if (rec.some(function (x) { return mid > x[0] && mid < (x[1] || Infinity); })) return; c.runs.push(r); count(c, r); });
     }); }, Promise.resolve()); }).catch(function (e) { console.warn(e); }).then(function () { c.seen = to; busy = false; });
+  }
+  // the known pieces first; what is left over is compared with the whole library
+  function find(notes) {
+    return match(notes).then(function (l) {
+      var left = notes.filter(function (n) { return !l.some(function (r) { return n[0] >= r.o * 1000 && n[0] <= (r.o + r.d) * 1000; }); }), g = -999; left = left.map(function (n) { if (n[0] - g > 45) g = n[0]; return [n[0], n[1], n[2], n[3], g]; });
+      return wider(left).then(function (more) { return more ? match(notes) : l; });
+    });
   }
   function count(c, r) {
     var D = (Family.profiles[c.who] || {}).data; if (!D) return; var me = c.who === S.who, f = r.full, day = Store.day(), at = c.at + r.o * 1000, foc = D.focus[r.k], cover = foc && foc.a != null && !r.h && f.a <= foc.a && f.b >= foc.b;
@@ -219,7 +237,7 @@
     }).catch(function (e) { console.warn(e); });
   }
   window.Real = {
-    on: on, active: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, meet: meet, match: match, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib,
+    on: on, active: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, meet: meet, match: match, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib, find: find,
     // while the record button is used, the recording is what gets graded
     recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close, mend: mend, idle: function () { return !cur && !busy && Date.now() - lastKey > 60000; }
   };
