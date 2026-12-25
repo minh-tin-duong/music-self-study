@@ -329,7 +329,7 @@
     skip: function (at) { lastAt = Math.max(lastAt, at); },
     idle: function () { return !cur && !busy && !Out.busy() && !Listen.busy() && Date.now() - lastKey > 60000 && !Ble.on() && !(Ble.waiting() && Date.now() - Ble.since() < 3 * 3600000); }
   };
-  Midi.listen(key); setInterval(function () { tick(); strip(); }, 1000);
+  addEventListener('sheetsnew', function () { own = ''; }); Midi.listen(key); setInterval(function () { tick(); strip(); }, 1000);
   addEventListener('pagehide', function () { if (cur) { tell(cur); keep(cur); Store.now(); } });
   setTimeout(mend, 5000); setInterval(function () { if (!cur && !busy && !document.hidden) mend(); }, 60000);
 })();

@@ -1,7 +1,7 @@
 /* Sync between the family's own devices. Progress and recordings go to one PRIVATE GitHub repository that the family owns,
    with a token that can open that repository only. Nothing is stored anywhere else, and this public app holds no key:
-   the token stays in this browser. Files there: progress.json, reviews.json, takes/<learner>/<recording> and
-   plays/<learner>/<id>.json (keys pressed on a connected piano). */
+   the token stays in this browser. Files there: progress.json, reviews.json, takes/<learner>/<recording>,
+   plays/<learner>/<id>.json (keys pressed on a connected piano), and the family's own sheets: sheets/index.json and sheets/<id>/<file>. */
 (function () {
   'use strict';
   var API = 'https://api.github.com', FILE = 'progress.json', busy = null, timer = null, due = 0, dirty = false, etag = '', lastPush = 0, KEEP = 180;
@@ -81,6 +81,42 @@
       });
     });
   }
+  // ---- the family's own sheets: every joined device keeps a copy of each, so that they open without internet too
+  // index: {v, sheets: {id: {title, by, course, who, type, files: [{f, k, type}], conv, at, t, del}}}; k is xml, pdf or img
+  // conv: the notes were converted from a picture or PDF and nobody has checked them yet
+  var SH = 'sheets/index.json', shTag = '', shSha = '', shIx = null, EXT = { xml: 'musicxml', pdf: 'pdf', img: 'jpg' };
+  function gone(v) { try { if (v) localStorage.setItem('study.sheetsgone', JSON.stringify(v)); return v || JSON.parse(localStorage.getItem('study.sheetsgone')) || []; } catch (e) { return v || []; } }
+  function sheets(tries) {
+    var ix, changed = false, fresh = false;
+    return call(at('/contents/' + SH), { etag: shTag, tag: function (x) { shTag = x; } }).then(function (f) { if (f) { shIx = JSON.parse(un64(f.content)); shSha = f.sha; } }, function (e) { if (!e.gone) throw e; shIx = { v: 1, sheets: {} }; shSha = shTag = ''; }).then(function () { ix = shIx.sheets; return Sheets.all(); }).then(function (l) {
+      var jobs = [], have = {}; l.forEach(function (x) { have[x.id] = x; });
+      gone().forEach(function (id) { jobs.push(function () {
+        var e = ix[id]; return (!e || e.del ? Promise.resolve() : e.files.reduce(function (p, z) { return p.then(function () { return call(at('/contents/sheets/' + id + '/' + z.f)); }).then(function (f) { return call(at('/contents/sheets/' + id + '/' + z.f), { method: 'DELETE', body: { message: 'remove', sha: f.sha } }); }).catch(function (x) { if (!x.gone) throw x; }); }, Promise.resolve()).then(function () { ix[id] = { del: true, t: Date.now() }; changed = true; }));
+      }); });
+      l.forEach(function (x) {
+        var e = ix[x.id], t = x.t || x.at; if (gone().indexOf(x.id) >= 0) return;
+        if (!e) return jobs.push(function () { return send(x).then(function (files) { ix[x.id] = { title: x.title, by: x.by, course: x.course, who: x.who, type: x.type, files: files, at: x.at, t: t }; changed = true; }); });
+        if (e.del) return jobs.push(function () { fresh = true; return Sheets.del(x.id); });
+        if (t > e.t) { e.title = x.title; e.t = t; changed = true; } else if (e.t > t) jobs.push(function () { x.title = e.title; x.by = e.by; x.who = e.who; x.conv = e.conv; x.t = e.t; fresh = true; return Sheets.put(x); });
+      });
+      Object.keys(ix).forEach(function (id) { var e = ix[id]; if (e.del || have[id] || gone().indexOf(id) >= 0) return; jobs.push(function () { return fetchSheet(id, e).then(function (x) { fresh = true; return Sheets.put(x); }); }); });
+      return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve());
+    }).then(function () {
+      if (!changed) return; var body = { message: 'sheets', content: b64(new TextEncoder().encode(JSON.stringify(shIx))) }; if (shSha) body.sha = shSha;
+      return call(at('/contents/' + SH), { method: 'PUT', body: body }).then(function (r) { shSha = r.content.sha; shTag = ''; });
+    }).then(function () { gone([]); if (fresh) dispatchEvent(new Event('sheetsnew')); }, function (e) { shTag = ''; if (fresh) dispatchEvent(new Event('sheetsnew')); if (e && e.clash && (tries || 0) < 3) return sheets((tries || 0) + 1); throw e; });
+  }
+  function send(x) {
+    var parts = []; [[x.type, x.data]].concat(x.more ? [[x.more.type, x.more.data]] : []).forEach(function (p) { [].concat(p[1]).forEach(function (d) { parts.push({ f: parts.length + '.' + EXT[p[0]], k: p[0], type: d.type || (p[0] === 'pdf' ? 'application/pdf' : undefined), d: typeof d === 'string' ? new Blob([d]) : d }); }); });
+    return parts.reduce(function (p, z) { return p.then(function () { return z.d.arrayBuffer(); }).then(function (b) { return call(at('/contents/sheets/' + x.id + '/' + z.f), { method: 'PUT', slow: 1, body: { message: 'sheet', content: b64(b) } }); }).catch(function (e) { if (!e.clash) throw e; }); }, Promise.resolve()).then(function () { return parts.map(function (z) { return { f: z.f, k: z.k, type: z.type }; }); });
+  }
+  // the parts of the app that draw sheets, asked for once so that sw.js keeps them for a day without internet
+  function readers(k) { (k === 'xml' ? ['osmd/osmd.js'] : k === 'pdf' ? ['pdfjs/pdf.min.js', 'pdfjs/pdf.worker.min.js'] : []).forEach(function (f) { if (navigator.serviceWorker && navigator.serviceWorker.controller) fetch('vendor/' + f + '?v=' + App.version).catch(function () {}); }); }
+  function fetchSheet(id, e) {
+    var by = {}; return e.files.reduce(function (p, z) { return p.then(function () { return call(at('/contents/sheets/' + id + '/' + z.f), { raw: 1, slow: 1 }); }).then(function (b) { return z.k === 'xml' ? b.text() : new Blob([b], { type: z.type || (z.k === 'pdf' ? 'application/pdf' : 'image/jpeg') }); }).then(function (d) { (by[z.k] = by[z.k] || []).push(d); }); }, Promise.resolve()).then(function () {
+      Object.keys(by).forEach(readers); var x = { id: id, who: e.who, course: e.course, title: e.title, by: e.by, conv: e.conv, type: e.type, data: e.type === 'img' ? by.img : by[e.type][0], at: e.at, t: e.t }, o = Object.keys(by).filter(function (k) { return k !== e.type; })[0]; if (o) x.more = { type: o, data: o === 'img' ? by.img : by[o][0] }; return x;
+    });
+  }
   // git keeps old versions; start the history again so that deleted recordings and old copies do not pile up
   function compact() {
     var ref = '/git/refs/heads/' + cfg.branch;
@@ -89,7 +125,7 @@
 
   function once() {
     var was = dirty;
-    return progress(0).then(reviews).then(takes).then(function () { return dirty ? progress(0) : null; }).then(function () { cfg.last = Date.now(); cfg.err = ''; }).catch(function (e) {
+    return progress(0).then(reviews).then(takes).then(function () { return sheets(); }).then(function () { return dirty ? progress(0) : null; }).then(function () { cfg.last = Date.now(); cfg.err = ''; }).catch(function (e) {
       dirty = dirty || was; etag = ''; cfg.err = e && e.limit ? 'wait' : e && (e.auth || e.gone) ? 'auth' : navigator.onLine ? 'net' : 'off'; if (!(e && (e.net || e.limit || e.auth || e.gone))) console.warn('sync', e);
     }).then(saveCfg);
   }
@@ -106,7 +142,8 @@
         cfg = { token: tok, repo: r.full_name, branch: r.default_branch || 'main' }; etag = ''; dirty = true; return Sync.run();
       }).then(function () { if (cfg.err) { var e = cfg.err; cfg = {}; saveCfg(); throw e === 'auth' ? { perm: 1 } : { net: 1 }; } });
     },
-    off: function () { cfg = {}; etag = rvTag = ''; rvAt = 0; Review.clear(); saveCfg(); },
+    dropSheet: function (id) { gone(gone().concat(id)); Sync.changed(true); },
+    off: function () { cfg = {}; etag = rvTag = shTag = shSha = ''; shIx = null; gone([]); rvAt = 0; Review.clear(); saveCfg(); },
     // the sound of a recording: from this device if it was made here, else from the private repository
     sound: function (who, id) { return Takes.all().then(function (l) { var x = l.filter(function (z) { return z.rid === id; })[0], m = Family.profiles[who].data.takes[id]; if (x) return x.blob; if (!cfg.token || !m.up) throw { gone: 1 }; return call(at(path(who, id, m)), { raw: 1, slow: 1 }).then(function (b) { return new Blob([b], { type: m.type }); }); }); },
     // the keys of one part: {n: flat list}, from this device or the private repository

@@ -28,7 +28,7 @@
   }, 1000);
 
   // until a learner has practised for a minute, the goal is the one of the course on screen
-  function goalFor(i) { return !P.set.course || P.set.course === i.id ? Day.goal() : i.goal; }
+  function goalFor(i) { return P.set.course === i.id || !P.set.course && P.set.min ? Day.goal() : i.goal; }
   function settle() { var i = Clock.course; if (i && !P.set.course && Day.secs() >= 60) { P.set = Object.assign({}, P.set, { course: i.id, min: i.goal.min, days: i.goal.days, t: Date.now() }); Store.progress(); } }
 
   // ------------------------------------------------------------------ today's plan, fixed once per day so that it does not change while practising
@@ -95,7 +95,9 @@
   function page(i) {
     return Promise.all([A.indexOf(i), A.sheets(i)]).then(function (r) {
       var ix = r[0], lib = r[1], names = A.namer([[i, ix, lib]]), byId = {}; ix.pieces.concat(lib).forEach(function (p) { byId[p.id] = p; });
-      A.frame(i, 'daily', '<div id="dp"></div><div id="rv"></div><div id="gm"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card"><h3>' + t('goalT') + '</h3><p>' + t('goalIs', { a: goalFor(i).min, b: goalFor(i).days }) + '</p><a class="btn sm" href="#/settings">' + t('changeB') + '</a></div></div></div>'); $('#gm').innerHTML = Game.html(i, ix, lib);
+      A.frame(i, 'daily', '<div id="dp"></div><div id="fav"></div><div id="rv"></div><div id="gm"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card"><h3>' + t('goalT') + '</h3><p>' + t('goalIs', { a: goalFor(i).min, b: goalFor(i).days }) + '</p><a class="btn sm" href="#/settings">' + t('changeB') + '</a></div></div></div>'); $('#gm').innerHTML = Game.html(i, ix, lib);
+      function favs() { var b = $('#fav'); if (b) A.own.mine(i).then(function (l) { b.innerHTML = l.length ? '<div class="card"><h3>' + t('ownT') + '</h3><p class="small muted">' + t('ownFav') + '</p><div data-fav></div></div>' : ''; if (l.length) A.own.picks(b.querySelector('[data-fav]'), i); }); }
+      favs(); addEventListener('sheetsnew', favs); A.cleanup.push(function () { removeEventListener('sheetsnew', favs); });
       var redraw = Calendar.mount($('#cal'), P, names);
       function draw() {
         var items = plan(i, ix, lib), day = Store.day(), secs = Day.secs(), goal = Day.goal().min, rec = Day.recs(), st = Day.state(day), l = (P.log[day] || {}).i || {}, first = true;
