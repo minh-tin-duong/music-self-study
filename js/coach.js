@@ -35,6 +35,15 @@
   function listBars(l) { var g = [], i; for (i = 0; i < l.length; i++) { var z = g[g.length - 1]; if (z && z[1] === l[i] - 1) z[1] = l[i]; else g.push([l[i], l[i]]); } return join(g.slice(0, 4).map(function (x) { return x[0] === x[1] ? x[0] + '' : x[0] + '–' + x[1]; })); }
 
   window.Coach = {
+    // the grade in a few numbers, kept with the recording so that a day can be summed up later:
+    // bars: [bar, right, notes, [not heard], [[heard, written]], "stop", "late" or "early"], the weakest six
+    facts: function (r, ex, a, b, whole) {
+      var l = Object.keys(r.bars).map(Number).filter(function (n) { return r.bars[n].ok < r.bars[n].n; }).sort(function (x, y) { return r.bars[x].ok / r.bars[x].n - r.bars[y].ok / r.bars[y].n || x - y; }).slice(0, 6);
+      return { ok: r.right, n: r.total, tm: r.timing, bpm: r.bpm, tg: ex.bpm, a: ex.firstBar + a, b: ex.firstBar + b, w: whole ? 1 : 0, x: r.exact ? 1 : 0, dr: r.drift || 0, bars: l.map(function (n) {
+        var miss = [], swap = [], gap = ''; evs(ex, n - ex.firstBar, n - ex.firstBar).forEach(function (x) { (r.lost[x.i] || []).forEach(function (m) { var w = x.e.notes.filter(function (z) { return z.midi === m.midi; })[0]; if (!w) return; if (m.as != null) swap.push([Music.nameOf(m.as), sp(w)]); else miss.push(sp(w)); }); var g = r.gap[x.i]; if (g != null && gap !== 'stop') gap = g > .7 ? 'stop' : g > 0 ? 'late' : 'early'; });
+        return [n, r.bars[n].ok, r.bars[n].n, uniq(miss).slice(0, 4), swap.slice(0, 2), gap];
+      }) };
+    },
     barName: barName,
     // r: result of Grade.compare; a, b: bars played; whole: the whole piece was played
     look: function (r, ex, a, b) {

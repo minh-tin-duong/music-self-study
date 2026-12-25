@@ -1,0 +1,36 @@
+/* The day's grade and the teacher-style review.
+   The grade is worked out here from the recordings of that day. The review is written once a day outside the app and put in the
+   family's own private storage as reviews.json {for: [learners], profiles: {learner: {day: {good, fix, next, note, parent}}}}, by whatever
+   the family sets up for that; js/sync.js brings it in. This file only shows it, and says nothing about it if there is none. */
+(function () {
+  'use strict';
+  var KEY = 'study.reviews', all = {};
+  try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { all = {}; }
+  // the graded recordings of one day: per piece the newest one, a recording of the whole piece before one of a few bars
+  function pieces(p, d) {
+    var by = {}; Object.keys(p.takes).forEach(function (id) { var m = p.takes[id]; if (m.score == null || Store.day(new Date(m.at)) !== d) return; (by[m.key] = by[m.key] || []).push(m); });
+    return Object.keys(by).map(function (k) {
+      var l = by[k].sort(function (a, b) { return a.at - b.at; }), w = l.filter(function (m) { return !m.sum || m.sum.w; }), m = (w.length ? w : l).slice(-1)[0];
+      return { k: k, m: m, n: m.score, first: (w.length ? w : l)[0].score, tries: l.length, at: m.at };
+    }).sort(function (a, b) { return a.at - b.at; });
+  }
+  function score(p, d) { var l = pieces(p, d); return l.length ? Math.round(l.reduce(function (s, x) { return s + x.n; }, 0) / l.length) : null; }
+  function bars(m) { return m.sum ? (m.sum.bars || []).map(function (b) { return b[0]; }).sort(function (a, b) { return a - b; }) : []; }
+  function stars(n) { var k = n >= 90 ? 3 : n >= 75 ? 2 : n >= 60 ? 1 : 0; return '<span class="stars" aria-hidden="true">' + [1, 2, 3].map(function (x) { return '<i' + (x <= k ? ' class="on"' : '') + '>★</i>'; }).join('') + '</span>'; }
+  function get(who, d) { var r = (((all.profiles || {})[who] || {})[d]); return r && typeof r === 'object' ? r : null; }
+  function para(k, o) { var x = L(o); return x ? '<p><b>' + t(k) + '</b> ' + esc(x) + '</p>' : ''; }
+  function nice(d) { return new Date(d + 'T12:00').toLocaleDateString(S.lang === 'vi' ? 'vi' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  window.Review = {
+    score: score, pieces: pieces, get: get,
+    take: function (o) { if (!o || !o.profiles || JSON.stringify(o) === JSON.stringify(all)) return false; all = o; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { console.warn(e); } return true; },
+    clear: function () { all = {}; try { localStorage.removeItem(KEY); } catch (e) { /* nothing kept */ } },
+    // the newest review of the last three days
+    last: function (who) { for (var k = 0; k > -3; k--) if (get(who, Store.addDays(k))) return Store.addDays(k); return ''; },
+    // one day: the grade, a line per piece, then the review; "family" adds the line written for the parent
+    html: function (who, p, d, names, family) {
+      var l = pieces(p, d), n = score(p, d), r = get(who, d); if (n == null && !r) return family ? '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(nice(d)) + '. ' + t(Day.recs(d, p) ? 'rvNoScore' : 'rvNone') + '</p>' : '';
+      return '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(nice(d)) + '</p>' + (n == null ? '' : '<div class="gtop"><div class="gnum"><b>' + n + '</b><small>/100</small></div><div>' + stars(n) + '<div class="small muted">' + t('rvAvg', { n: l.length, a: Math.floor(Day.secs(d, p) / 60) }) + '</div></div></div><ul class="rvl">' + l.map(function (x) { var b = bars(x.m); return '<li><b>' + esc(names(x.k, x.m)) + '</b> ' + x.n + (x.tries > 1 && x.n > x.first ? ' <span class="ok-ink">+' + (x.n - x.first) + '</span>' : '') + '<small class="muted">' + (b.length ? t('rvFix', { n: b.join(', ') }) : x.m.sum ? t('rvClean') : '') + '</small></li>'; }).join('') + '</ul>') +
+        (r ? '<div class="rvai"><h4>' + t('rvAI') + '</h4>' + para('rvGood', r.good) + para('rvWork', r.fix) + para('rvNext', r.next) + (L(r.note) ? '<p class="rvn">' + esc(L(r.note)) + '</p>' : '') + (family ? para('rvPar', r.parent) : '') + '<p class="small muted">' + t('rvLimit') + '</p></div>' : d === Store.day() && (all.for || []).indexOf(who) >= 0 ? '<p class="small muted">' + t('rvSoon') + '</p>' : '');
+    }
+  };
+})();

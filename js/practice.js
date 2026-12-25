@@ -166,6 +166,8 @@
         takeList(box, all.reverse().slice(0, 5), takes, grade);
       });
     }
+    // a recording that was left before its grade was ready is graded when the piece is opened again
+    function catchUp() { if (o.view) return; Takes.mine().then(function (l) { var x = l.filter(function (z) { return z.key === key; }).pop(); if (x && x.score == null && !x.none && x.from != null && Store.day(new Date(x.at)) === Store.day() && host.isConnected && !busy && !rec && P.takes[x.rid]) grade(x); }).catch(function () {}); }
     recB.onclick = function () {
       if (rec) return rec.stop(); if (busy) return;
       var cable = inst.view === 'keyboard' && Midi.ready(), keys = [], un = null;
@@ -188,7 +190,7 @@
           if (me.from == null || secs - me.from < 1 || !chunks.length) { status.textContent = t('recShort'); return; }
           var take = { rid: Store.rid(), who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) }; if (cable) take.keys = keys.filter(function (n) { return n[0] >= take.from - .5; });
           Day.recorded(key); Takes.share(take);
-          Takes.add(take).then(function (id) { take.id = id; }).catch(function () {}).then(function () { takes(); if (host.isConnected) grade(take); });
+          Takes.add(take).then(function (id) { take.id = id; }).catch(function () {}).then(function () { takes(); grade(take); });
         };
         mr.start(); limit = setTimeout(me.stop, 12 * 60000); recB.textContent = '■ ' + t('recStop'); recB.classList.add('danger'); playB.disabled = ownB.disabled = true;
       }).catch(function (e) { busy = false; rec = null; restore(); Music.setMic(false); keepAwake(false); status.textContent = t('micErr'); MicPick.open(e); });
@@ -200,15 +202,15 @@
       (take.keys ? Promise.resolve().then(function () { return take.keys.length > 1 ? Grade.keys(take.keys, ex, a, b) : { heard: 0 }; }) : take.blob.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { Music.audio().decodeAudioData(d, ok, no); }); })
         .then(function (buf) { return Grade.run(buf, take.from || 0, ex, a, b, tick); }))
         .then(function (r) {
-          busy = false; if (!host.isConnected) return;
-          if (r.heard < 2) { result.innerHTML = '<div class="grade"><p>' + t(take.keys ? 'miEmpty' : 'heardNone') + '</p></div>'; return; }
+          busy = false; var here = host.isConnected; if (S.who !== take.who && !take.view) return;
+          if (r.heard < 2) { take.none = 1; if (take.id && !take.view) Takes.put(take).catch(function () {}); if (here) result.innerHTML = '<div class="grade"><p>' + t(take.keys ? 'miEmpty' : 'heardNone') + '</p></div>'; return; }
           var whole = a === 0 && b === ex.bars - 1;
           var fresh = take.score == null && !take.view; if (fresh) {
-            take.score = r.score; var mt = P.takes[take.rid]; if (mt) { mt.score = r.score; mt.t = Date.now(); Store.progress(true); Sync.changed(true); } if (take.id) Takes.put(take).then(takes).catch(function () {});
+            take.score = r.score; r.exact = !!take.keys; var mt = P.takes[take.rid]; if (mt) { mt.score = r.score; mt.sum = Coach.facts(r, ex, a, b, whole); mt.t = Date.now(); Store.progress(true); Sync.changed(true); } if (take.id) Takes.put(take).then(takes).catch(function () {});
             if (whole) { var g = P.grades[key] || { best: 0, n: {}, h: [] }; r.up = g.best && r.score > g.best ? r.score - g.best : 0; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; if (ex.own) g.name = L(ex.title); g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
           }
-          r.exact = !!take.keys; mark(r.state); show(r, a, b, whole, fresh);
-        }).catch(function (e) { console.warn(e); busy = false; result.innerHTML = '<div class="grade"><p>' + t(navigator.onLine ? 'gradeErr' : 'gradeOff') + '</p></div>'; });
+          if (!here) return; r.exact = !!take.keys; mark(r.state); show(r, a, b, whole, fresh);
+        }).catch(function (e) { console.warn(e); busy = false; if (host.isConnected) result.innerHTML = '<div class="grade"><p>' + t(navigator.onLine ? 'gradeErr' : 'gradeOff') + '</p></div>'; });
     }
     // one button of the short exercise: set the player up, then play or record
     var fix = null, fast = 1;
@@ -250,7 +252,7 @@
     var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { var k = instEl.querySelector('.key[data-m="' + e.midi + '"]'); if (k) k.classList.toggle('dn', e.on); }) : function () {};
     var lastW = innerWidth, onSize = function () { if (innerWidth !== lastW) { lastW = innerWidth; engrave(); } };
     addEventListener('resize', onSize);
-    engrave(); showInst([]); speed(); takes();
+    engrave(); showInst([]); speed(); takes(); catchUp();
     if (o.fix) { fix = Object.assign({}, o.fix, { tries: 0 }); set(fix.a, fix.b, fix.speed); showFix('<p>' + t('dFrom', { n: Coach.barName(ex, fix.a, fix.b) }) + '</p>'); }
   };
 

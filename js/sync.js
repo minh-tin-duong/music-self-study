@@ -1,6 +1,6 @@
 /* Sync between the family's own devices. Progress and recordings go to one PRIVATE GitHub repository that the family owns,
    with a token that can open that repository only. Nothing is stored anywhere else, and this public app holds no key:
-   the token stays in this browser. Files there: progress.json, and takes/<learner>/<recording>. */
+   the token stays in this browser. Files there: progress.json, reviews.json, and takes/<learner>/<recording>. */
 (function () {
   'use strict';
   var API = 'https://api.github.com', FILE = 'progress.json', busy = null, timer = null, due = 0, dirty = false, etag = '', lastPush = 0, KEEP = 180;
@@ -14,7 +14,7 @@
       clearTimeout(to); if (r.status === 304) return null;
       if (r.status === 401) throw { auth: 1 }; if (r.status === 404) throw { gone: 1 }; if (r.status === 409 || r.status === 422) throw { clash: 1 };
       if (r.status === 403 || r.status === 429) { var lim = r.headers.get('x-ratelimit-remaining') === '0' || r.status === 429 || !!r.headers.get('retry-after'); throw { limit: lim, auth: !lim }; }
-      if (!r.ok) throw { status: r.status }; if (o.keep) etag = r.headers.get('etag') || ''; return o.raw ? r.blob() : r.json();
+      if (!r.ok) throw { status: r.status }; if (o.keep) etag = r.headers.get('etag') || ''; if (o.tag) o.tag(r.headers.get('etag') || ''); return o.raw ? r.blob() : r.json();
     }, function () { clearTimeout(to); throw { net: 1 }; });
   }
   function at(p) { return '/repos/' + cfg.repo + p; }
@@ -43,6 +43,13 @@
     function push() { dirty = false; return write().catch(function (e) { dirty = true; if (e.clash && tries < 4) { etag = ''; return progress(tries + 1); } throw e; }); }
   }
 
+  // ---- the daily review: written once a day outside the app, only read here
+  var RV = 'reviews.json', rvTag = '', rvAt = 0;
+  function reviews() {
+    if (Date.now() - rvAt < 5 * 60000) return; var h = { raw: 1, etag: rvTag, tag: function (x) { rvTag = x; } };
+    return call(at('/contents/' + RV), h).then(function (b) { rvAt = Date.now(); if (!b) return; return b.text().then(function (s) { if (Review.take(JSON.parse(s)) && Sync.onnews) Sync.onnews(); }); }).catch(function (e) { if (e && e.gone) { rvAt = Date.now(); return; } if (e instanceof SyntaxError) { console.warn(e); return; } throw e; });
+  }
+
   // ---- recordings: one per piece and day; the newest replaces the earlier one
   function path(who, id, m) { return '/contents/takes/' + who + '/' + id + '.' + m.ext; }
   function takes() {
@@ -68,7 +75,7 @@
 
   function once() {
     var was = dirty;
-    return progress(0).then(takes).then(function () { return dirty ? progress(0) : null; }).then(function () { cfg.last = Date.now(); cfg.err = ''; }).catch(function (e) {
+    return progress(0).then(reviews).then(takes).then(function () { return dirty ? progress(0) : null; }).then(function () { cfg.last = Date.now(); cfg.err = ''; }).catch(function (e) {
       dirty = dirty || was; etag = ''; cfg.err = e && e.limit ? 'wait' : e && (e.auth || e.gone) ? 'auth' : navigator.onLine ? 'net' : 'off'; if (!(e && (e.net || e.limit || e.auth || e.gone))) console.warn('sync', e);
     }).then(saveCfg);
   }
@@ -85,7 +92,7 @@
         cfg = { token: tok, repo: r.full_name, branch: r.default_branch || 'main' }; etag = ''; dirty = true; return Sync.run();
       }).then(function () { if (cfg.err) { var e = cfg.err; cfg = {}; saveCfg(); throw e === 'auth' ? { perm: 1 } : { net: 1 }; } });
     },
-    off: function () { cfg = {}; etag = ''; saveCfg(); },
+    off: function () { cfg = {}; etag = rvTag = ''; rvAt = 0; Review.clear(); saveCfg(); },
     // the sound of a recording: from this device if it was made here, else from the private repository
     sound: function (who, id) { return Takes.all().then(function (l) { var x = l.filter(function (z) { return z.rid === id; })[0], m = Family.profiles[who].data.takes[id]; if (x) return x.blob; if (!cfg.token || !m.up) throw { gone: 1 }; return call(at(path(who, id, m)), { raw: 1, slow: 1 }).then(function (b) { return new Blob([b], { type: m.type }); }); }); },
     invite: function () { return location.origin + location.pathname + '#/join/' + btoa(JSON.stringify([cfg.token, cfg.repo])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
