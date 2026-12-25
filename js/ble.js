@@ -3,7 +3,7 @@
    Audio Bluetooth (speaker, headphones) is a different thing and carries no keys. */
 (function () {
   'use strict';
-  var SVC = '03b80e5a-ede8-4b33-a751-6ce34ec4c700', CHR = '7772e5db-3868-4112-a1a9-f2669d106bf3', dev = null, on = false, off0 = null, last = 0, run = 0, wait = 0;
+  var SVC = '03b80e5a-ede8-4b33-a751-6ce34ec4c700', CHR = '7772e5db-3868-4112-a1a9-f2669d106bf3', dev = null, on = false, off0 = null, last = 0, run = 0, wait = 0, gone = 0;
   // one packet: a header byte, then messages, each with a time byte in front; a message may leave out its status byte
   function parse(b, now) {
     var hi = (b[0] & 0x3f) << 7, i = 1, lo = -1, st = run, len, at = now, out = [];
@@ -28,10 +28,10 @@
   function link() {
     var d = dev; return limit(d.gatt.connect().then(function (g) { return g.getPrimaryService(SVC).catch(function () { var e = new Error('audio'); e.name = 'NoMidi'; throw e; }); }).then(function (s) { return s.getCharacteristic(CHR); }).then(function (c) {
       c.addEventListener('characteristicvaluechanged', data); return c.startNotifications().then(function () { return c.readValue().catch(function () {}); });
-    })).then(function () { if (d !== dev) return; on = true; off0 = null; run = 0; Ble.onchange(); }, function (e) { try { d.gatt.disconnect(); } catch (x) { /* was not connected */ } throw e; });
+    })).then(function () { if (d !== dev) { d.gatt.disconnect(); return; } on = true; off0 = null; run = 0; Ble.onchange(); }, function (e) { try { d.gatt.disconnect(); } catch (x) { /* was not connected */ } throw e; });
   }
   // switched off or out of range: keep trying quietly while the page is open, so the piano is back a few seconds after it is switched on
-  function lost() { if (this !== dev) return; var was = on; on = false; if (was) { Ble.onchange(); wait = 0; again(); } }
+  function lost() { if (this !== dev) return; var was = on; on = false; if (was) { gone = Date.now(); Ble.onchange(); wait = 0; again(); } }
   function again() { var d = dev; if (!d || on) return; wait++; setTimeout(function () { if (d !== dev || on) return; if (document.hidden) { wait--; return again(); } link().catch(again); }, Math.min(8000, 1000 * wait)); }
   // browsers that remember a chosen piano (not Chrome by default yet) can open it again without a press
   function known() {
@@ -39,10 +39,13 @@
       l.forEach(function (d) { if (!d.watchAdvertisements) return; var ac = new AbortController(); d.addEventListener('advertisementreceived', function () { if (dev) return; ac.abort(); d.addEventListener('gattserverdisconnected', lost); dev = d; link().catch(again); }, { once: true }); d.watchAdvertisements({ signal: ac.signal }).catch(function () {}); });
     }).catch(function () {});
   }
+  // a piano talks to one place at a time: when another tab of the app wants it, this one lets go
+  var tabs = window.BroadcastChannel ? new BroadcastChannel('music-piano') : null; if (tabs) tabs.onmessage = function () { if (dev) Ble.close(); };
   var Ble = window.Ble = {
     can: !!(navigator.bluetooth && navigator.bluetooth.requestDevice), parse: parse, onmidi: function () {}, onchange: function () {},
-    name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; }, known: known, waiting: function () { return !!dev && !on && wait > 0; },
+    name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; }, known: known, since: function () { return gone; }, waiting: function () { return !!dev && !on && wait > 0; },
     connect: function (all) {
+      if (tabs) tabs.postMessage('free');
       return navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [SVC] } : { filters: [{ services: [SVC] }, { namePrefix: 'WU-BT' }, { namePrefix: 'CASIO' }], optionalServices: [SVC] }).then(function (d) {
         if (dev && dev !== d) Ble.close(); if (dev !== d) d.addEventListener('gattserverdisconnected', lost); dev = d; wait = 0; if (on && d.gatt.connected) return; return link();
       });

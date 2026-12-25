@@ -239,7 +239,8 @@
   window.Real = {
     on: on, active: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, meet: meet, match: match, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib, find: find,
     // while the record button is used, the recording is what gets graded
-    recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close, mend: mend, idle: function () { return !cur && !busy && Date.now() - lastKey > 60000; }
+    recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close, mend: mend, // may the page load a new release by itself? Not with a Bluetooth piano, connected or expected back: after a reload it needs a press again
+    idle: function () { return !cur && !busy && Date.now() - lastKey > 60000 && !Ble.on() && !(Ble.waiting() && Date.now() - Ble.since() < 3 * 3600000); }
   };
   Midi.listen(key); setInterval(function () { tick(); strip(); }, 1000);
   addEventListener('pagehide', function () { if (cur) { tell(cur); keep(cur); Store.now(); } });

@@ -49,7 +49,7 @@
   // is there a newer version on the site? The page itself is asked past every cache
   var told = false;
   function look() {
-    if (told || !navigator.onLine || document.hidden) return;
+    if (told || !navigator.onLine || document.hidden || Ble.on()) return; // a reload would cut off a Bluetooth piano
     fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (x) {
       var m = /js\/app\.js\?v=(\d+)/.exec(x); if (!m || +m[1] <= +A.version || told) return; told = true;
       var b = document.createElement('button'); b.className = 'newver'; b.textContent = '↻ ' + t('newVer'); b.onclick = function () { Store.now(); location.reload(); }; document.body.appendChild(b);

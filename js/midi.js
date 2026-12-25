@@ -75,13 +75,17 @@
       }
       function keys() { var b = box.querySelector('.inst'); if (b) b.innerHTML = Music.keyboard(Object.keys(held).map(function (m) { return { midi: +m, label: '', cls: 'R' }; }), [36, 84]); }
       function tell2(x) { say = '<b>' + x + '</b>'; draw(); }
+      // nothing in the browser's list: nearly always a phone still holds the piano, so that comes first
+      function lostList(x) {
+        say = '<b>' + x + '</b></p>' + list('miFind') + (d === 'mac' ? '<p class="small">' + md(t('miFindMac')) + '</p>' : '') + '<p class="row center"><button class="btn primary" data-re>' + t('miRetry') + '</button> <button class="btn" data-all>' + t('miAll') + '</button>'; draw();
+        box.querySelector('[data-re]').onclick = function () { blue(false); }; box.querySelector('[data-all]').onclick = function () { blue(true); };
+      }
       function blue(all) {
         S.midi = true; Store.settings(); say = t('miPick'); draw();
         Ble.connect(all).then(function () { say = ''; draw(); }, function (e) {
-          var f = guide.querySelector('.mifix'); if (f) f.open = true;
-          if (e.name === 'NoMidi') return tell2(t('miAudio')); if (e.name === 'NotAllowedError' || e.name === 'SecurityError') return tell2(t('miBlock'));
-          if (e.name !== 'NotFoundError') return tell2(t('miFail'));
-          (navigator.bluetooth.getAvailability ? navigator.bluetooth.getAvailability() : Promise.resolve(true)).then(function (y) { tell2(t(y ? 'miNoPick' : 'miOff')); });
+          if (e.name === 'NoMidi') return tell2(t('miAudio')); if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { var f = guide.querySelector('.mifix'); if (f) f.open = true; return tell2(t('miBlock')); }
+          if (e.name !== 'NotFoundError') return lostList(t('miFail'));
+          (navigator.bluetooth.getAvailability ? navigator.bluetooth.getAvailability() : Promise.resolve(true)).then(function (y) { if (y) lostList(t('miNoPick')); else tell2(t('miOff')); });
         });
       }
       function go() {
