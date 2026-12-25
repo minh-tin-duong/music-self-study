@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bring finished lessons into the site: python3 tools/import_course.py <course folder> <instrument id>
 Copies week files, compresses the audio (needs ffmpeg), rebuilds content/<id>/index.json and refreshes the version in sw.js/index.html."""
-import json, pathlib, re, subprocess, sys, time
+import json, pathlib, re, shutil, subprocess, sys, time
 
 root = pathlib.Path(__file__).resolve().parent.parent
 src, inst = pathlib.Path(sys.argv[1]), sys.argv[2]
@@ -12,6 +12,7 @@ def dump(p, x): p.write_text(json.dumps(x, ensure_ascii=False, separators=(',', 
 
 exs = json.loads((src / 'exercises.json').read_text(encoding='utf-8')) if (src / 'exercises.json').exists() else []
 if isinstance(exs, dict): exs = [dict(e, id=k) for k, e in exs.get('exercises', exs).items()]
+exs = [e for e in exs if not e.get('levelCheck')]                      # those belong to the level check
 ids, problems = {e['id'] for e in exs}, []
 for e in exs:
     for ev in e['events']:
@@ -51,6 +52,9 @@ for a in sorted(audio):
     d.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(s), '-ac', '1', '-b:a', '56k', '-map_metadata', '-1', str(d)], check=True)
 
+for e in exs:                                                           # full engravings: the notes are read from the MusicXML
+    if not e.get('musicxml'): continue
+    d = out / e['musicxml']; d.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(src / e['musicxml'], d); del e['events']
 dump(out / 'exercises.json', exs)
 credits = o.get('credits') if outline.exists() and isinstance(o, dict) else None
 dump(out / 'index.json', {'credits': credits or [], 'weeks': [weeks[k] for k in sorted(weeks)], 'pieces': [{'id': e['id'], 'week': e['week'], 'title': e['title'], 'bars': e['bars'], 'bpm': e['bpm']} for e in exs]})

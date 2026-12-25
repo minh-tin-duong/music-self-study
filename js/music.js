@@ -261,7 +261,8 @@
       var back = backing(ex); back.forEach(function (b) { need[b.midi] = 1; });
       return Promise.all(Object.keys(need).map(function (m) { return sample(ex.sound, +m).then(function (s) { need[m] = s; }); })).then(function () {
         if (!self.playing || run !== token) return;
-        var from = ex.barAt[opts.from], len = ex.barAt[opts.to + 1] - from, unit = ex.unit, ci = ex.count || ex.bpb, clicks = [];
+        var from = ex.barAt[opts.from], len = ex.barAt[opts.to + 1] - from; if (len < .01) return self.stop();
+        var unit = ex.unit, ci = ex.count || ex.bpb, clicks = [];
         for (var c = 0; c < ci - 1e-6; c += unit) clicks.push({ at: c - ci, strong: c === 0 });
         for (var b = opts.from; b <= opts.to; b++) for (c = 0; ex.barAt[b] + c < ex.barAt[b + 1] - 1e-6; c += unit) clicks.push({ at: ex.barAt[b] + c - from, strong: c === 0, bar: 1 });
         run = { t0: ctx.currentTime + .12, g0: 0, bpm: ex.bpm * opts.speed, next: 0, pass: 0 };

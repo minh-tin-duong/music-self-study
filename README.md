@@ -1,8 +1,8 @@
 # Music Self-Study
 
-Free guitar and piano self-study for complete beginners, in English and Vietnamese: https://minh-tin-duong.github.io/music-self-study/
+Free guitar (beginner) and piano (intermediate) self-study, in English and Vietnamese: https://minh-tin-duong.github.io/music-self-study/
 
-Tự học guitar và piano miễn phí cho người mới bắt đầu, bằng tiếng Anh và tiếng Việt.
+Tự học guitar và piano miễn phí (guitar cơ bản, piano trung cấp), bằng tiếng Anh và tiếng Việt.
 
 Plain HTML, CSS and JavaScript, with no build step. Open it with any static server, for example `python3 -m http.server`.
 
@@ -19,4 +19,5 @@ Plain HTML, CSS and JavaScript, with no build step. Open it with any static serv
 - Listening model for grades: [Basic Pitch](https://github.com/spotify/basic-pitch-ts) by Spotify, Apache 2.0, running on [TensorFlow.js](https://github.com/tensorflow/tfjs), Apache 2.0. It runs in the browser; recordings are never uploaded.
 - Full pieces are engraved by [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay), BSD 3-Clause. PDF files are shown with [PDF.js](https://github.com/mozilla/pdf.js), Apache 2.0. QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT.
 - Lesson videos are embedded from their creators' YouTube channels and are not part of this repository.
+- Full pieces in `content/sheets/`: each has its own credit and licence in `content/sheets/index.json`, also shown under the piece in the app. Refresh them with `python3 tools/import_sheets.py <library folder>`. Passages in `content/piano-intermediate/` keep the licence of their edition.
 - Tunes are traditional or in the public domain. App code and lesson text © 2026 Minh Tin Duong.

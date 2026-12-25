@@ -81,3 +81,10 @@ section { margin-bottom:22px; } .gstart p { margin:8px 0 0; }
 .dlg textarea { width:100%; font:inherit; font-size:14px; padding:10px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--ink); box-sizing:border-box; margin-bottom:10px; } .dlg .row { flex-wrap:wrap; }
 .take .btn { margin-left:4px; }
 .stand:has(.grade) { height:auto; } .px.big:has(.grade) .sheet { flex:none; height:44vh; }
+
+/* full scores stay black on white paper, also in the dark theme */
+.osmd { position:relative; background:#fff; border-radius:6px; padding:4px 0; --good:#1d7a3a; --bad:#b3261e; --late:#a86400; } .osmd svg { display:block; } .band { position:absolute; background:#9a4a16; opacity:.2; border-radius:6px; pointer-events:none; }
+.osmd .ev.on path { fill:#9a4a16; stroke:#9a4a16; } .osmd .ev.g-ok path { fill:var(--good); stroke:var(--good); } .osmd .ev.g-miss path { fill:var(--bad); stroke:var(--bad); } .osmd .ev.g-late path,.osmd .ev.g-early path { fill:var(--late); stroke:var(--late); }
+.sight { background:var(--accent-soft); border-radius:8px; padding:8px 12px; } .credit { margin:10px 0 0; } .px .inst:empty { display:none; } .px.big .credit { flex:none; margin:4px 0 0; }
+.lvl { font-size:13px; font-weight:600; padding:2px 10px; border-radius:99px; background:var(--accent-soft); color:var(--accent); } .pick .lvl { display:inline-block !important; } details.more { margin:14px 0; } details.more summary { cursor:pointer; padding:10px 0; font-weight:600; color:var(--accent); } .plist .tag { justify-self:start; align-self:flex-start; }
+@media (max-width:760px) { .wide { display:none; } }

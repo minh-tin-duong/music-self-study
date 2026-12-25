@@ -1,7 +1,9 @@
-/* One entry per instrument. To add another (for example violin): add an entry here, its note samples in
+/* One entry per course. The id is also its folder in content/ and the start of its progress keys; "family" picks its sheet library.
+   "hidden" courses are not on the home page. To add a level, add an entry with its own id. One set of samples per instrument. To add another (for example violin): add an entry here, its note samples in
    samples/<samples>/ (and its range in js/music.js), and its lessons in content/<id>/.
    view "fretboard" draws tablature under the staff; "keyboard" draws a grand staff and keys. */
 window.INSTRUMENTS = [
-  { id: 'guitar', icon: '🎸', name: { en: 'Guitar', vi: 'Guitar' }, sub: { en: 'Classical guitar, nylon strings', vi: 'Guitar cổ điển, dây nylon' }, view: 'fretboard', samples: 'guitar', strings: [40, 45, 50, 55, 59, 64] },
-  { id: 'piano', icon: '🎹', name: { en: 'Piano', vi: 'Piano' }, sub: { en: 'Piano or digital keyboard', vi: 'Piano hoặc đàn phím điện tử' }, view: 'keyboard', samples: 'piano' }
+  { id: 'guitar', family: 'guitar', icon: '🎸', name: { en: 'Guitar', vi: 'Guitar' }, level: { en: 'Beginner', vi: 'Cơ bản' }, sheets: [1, 3], goal: { min: 10, days: 4 }, sub: { en: 'Classical guitar from the very first note, 10 minutes at a time', vi: 'Guitar cổ điển từ nốt đầu tiên, mỗi lần 10 phút' }, view: 'fretboard', samples: 'guitar', strings: [40, 45, 50, 55, 59, 64] },
+  { id: 'piano-intermediate', family: 'piano', icon: '🎹', name: { en: 'Piano', vi: 'Piano' }, level: { en: 'Intermediate', vi: 'Trung cấp' }, sheets: [3, 5], goal: { min: 60, days: 7 }, sub: { en: 'For players who read sheet music, one hour a day', vi: 'Cho người đã đọc được bản nhạc, mỗi ngày một giờ' }, view: 'keyboard', samples: 'piano' },
+  { id: 'piano', family: 'piano', hidden: true, icon: '🎹', name: { en: 'Piano', vi: 'Piano' }, level: { en: 'Beginner', vi: 'Cơ bản' }, sheets: [1, 2], goal: { min: 10, days: 4 }, sub: { en: 'Piano from the very first note', vi: 'Piano từ nốt đầu tiên' }, view: 'keyboard', samples: 'piano' }
 ];
