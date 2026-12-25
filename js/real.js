@@ -1,0 +1,216 @@
+/* What is really played on a connected piano, saved by itself: every key press while the app is open, the minutes in which keys were
+   pressed, which of the day's pieces was played, and a grade for each run of it. The microphone is never used here.
+   Key presses are kept in IndexedDB ("plays"), a short account of them in P.plays; js/sync.js sends both to the family's private storage.
+   P.plays[id] = {at, len, secs, runs: [{k, o, d, a, b, w, h, n, q, sum}], up, del, t}: o and d are seconds from the start, a and b printed bars,
+   w 1 for the whole piece, h "R" or "L" for one hand alone, n the grade, q one digit per bar (0 to 9, "-" for a bar without notes). */
+(function () {
+  'use strict';
+  var REST = 6000, END = 45000, LONG = 15 * 60000, LEAST = 8;
+  var cur = null, down = {}, lastAt = 0, lastKey = 0, part = 0, busy = false, mine = false, awake = false, rec = [], lib = {}, loading = null, planned = '';
+  function course() { var c = P.set.course ? App.course(P.set.course) : Clock.course; return c && c.view === 'keyboard' ? c : null; }
+  function on() { return mine && P.set.real !== false && Midi.ready() && !!course(); }
+
+  // ------------------------------------------------------------------ saving the keys
+  function key(e) {
+    if (!on()) { if (cur) close(); return; }
+    if (cur && cur.who !== S.who) close();
+    if (e.on) {
+      if (!cur) { cur = { rid: Store.rid(), who: S.who, at: Math.round(Date.now() - (performance.now() - e.at)), p0: e.at, n: [], ms: 0, seen: 0, runs: [], saved: 0 }; lastAt = e.at - 500; down = {}; }
+      down[e.midi] = [Math.max(0, Math.round(e.at - cur.p0)), 60, e.midi, Math.max(1, Math.round(e.vel * 100))]; cur.n.push(down[e.midi]); lastKey = Date.now(); if (!awake) { awake = true; keepAwake(true); }
+    } else { if (!cur || !down[e.midi]) return; down[e.midi][1] = Math.max(30, Math.round(e.at - cur.p0 - down[e.midi][0])); delete down[e.midi]; lastKey = Date.now(); }
+    // only time with keys going down or up counts; a silence longer than five seconds does not
+    var gap = e.at - lastAt; lastAt = Math.max(lastAt, e.at); gap = gap > 5000 ? 500 : Math.max(0, gap); cur.ms += gap; part += gap;
+    if (part >= 1000) { Day.real(Math.floor(part / 1000)); part %= 1000; }
+  }
+  function flat(n) { var o = [], z = 0; n.forEach(function (x) { o.push(x[0] - z, x[1], x[2], x[3]); z = x[0]; }); return o; }
+  function unflat(f) { var o = [], z = 0; for (var k = 0; k + 3 < f.length; k += 4) o.push([z += f[k], f[k + 1], f[k + 2], f[k + 3]]); return o; }
+  function keep(c, done) { c.saved = c.n.length; return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), ms: c.ms, seen: c.seen, runs: c.runs, counted: c.counted, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
+  // the short account the family sees; full detail only for the best whole run of a piece, or the last one if there is none
+  function tell(c) {
+    var D = (Family.profiles[c.who] || {}).data; if (!D) return; var l = c.n[c.n.length - 1], best = {}; if (!l) return;
+    c.runs.forEach(function (r) { var b = best[r.k]; if (!b || r.w > b.w || r.w === b.w && (r.w ? r.n >= b.n : true)) best[r.k] = r; });
+    D.plays = D.plays || {}; D.plays[c.rid] = { at: c.at, len: Math.round((l[0] + l[1]) / 1000), secs: Math.round(c.ms / 1000), runs: c.runs.map(function (r) { var o = Object.assign({}, r); if (best[r.k] !== r) delete o.sum; return o; }), t: Date.now() };
+    if (c.ms >= 60000 && !c.counted && c.who === S.who) { c.counted = 1; Day.recorded(); }
+    Object.keys(D.plays).forEach(function (id) { var m = D.plays[id]; if (!m.thin && m.runs && m.at < Date.now() - 30 * 864e5) { m.runs = m.runs.filter(function (r) { return r.w; }).map(function (r) { delete r.sum; return r; }); m.thin = 1; m.t = Date.now(); } });
+    Store.progress();
+  }
+  function close() {
+    var c = cur; cur = null; down = {}; if (!c || !c.n.length) return Promise.resolve();
+    return finish(c);
+  }
+  function finish(c) {
+    if (c.n.length < LEAST) { Plays.del(c.rid).catch(function () {}); return Promise.resolve(); }
+    return keep(c).then(function () { return look(c); }).then(function () { tell(c); return keep(c, true); }).then(function () { Sync.changed(true); });
+  }
+  function tick() {
+    var idle = Date.now() - lastKey; if (awake && idle > 90000) { awake = false; if (!isPractising() && !Clock.on) keepAwake(false); }
+    if (!cur) { if (on() && idle > REST && !loading) plan(); return; } var len = cur.n[cur.n.length - 1][0], held = Object.keys(down).length && idle < 20000;
+    if (!held && !busy && (idle > END || len > LONG && idle > 2500 || document.hidden && idle > 2500)) { close(); return; }
+    if (!held && !busy && idle > REST && cur.n.length > cur.seen) { var c = cur; look(c).then(function () { tell(c); if (c === cur) keep(c); }); }
+    else if (cur.n.length - cur.saved > 100) keep(cur);
+  }
+
+  // ------------------------------------------------------------------ the pieces it could be: on screen, in today's plan, graded lately
+  function shown(k) { var h = lib[k] && lib[k].host; return !!(h && h.isConnected); }
+  function meet(k, ex, host) { if (!ex.events) return; if (lib[k]) { if (host) lib[k].host = host; if (!host) return; } var o = Object.assign({}, ex); delete o.osmd; delete o.box; lib[k] = { ex: o, v: views(o), host: host }; }
+  function views(ex) {
+    var all = Grade.wanted(ex, 0, ex.bars - 1), side = {}, out; ex.events.forEach(function (e) { e.notes.forEach(function (n) { side[n.hand === 'L' ? 'L' : 'R'] = 1; }); });
+    out = [['', all]]; if (side.L && side.R) ['R', 'L'].forEach(function (h) { out.push([h, Grade.wanted(ex, 0, ex.bars - 1, h)]); });
+    return out.filter(function (v) { return v[1].length > 3; }).map(function (v) { var two = {}, k; for (k = 1; k < v[1].length; k++) two[v[1][k - 1].midi * 128 + v[1][k].midi] = 1; return { h: v[0], w: v[1], two: two }; });
+  }
+  function plan() {
+    var i = course(), day = Store.day() + S.who; if (!i || planned === day && !loading) return Promise.resolve(); if (loading) return loading;
+    return loading = Promise.all([App.indexOf(i), App.pieces(i), App.sheets(i)]).then(function (r) {
+      var ids = [], add = function (id) { if (id && ids.indexOf(id) < 0) ids.push(id); }, own = function (k) { return k.indexOf(i.id + '/') === 0 ? k.slice(i.id.length + 1) : ''; }, items = ((P.plan[Store.day()] || {})[i.id] || {}).items || [];
+      items.forEach(function (x) { if (x.id) add(x.id); else { var w = r[0].weeks.filter(function (z) { return z.week === x.w; })[0]; ((w && w.sessions[x.s - 1] || {}).exercises || []).forEach(add); } });
+      Object.keys(P.focus).forEach(function (k) { if (!P.focus[k].ok) add(own(k)); });
+      Object.keys(P.grades).sort(function (a, b) { return P.grades[b].t - P.grades[a].t; }).slice(0, 10).forEach(function (k) { add(own(k)); });
+      return ids.slice(0, 30).reduce(function (p, id) {
+        return p.then(function () { var k = i.id + '/' + id, x = r[1][id] || r[2].filter(function (z) { return z.id === id; })[0]; if (!x || lib[k]) return; return quiet().then(function () { return App.openEx(x, i); }).then(function (ex) { meet(k, ex); }).catch(function (e) { console.warn(id, e); }); });
+      }, Promise.resolve()).then(function () { if (items.length) planned = day; });
+    }).catch(function (e) { console.warn(e); }).then(function () { loading = null; });
+  }
+  // heavy work waits for a pause in the playing
+  function quiet() { return new Promise(function (ok) { (function f() { if (Date.now() - lastKey > 1500) setTimeout(ok, 0); else setTimeout(f, 400); })(); }); }
+
+  // ------------------------------------------------------------------ which piece, which bars
+  // the best stretch shared by the played keys p[lo..hi) and the written notes w: right notes count up, wrong, extra and missing ones down
+  function align(p, lo, hi, w) {
+    var N = w.length, M = hi - lo, W = M + 1, prev = new Float32Array(W), now = new Float32Array(W), B = new Uint8Array((N + 1) * W), top = 0, ti = 0, tj = 0, k, j;
+    for (k = 1; k <= N; k++) {
+      var m = w[k - 1].midi, row = k * W;
+      for (j = 1; j <= M; j++) { var d = prev[j - 1] + (p[lo + j - 1][2] === m ? 1 : -.8), u = prev[j] - .5, l = now[j - 1] - .5, s = 0, b = 0; if (d > s) { s = d; b = 1; } if (u > s) { s = u; b = 2; } if (l > s) { s = l; b = 3; } now[j] = s; B[row + j] = b; if (s > top) { top = s; ti = k; tj = j; } }
+      var z = prev; prev = now; now = z; now[0] = 0;
+    }
+    var pairs = []; k = ti; j = tj; while (k > 0 && j > 0 && B[k * W + j]) { var c = B[k * W + j]; if (c === 1) { if (p[lo + j - 1][2] === w[k - 1].midi) pairs.push([k - 1, lo + j - 1]); k--; j--; } else if (c === 2) k--; else j--; }
+    return { s: top, pairs: pairs.reverse() };
+  }
+  function near(p, lo, hi, two) { var n = 0; for (var k = lo + 1; k < hi; k++) if (two[p[k - 1][2] * 128 + p[k][2]]) n++; return n; }
+  // notes: [[ms, ms, key, strength]] -> runs, in the order played
+  function match(notes, todo) {
+    var g0 = -999, p = notes.map(function (n) { return n.slice(); }).sort(function (x, y) { return x[0] - y[0]; }); p.forEach(function (n) { if (n[0] - g0 > 45) g0 = n[0]; n[4] = g0; }); p.sort(function (x, y) { return x[4] - y[4] || x[2] - y[2]; });
+    var out = [], work = [[0, p.length]], wait = todo || quiet;
+    function step() {
+      var r = work.pop(); if (!r) return out.sort(function (x, y) { return x.o - y.o; }); var lo = r[0], hi = Math.min(r[1], r[0] + 4000); if (hi < r[1]) work.push([hi, r[1]]); if (hi - lo < LEAST) return step();
+      return wait().then(function () {
+        var c = []; Object.keys(lib).forEach(function (k) { lib[k].v.forEach(function (v) { var n = near(p, lo, hi, v.two); if (n >= 4) c.push([Math.min(n, v.w.length), k, v]); }); });
+        c.sort(function (a, b) { return b[0] - a[0]; }); var best = null;
+        c.slice(0, 6).forEach(function (x) { var a = align(p, lo, hi, x[2].w); a.s += (shown(x[1]) ? 2 : 0) - (x[2].h ? 1 : 0); if (!best || a.s > best.a.s) best = { a: a, k: x[1], v: x[2] }; });
+        if (!best) return step(); var q = best.a.pairs, n = q.length, f = q[0], z = q[n - 1];
+        
+        // a few notes in a row can fit many pieces by chance, so a short stretch has to fit better, unless that piece is on screen
+        var here = shown(best.k), like = n >= 60 ? .55 : here ? .65 : .75, least = Math.min(here ? LEAST : 20, Math.max(LEAST, .8 * best.v.w.length));
+        if (n < least || n < like * (z[0] - f[0] + 1) || n < like * (z[1] - f[1] + 1)) return step();
+        work.push([z[1] + 1, hi]); work.push([lo, f[1]]); out.push(run(best, p)); return step();
+      });
+    }
+    return Promise.resolve(step());
+  }
+  function run(b, p) {
+    var ex = lib[b.k].ex, w = b.v.w, q = b.a.pairs, bars = {}, got = {}, first, last; w.forEach(function (x) { bars[x.bar] = (bars[x.bar] || 0) + 1; });
+    for (var k = q[0][0]; k <= q[q.length - 1][0]; k++) got[w[k].bar] = (got[w[k].bar] || 0) + 1;
+    var l = Object.keys(got).map(Number).sort(function (x, y) { return x - y; }), full = l.filter(function (n) { return got[n] >= bars[n] * .6; }); if (!full.length) full = l; first = full[0]; last = full[full.length - 1];
+    var whole = !b.v.h && full.length >= .9 * Object.keys(bars).length; if (whole) { first = ex.firstBar; last = ex.firstBar + ex.bars - 1; }
+    // only the keys that belong to these bars
+    var inb = q.filter(function (x) { return w[x[0]].bar >= first && w[x[0]].bar <= last; }), i0 = inb[0][1], i1 = inb[inb.length - 1][1], list = p.slice(i0, i1 + 1).map(function (n) { return [n[0] / 1000, n[1] / 1000, n[2], n[3]]; }), A0 = first - ex.firstBar, B0 = last - ex.firstBar;
+    var r = Grade.keys(list, ex, A0, B0, b.v.h), t0 = list[0][0], t1 = list[list.length - 1]; r.exact = true;
+    var o = { k: b.k, o: Math.floor(t0), d: Math.ceil(t1[0] + t1[1] - t0), a: first, b: last, w: whole ? 1 : 0, n: r.score, q: Coach.quality(r, ex, A0, B0), sum: Coach.facts(r, ex, A0, B0, whole) }; if (b.v.h) o.h = b.v.h; if (ex.own) o.name = L(ex.title);
+    return Object.defineProperty(o, 'full', { value: { r: r, ex: ex, a: A0, b: B0 }, enumerable: false });
+  }
+
+  // ------------------------------------------------------------------ after a pause: find the runs, grade them, keep the best
+  function look(c) {
+    if (busy) return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return look(c); });
+    var from = c.seen, to = c.n.length; if (to <= from) return Promise.resolve(); busy = true;
+    // silences of more than six seconds divide the playing
+    var bl = [], s = from, k; for (k = from + 1; k < to; k++) if (c.n[k][0] - c.n[k - 1][0] - Math.min(c.n[k - 1][1], 4000) > REST) { bl.push([s, k]); s = k; } bl.push([s, to]);
+    return plan().then(function () { return bl.reduce(function (p, b) { return p.then(function () { return b[1] - b[0] < LEAST ? [] : match(c.n.slice(b[0], b[1])); }).then(function (l) {
+      l.forEach(function (r) { var mid = c.at + (r.o + r.d / 2) * 1000; if (rec.some(function (x) { return mid > x[0] && mid < (x[1] || Infinity); })) return; c.runs.push(r); count(c, r); });
+    }); }, Promise.resolve()); }).catch(function (e) { console.warn(e); }).then(function () { c.seen = to; busy = false; });
+  }
+  function count(c, r) {
+    var D = (Family.profiles[c.who] || {}).data; if (!D || c.who !== S.who) return; var f = r.full, day = Store.day(), at = c.at + r.o * 1000, foc = P.focus[r.k], cover = foc && foc.a != null && !r.h && f.a <= foc.a && f.b >= foc.b;
+    if (Store.day(new Date(at)) === day && !Day.has(r.k) && (r.w || cover || !r.h && (r.b - r.a + 1) / f.ex.bars >= .5)) Day.mark(r.k);
+    if (r.w) {
+      var g = P.grades[r.k] || { best: 0, n: {}, h: [] }, d0 = Store.day(new Date(at)), top = (g.h || []).filter(function (h) { return Store.day(new Date(h[0])) === d0; }).reduce(function (m, h) { return Math.max(m, h[1]); }, -1);
+      f.up = g.best && r.n > g.best ? r.n - g.best : 0; g.n[S.device] = (g.n[S.device] || 0) + 1; if (r.name) g.name = r.name;
+      if (r.n > top) { g.best = Math.max(g.best, r.n); g.last = r.n; g.t = at; g.h = (g.h || []).concat([[at, r.n]]).sort(function (x, y) { return x[0] - y[0]; }).slice(-30); var fx = Coach.look(f.r, f.ex, f.a, f.b).fix; if (fx) P.focus[r.k] = Object.assign(fx, { t: Date.now(), f0: f.ex.firstBar }); else if (foc) { foc.ok = true; foc.t = Date.now(); } }
+      P.grades[r.k] = g;
+    } else if (cover && !foc.ok && r.n >= 80) { foc.ok = true; foc.t = Date.now(); }
+    Store.progress(); dispatchEvent(new CustomEvent('realrun', { detail: r }));
+  }
+
+  // ------------------------------------------------------------------ what is shown
+  function hm(x) { return new Date(x).toLocaleTimeString(S.lang === 'vi' ? 'vi' : 'en', { hour: 'numeric', minute: '2-digit' }); }
+  // parts with less than a quarter of an hour between them are one sitting
+  function sittings(p, d) {
+    var out = []; Object.keys(p.plays || {}).filter(function (id) { var m = p.plays[id]; return !m.del && Store.day(new Date(m.at)) === d; }).sort(function (a, b) { return p.plays[a].at - p.plays[b].at; }).forEach(function (id) { var m = p.plays[id], z = out[out.length - 1]; if (!z || m.at - z.end > 15 * 60000) out.push(z = { id: id, ids: [], at: m.at, secs: 0, runs: [] }); z.ids.push(id); z.end = m.at + m.len * 1000; z.secs += m.secs; (m.runs || []).forEach(function (r) { z.runs.push({ r: r, id: id }); }); });
+    return out;
+  }
+  function mins(s) { return s < 60 ? t('rlUnder') : t('min', { n: Math.round(s / 60) }); }
+  function html(who, p, d, names) {
+    var s = Day.reals(d, p), l = sittings(p, d); if (!s && !l.length) return '';
+    return '<div class="rl"><h4>🎹 ' + t('rlT') + '</h4><p><b>' + mins(s) + '</b> <span class="muted">' + t('rlOf', { n: Day.goal(p).min }) + '</span></p>' + l.map(function (z) {
+      var ks = []; z.runs.forEach(function (x) { var n = names(x.r.k, x.r); if (ks.indexOf(n) < 0) ks.push(n); });
+      return '<a class="recrow" href="#/family/' + who + '/real/' + z.id + '"><span class="grow"><b>' + hm(z.at) + '–' + hm(z.end) + '</b><small class="muted">' + mins(z.secs) + ' · ' + (ks.length ? esc(ks.slice(0, 4).join(', ')) + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : t('rlFree')) + '</small></span><span class="btn sm">▶ ' + t('hearIt') + '</span></a>';
+    }).join('') + '<p class="small muted">' + t('rlNote') + '</p></div>';
+  }
+  // plays saved keys with the app's own piano; long silences are shortened
+  function player(box, parts) {
+    var ev = [], at = 0, start = {}, ctx = Music.audio(), out = ctx.createGain(), pos = 0, t0 = 0, k = 0, iv = null, live = [], buf = {}; out.gain.value = .9; out.connect(ctx.destination);
+    parts.forEach(function (c) { var z = null, map = start[c.id] = []; at += ev.length ? 1.5 : 0; c.n.forEach(function (n) { if (z) at += Math.min(2500, Math.max(0, n[0] - z)) / 1000; z = n[0]; map.push([n[0] / 1000, at]); ev.push([at, Math.min(n[1] / 1000, 8), n[2], n[3] / 100]); }); });
+    var len = ev.length ? ev[ev.length - 1][0] + 2 : 0; function mm(x) { return Math.floor(x / 60) + ':' + ('0' + Math.floor(x % 60)).slice(-2); }
+    box.innerHTML = '<div class="row nomt rlp"><button class="btn primary" data-p>▶ ' + t('playBtn') + '</button><input type="range" min="0" max="' + Math.ceil(len) + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted" data-t></span></div>'; var b = box.querySelector('[data-p]'), sl = box.querySelector('input'), tx = box.querySelector('[data-t]');
+    function show() { if (document.activeElement !== sl || iv) sl.value = pos; tx.textContent = mm(pos) + ' / ' + mm(len); }
+    function stop() { clearInterval(iv); iv = null; live.forEach(function (s) { try { s.stop(); } catch (e) { /* already over */ } }); live = []; b.textContent = '▶ ' + t('playBtn'); show(); }
+    function play(from) {
+      stop(); stopSound(); if (from != null) pos = from; if (pos >= len - .5) pos = 0; b.textContent = t('loading'); var ps = {}; ev.forEach(function (e) { ps[e[2]] = 1; }); ctx.resume();
+      return Promise.all(Object.keys(ps).map(function (m) { return buf[m] || Music.ready('piano', +m).then(function (s) { buf[m] = s; }, function () {}); })).then(function () {
+        if (!box.isConnected || iv) return; t0 = ctx.currentTime + .1 - pos; k = 0; while (k < ev.length && ev[k][0] < pos) k++; b.textContent = '■ ' + t('stop');
+        iv = setInterval(function () {
+          if (!box.isConnected) return stop(); pos = Math.max(0, ctx.currentTime - t0); if (pos >= len) { pos = 0; return stop(); }
+          while (k < ev.length && ev[k][0] < pos + .4) { var e = ev[k++], s = buf[e[2]]; if (!s) continue; var src = ctx.createBufferSource(), g = ctx.createGain(), w = Math.max(ctx.currentTime, t0 + e[0]); src.buffer = s.b; g.gain.value = .5 + 2.6 * e[3] * e[3]; g.gain.setTargetAtTime(0, w + e[1], .07); src.connect(g); g.connect(out); src.start(w, s.at); src.stop(w + e[1] + .6); live.push(src); } if (live.length > 200) live = live.slice(-100);
+          show();
+        }, 120);
+      });
+    }
+    b.onclick = function () { if (iv) stop(); else play(); }; sl.oninput = function () { pos = +sl.value; if (iv) play(pos); else show(); }; show(); App.cleanup.push(stop);
+    // "id" is the part, "o" the seconds in it
+    return { at: function (id, o) { var m = start[id] || [], x = 0; for (var q = 0; q < m.length && m[q][0] <= o + 1; q++) x = m[q][1] - Math.max(0, m[q][0] - o); play(Math.max(0, x - .2)); } };
+  }
+  function page(who, id, nm, name) {
+    var p = Store.fill((Family.profiles[who] || {}).data), m = p.plays[id], z = m && sittings(p, Store.day(new Date(m.at))).filter(function (x) { return x.ids.indexOf(id) >= 0; })[0]; if (!z) return false;
+    var back = '#/family/' + who;
+    App.frame(null, '', '<a class="back" href="' + back + '">← ' + esc(name) + '</a><div class="hero"><h1>' + t('rlT') + '</h1><p class="muted">' + new Date(z.at).toLocaleDateString(S.lang === 'vi' ? 'vi' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + hm(z.at) + '–' + hm(z.end) + ' · ' + mins(z.secs) + '</p></div><div class="card" id="rlp"><p class="muted">' + t('loading') + '</p></div><div class="card"><h3>' + t('rlWhat') + '</h3>' + (z.runs.map(function (x, q) {
+      var r = x.r; return '<button class="recrow rlr" data-q="' + q + '"><span class="grow"><b>' + esc(nm(r.k, r)) + '</b><small class="muted">' + hm(p.plays[x.id].at + r.o * 1000) + ' · ' + (r.w ? t('rlWhole') : t(r.a === r.b ? 'rlBar' : 'rlBars', { a: r.a, b: r.b })) + (r.h ? ' · ' + t('rl' + r.h) : '') + '</small></span><b>' + r.n + '</b><span class="btn sm">▶</span></button>';
+    }).join('') || '<p class="muted">' + t('rlNoRun') + '</p>') + '<p class="small muted">' + t('rlRunN') + '</p></div><p><button class="btn ghost" id="rld">' + t('rlDel') + '</button></p>');
+    document.getElementById('rld').onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = t('delSure'); this.classList.add('danger'); return; } z.ids.forEach(function (i) { var x = Family.profiles[who].data.plays[i]; x.del = true; delete x.runs; x.t = Date.now(); }); Plays.all().then(function (l) { l.forEach(function (x) { if (z.ids.indexOf(x.rid) >= 0) Plays.del(x.id); }); }); Store.progress(true); Sync.changed(true); location.hash = back; };
+    return Promise.all(z.ids.map(function (i) { return Sync.keys(who, i).then(function (o) { return { id: i, n: unflat(o.n) }; }, function (e) { return { id: i, n: [], e: e }; }); })).then(function (l) {
+      var box = document.getElementById('rlp'); if (!box) return; var ok = l.filter(function (x) { return x.n.length; }); if (!ok.length) { box.innerHTML = '<p>' + t((l[0].e || {}).gone ? 'notYet' : 'soundErr') + '</p>'; return; }
+      var pl = player(box, ok); document.querySelectorAll('.rlr').forEach(function (b) { b.onclick = function () { var x = z.runs[+b.dataset.q]; pl.at(x.id, x.r.o); }; });
+    });
+  }
+  // the strip under the tabs: is the piano on, and is the playing being saved
+  function strip() {
+    var el = document.getElementById('ps'); if (!el) return; var c = course(), r = Midi.ready(), h = '';
+    if (c && Clock.course && Clock.course.view === 'keyboard') {
+      if (r) h = '<span class="on">🎹 ✓ ' + t('miOn') + '</span> <span>' + (on() ? '<i class="dotr"></i>' + t('rlSaving') + (Day.reals() ? ' · <b>' + mins(Day.reals()) + '</b>' : '') : t(P.set.real === false ? 'rlOff' : 'rlOther')) + '</span>';
+      else if (S.midi !== false && S.via && Midi.can) h = Ble.waiting() ? '<span>🎹 ' + t('rlWait') + '</span>' : '<span>🎹 ' + t(S.via === 'ble' ? 'rlTap' : 'rlPlug') + '</span> <button class="btn sm primary" data-quick>' + t('miB') + '</button>';
+    }
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
+  }
+  function claim() {
+    if (!navigator.locks) { mine = true; return; }
+    // with the app open in two tabs, only the one in view saves the playing
+    navigator.locks.request('piano-keys', { steal: true }, function () { mine = true; strip(); return new Promise(function () {}); }).catch(function () { mine = false; if (cur) close(); strip(); });
+  }
+  window.Real = {
+    on: on, active: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, meet: meet, match: match, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib,
+    // while the record button is used, the recording is what gets graded
+    recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close
+  };
+  Midi.listen(key); setInterval(function () { tick(); strip(); }, 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !mine) claim(); }); addEventListener('pagehide', function () { if (cur) { tell(cur); keep(cur); Store.now(); } }); if (!document.hidden) claim();
+  // playing that was cut off by closing the page is finished the next time
+  setTimeout(function () { Plays.all().then(function (l) { l.forEach(function (x) { if (x.done) { var m = (((Family.profiles[x.who] || {}).data || {}).plays || {})[x.rid]; if (x.at < Date.now() - 30 * 864e5 && m && (m.up || m.del)) Plays.del(x.id); return; } if (!mine || cur && cur.rid === x.rid) return; finish({ rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), ms: x.ms, seen: x.seen, runs: x.runs || [], counted: x.counted }); }); }); }, 4000);
+})();

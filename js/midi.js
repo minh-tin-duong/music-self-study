@@ -10,12 +10,15 @@
   // the same piano can arrive twice, over Bluetooth and through the system: Bluetooth wins
   function msg(m) { var now = performance.now(), at = m.timeStamp; if (!Ble.on()) take(m.data, at > now - 200 && at <= now ? at : now); }
   function take(d, at) {
+    if ((d[0] & 0xef) === 0x89) return;                          // channel 10 is the rhythm box, not the keys
     var c = d[0] & 0xf0, on = c === 0x90 && d[2] > 0, off = c === 0x80 || c === 0x90 && !d[2];
     if (on) { held[d[1]] = 1; sound(d[1], d[2]); dispatchEvent(new Event('midikey')); tell({ on: true, midi: d[1], vel: d[2] / 127, at: at }); }
     else if (off) { delete held[d[1]]; release(d[1]); tell({ on: false, midi: d[1], at: at }); }
     else if (c === 0xb0 && d[1] === 64) { pedal = d[2] >= 64; if (!pedal) Object.keys(voices).forEach(function (k) { if (!held[k]) release(k); }); }
   }
-  function hook() { inputs().forEach(function (i) { i.onmidimessage = msg; }); drop(); state.slice().forEach(function (f) { f(); }); label(); }
+  function hook() { var l = inputs(); l.forEach(function (i) { i.onmidimessage = msg; }); if (l.length) via('sys'); drop(); state.slice().forEach(function (f) { f(); }); label(); }
+  // how the piano was connected last, so that the app knows what to offer when it is missing
+  function via(x) { if (S.via !== x && !(x === 'sys' && Ble.on())) { S.via = x; Store.settings(); } }
   function ask() {
     if (acc) { hook(); return Promise.resolve(); } if (!Midi.usb) return Promise.reject(new Error('unsupported'));
     return navigator.requestMIDIAccess({ sysex: false }).then(function (a) { acc = a; a.onstatechange = hook; hook(); });
@@ -37,6 +40,11 @@
         sink = ctx.createMediaStreamDestination(); var hum = ctx.createConstantSource(), g = ctx.createGain(); g.gain.value = .00001; hum.connect(g); g.connect(sink); hum.start();
         sink.stream.end = function () { Object.keys(voices).forEach(function (k) { voices[k].stop(); }); voices = {}; hum.stop(); sink = null; }; return sink.stream;
       });
+    },
+    // one press for a piano that was connected before: the browser's own list opens at once
+    quick: function () {
+      if (S.via !== 'ble' || !Ble.can) return Midi.open(); S.midi = true; Store.settings();
+      Ble.connect(false).catch(function (e) { if (e.name !== 'NotFoundError') Midi.open(); });
     },
     // the panel: connect by Bluetooth or cable, see the keys light up, and a guide for each kind of device
     open: function () {
@@ -83,8 +91,9 @@
       if (acc || !Ble.can && Midi.usb) go();
     }
   };
-  Ble.onmidi = function (d, at) { take(d, at); }; Ble.onchange = function () { drop(); state.slice().forEach(function (f) { f(); }); label(); };
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-midi]') && !isPractising()) Midi.open(); });
+  Ble.onmidi = function (d, at) { take(d, at); }; Ble.onchange = function () { if (Ble.on()) via('ble'); drop(); state.slice().forEach(function (f) { f(); }); label(); };
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-quick]')) return Midi.quick(); if (e.target.closest && e.target.closest('[data-midi]') && !isPractising()) Midi.open(); });
   // allowed before on this device: connect again without asking
-  if (Midi.usb && S.midi && navigator.permissions) navigator.permissions.query({ name: 'midi' }).then(function (p) { if (p.state === 'granted') return ask(); }).catch(function () {});
+  if (S.midi !== false && S.via === 'ble') Ble.known();
+  if (Midi.usb && S.midi !== false && navigator.permissions) navigator.permissions.query({ name: 'midi' }).then(function (p) { if (p.state === 'granted') return ask(); }).catch(function () {});
 })();

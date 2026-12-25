@@ -13,13 +13,13 @@
 
   /* A learner's data. Every part carries what is needed to join two devices' copies without losing anything:
      set {level:{piano:'beginner'}, min, days, t}   done {"guitar/1/2": {d, t}}   checks {"guitar/1/0": {on, t}}
-     log {"2026-01-31": {s:{device: seconds}, r:{device: recordings}, i:{item: 1}}}
+     log {"2026-01-31": {s:{device: seconds}, r:{device: recordings}, i:{item: 1}, p:{device: seconds with keys pressed on a connected piano}}}
      grades {"guitar/<piece>": {best, last, n:{device: tries}, t, h:[[time, score]]}}   review {key: {due, days, t}}
      start {course: {week, t}}   plan {day: {course: {items, t}}} */
   /* takes {id: {key, at, secs, score, type, ext, from, a, b, up, del, t}}   sum (Coach.facts) says what was heard, for the day's summary; notes {id: {kind, text, by, at, take, mark, seen, t}}: from the family
      focus {"guitar/<piece>": {a, b, kind, speed, ok, tries, t}}: bars still to repair; {"guitar": {w, s, ok, t}}: a session to repeat; {"boss/guitar/<monday>": {id, won, t}}
-     events {<event id>: {on, steps, pieces, status, result, t}} */
-  var PARTS = ['set', 'done', 'checks', 'log', 'grades', 'review', 'start', 'plan', 'takes', 'notes', 'focus', 'events'];
+     events {<event id>: {on, steps, pieces, status, result, t}}   plays: see js/real.js */
+  var PARTS = ['set', 'done', 'checks', 'log', 'grades', 'review', 'start', 'plan', 'takes', 'notes', 'focus', 'events', 'plays'];
   function blank() { var o = {}; PARTS.forEach(function (k) { o[k] = {}; }); return o; }
   function fill(o) { var b = blank(); PARTS.forEach(function (k) { if (o && o[k] && typeof o[k] === 'object') b[k] = o[k]; }); return b; }
   function newer(a, b) { return !a ? b : !b ? a : (b.t || 0) > (a.t || 0) ? b : a; }
@@ -28,8 +28,8 @@
   function mergeP(a, b) {
     a = fill(a); b = fill(b);
     return {
-      set: newer(Object.keys(a.set).length ? a.set : null, Object.keys(b.set).length ? b.set : null) || {}, done: union(a.done, b.done, newer), checks: union(a.checks, b.checks, newer), review: union(a.review, b.review, newer), start: union(a.start, b.start, newer), takes: union(a.takes, b.takes, newer), notes: union(a.notes, b.notes, newer), focus: union(a.focus, b.focus, newer), events: union(a.events, b.events, newer),
-      log: union(a.log, b.log, function (x, y) { return { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; }),
+      set: newer(Object.keys(a.set).length ? a.set : null, Object.keys(b.set).length ? b.set : null) || {}, done: union(a.done, b.done, newer), checks: union(a.checks, b.checks, newer), review: union(a.review, b.review, newer), start: union(a.start, b.start, newer), takes: union(a.takes, b.takes, newer), notes: union(a.notes, b.notes, newer), focus: union(a.focus, b.focus, newer), events: union(a.events, b.events, newer), plays: union(a.plays, b.plays, newer),
+      log: union(a.log, b.log, function (x, y) { var o = { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; if (x.p || y.p) o.p = union(x.p, y.p, max); return o; }),
       grades: union(a.grades, b.grades, function (x, y) { var n = newer(x, y), h = {}; (x.h || []).concat(y.h || []).forEach(function (z) { h[z[0]] = z; }); return { best: max(x.best, y.best), last: n.last, t: n.t, name: n.name || x.name || y.name, n: union(x.n, y.n, max), h: Object.keys(h).sort().map(function (k) { return h[k]; }).slice(-30) }; }),
       // whichever device planned the day first keeps its plan
       plan: union(a.plan, b.plan, function (x, y) { return union(x, y, function (p, q) { return p.t <= q.t ? p : q; }); })
@@ -57,7 +57,7 @@
     // save soon; tell sync unless only the clock moved
     progress: function (quiet) { clearTimeout(saveT); saveT = setTimeout(function () { save('study.family', F); }, 200); if (!quiet && window.Sync) Sync.changed(); },
     now: function () { clearTimeout(saveT); save('study.family', F); save('study.settings', S); },
-    live: live, pick: function (id) { pick(id); Store.settings(); }, idle: function (d) { d = fill(d); return !['done', 'log', 'grades', 'takes', 'notes'].some(function (k) { return Object.keys(d[k]).length; }); }, fill: fill, rid: rid, canon: canon, merge: mergeF,
+    live: live, pick: function (id) { pick(id); Store.settings(); }, idle: function (d) { d = fill(d); return !['done', 'log', 'grades', 'takes', 'plays', 'notes'].some(function (k) { return Object.keys(d[k]).length; }); }, fill: fill, rid: rid, canon: canon, merge: mergeF,
     name: function (id) { return F.profiles[id].name || t('learner') + ' ' + (live().indexOf(id) + 1); },
     add: function (name) { var id = rid(); F.profiles[id] = { name: name || '', t: Date.now(), data: blank() }; pick(id); Store.now(); Store.progress(); return id; },
     remove: function (id) { F.profiles[id] = { name: '', t: Date.now(), del: true, data: blank() }; if (S.who === id) pick(); Store.now(); Store.progress(); },
@@ -82,6 +82,8 @@
     recs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).r); },
     has: function (item, d) { return !!((P.log[d || Store.day()] || {}).i || {})[item]; },
     tick: function (n) { var l = entry(Store.day()), was = l.s[S.device] || 0; l.s[S.device] = was + n; if (Math.floor(was / 60) !== Math.floor((was + n) / 60)) Store.progress(); else if ((was + n) % 10 === 0) Store.progress(true); },
+    real: function (n) { var l = entry(Store.day()); l.p = l.p || {}; l.p[S.device] = (l.p[S.device] || 0) + n; Store.progress(true); },
+    reals: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).p); },
     mark: function (item) { entry(Store.day()).i[item] = 1; Store.progress(); },
     recorded: function (item) { var l = entry(Store.day()); l.r[S.device] = (l.r[S.device] || 0) + 1; if (item) l.i[item] = 1; Store.progress(); },
     // full: the time goal and a recording; "norec": the lesson had nothing to record; without a recording a day stays "part", whatever the reason
@@ -91,9 +93,9 @@
   var dbp;
   function db() {
     return dbp || (dbp = new Promise(function (ok, no) {
-      var r = indexedDB.open('music-study', 2);
-      r.onupgradeneeded = function () { ['takes', 'sheets'].forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id', autoIncrement: true }); }); };
-      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { dbp = null; no(r.error); };
+      var r = indexedDB.open('music-study', 3);
+      r.onupgradeneeded = function () { ['takes', 'sheets', 'plays'].forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id', autoIncrement: true }); }); };
+      r.onsuccess = function () { r.result.onversionchange = function () { r.result.close(); dbp = null; }; ok(r.result); }; r.onerror = function () { dbp = null; no(r.error); };
     }));
   }
   function store(name) {
@@ -103,7 +105,7 @@
       all: function () { return tx('readonly', function (o) { return o.getAll(); }).catch(function () { return []; }); }, del: function (id) { return tx('readwrite', function (o) { return o.delete(id); }); }
     };
   }
-  window.Takes = store('takes'); window.Sheets = store('sheets');
+  window.Takes = store('takes'); window.Sheets = store('sheets'); window.Plays = store('plays');
   Takes.mine = function () { return Takes.all().then(function (l) { return l.filter(function (x) { return !x.who || x.who === S.who; }); }); };
   // what the family sees of a recording: one per piece and day, the newest replaces the earlier one
   Takes.share = function (x) {

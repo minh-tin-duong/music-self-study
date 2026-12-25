@@ -38,12 +38,12 @@
   function compare(want, got, bpm, exact) {
     // best overall tempo and start: try pairs of same-pitch notes, count how many notes land near their place
     var best = { n: -1, spb: 60 / bpm, t0: got.length ? got[0].at : 0 }, r, j, k;
-    var firsts = want.slice(0, 6);
+    var firsts = want.slice(0, 6), by = {}; got.forEach(function (g) { (by[g.midi] = by[g.midi] || []).push(g.at); });
     for (r = -14; r <= 14; r++) {
       var spb = 60 / bpm * Math.pow(1.07, r);
       firsts.forEach(function (w) { got.slice(0, 40).forEach(function (g) {
         if (g.midi !== w.midi) return; var t0 = g.at - w.beat * spb, n = 0;
-        want.forEach(function (x) { var at = t0 + x.beat * spb, d = 9; for (j = 0; j < got.length; j++) if (got[j].midi === x.midi) d = Math.min(d, Math.abs(got[j].at - at) / spb); if (d < .35) n += 1 - d; });
+        want.forEach(function (x) { var at = t0 + x.beat * spb, d = 9, l = by[x.midi] || []; for (j = 0; j < l.length; j++) d = Math.min(d, Math.abs(l[j] - at) / spb); if (d < .35) n += 1 - d; });
         if (n > best.n) best = { n: n, spb: spb, t0: t0 };
       }); });
     }
@@ -91,14 +91,14 @@
     var weak = Object.keys(bars).map(Number).filter(function (b) { return bars[b].ok / bars[b].n < .8; }).sort(function (a, b) { return bars[a].ok / bars[a].n - bars[b].ok / bars[b].n || a - b; }).slice(0, 3).sort(function (a, b) { return a - b; });
     return { score: score, notes: Math.round(acc * 100), timing: Math.round(tim * 100), right: right, total: N, extra: extra, bpm: on.length > 2 ? Math.round(60 / beat) : 0, weak: weak, worst: worst, bars: bars, lost: lost, gap: off, drift: drift, state: state, heard: got.length };
   }
-  function wanted(ex, a, b) { var want = []; ex.events.forEach(function (e, i) { var bar = Music.barOf(ex, e.start); if (bar < a || bar > b) return; e.notes.slice().sort(function (x, y) { return x.midi - y.midi; }).forEach(function (n) { if (!n.tied) want.push({ beat: e.start, midi: n.midi, i: i, bar: bar + ex.firstBar }); }); }); return want; }
+  function wanted(ex, a, b, hand) { var want = []; ex.events.forEach(function (e, i) { var bar = Music.barOf(ex, e.start); if (bar < a || bar > b) return; e.notes.slice().sort(function (x, y) { return x.midi - y.midi; }).forEach(function (n) { if (!n.tied && (!hand || (n.hand === 'L' ? 'L' : 'R') === hand)) want.push({ beat: e.start, midi: n.midi, i: i, bar: bar + ex.firstBar }); }); }); return want; }
   window.Grade = {
-    load: model, hear: hear, compare: compare,
+    load: model, hear: hear, compare: compare, wanted: wanted,
     // key presses from a digital piano: [seconds, length, key, strength]; nothing has to be guessed from sound
-    keys: function (list, ex, a, b) {
+    keys: function (list, ex, a, b, hand) {
       var g0 = -9, got = list.map(function (n) { return { at: n[0], dur: n[1], midi: n[2], amp: .9 }; }).sort(function (x, y) { return x.at - y.at; });
       got.forEach(function (n) { if (n.at - g0 > .045) g0 = n.at; n.g = g0; }); got.sort(function (x, y) { return x.g - y.g || x.midi - y.midi; });
-      return compare(wanted(ex, a, b), got, ex.bpm, true);
+      return compare(wanted(ex, a, b, hand), got, ex.bpm, true);
     },
     run: function (buf, from, ex, a, b, progress) {
       var want = wanted(ex, a, b);

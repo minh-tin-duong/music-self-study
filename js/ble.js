@@ -28,17 +28,23 @@
   function link() {
     var d = dev; return limit(d.gatt.connect().then(function (g) { return g.getPrimaryService(SVC).catch(function () { var e = new Error('audio'); e.name = 'NoMidi'; throw e; }); }).then(function (s) { return s.getCharacteristic(CHR); }).then(function (c) {
       c.addEventListener('characteristicvaluechanged', data); return c.startNotifications().then(function () { return c.readValue().catch(function () {}); });
-    })).then(function () { if (d !== dev) return; on = true; off0 = null; run = 0; Ble.onchange(); }, function (e) { if (d.gatt.connected) d.gatt.disconnect(); throw e; });
+    })).then(function () { if (d !== dev) return; on = true; off0 = null; run = 0; Ble.onchange(); }, function (e) { try { d.gatt.disconnect(); } catch (x) { /* was not connected */ } throw e; });
   }
-  // switched off or out of range: try again quietly for about a minute
+  // switched off or out of range: keep trying quietly while the page is open, so the piano is back a few seconds after it is switched on
   function lost() { if (this !== dev) return; var was = on; on = false; if (was) { Ble.onchange(); wait = 0; again(); } }
-  function again() { var d = dev; if (!d || on || ++wait > 10) return; setTimeout(function () { if (d === dev && !on) link().catch(again); }, Math.min(8000, 1000 * wait)); }
+  function again() { var d = dev; if (!d || on) return; wait++; setTimeout(function () { if (d !== dev || on) return; if (document.hidden) { wait--; return again(); } link().catch(again); }, Math.min(8000, 1000 * wait)); }
+  // browsers that remember a chosen piano (not Chrome by default yet) can open it again without a press
+  function known() {
+    if (dev || !navigator.bluetooth || !navigator.bluetooth.getDevices) return; navigator.bluetooth.getDevices().then(function (l) {
+      l.forEach(function (d) { if (!d.watchAdvertisements) return; var ac = new AbortController(); d.addEventListener('advertisementreceived', function () { if (dev) return; ac.abort(); d.addEventListener('gattserverdisconnected', lost); dev = d; link().catch(again); }, { once: true }); d.watchAdvertisements({ signal: ac.signal }).catch(function () {}); });
+    }).catch(function () {});
+  }
   var Ble = window.Ble = {
     can: !!(navigator.bluetooth && navigator.bluetooth.requestDevice), parse: parse, onmidi: function () {}, onchange: function () {},
-    name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; },
+    name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; }, known: known, waiting: function () { return !!dev && !on && wait > 0; },
     connect: function (all) {
       return navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [SVC] } : { filters: [{ services: [SVC] }, { namePrefix: 'WU-BT' }, { namePrefix: 'CASIO' }], optionalServices: [SVC] }).then(function (d) {
-        if (dev && dev !== d) Ble.close(); if (dev !== d) d.addEventListener('gattserverdisconnected', lost); dev = d; if (on && d.gatt.connected) return; return link();
+        if (dev && dev !== d) Ble.close(); if (dev !== d) d.addEventListener('gattserverdisconnected', lost); dev = d; wait = 0; if (on && d.gatt.connected) return; return link();
       });
     },
     close: function () { var d = dev; dev = null; on = false; if (d && d.gatt.connected) d.gatt.disconnect(); Ble.onchange(); }

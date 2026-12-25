@@ -6,15 +6,23 @@
   'use strict';
   var KEY = 'study.reviews', all = {};
   try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { all = {}; }
-  // the graded recordings of one day: per piece the newest one, a recording of the whole piece before one of a few bars
+  // one day, piece by piece: every try is either a recording or a run found in what was played on a connected piano.
+  // The grade is that of the best try of the whole piece; without one, of the newest recording. Playing only parts of a piece gives no grade.
   function pieces(p, d) {
-    var by = {}; Object.keys(p.takes).forEach(function (id) { var m = p.takes[id]; if (m.score == null || Store.day(new Date(m.at)) !== d) return; (by[m.key] = by[m.key] || []).push(m); });
+    var by = {}, add = function (k, x) { (by[k] = by[k] || []).push(x); };
+    Object.keys(p.takes).forEach(function (id) { var m = p.takes[id], s = m.sum; if (m.score == null || Store.day(new Date(m.at)) !== d) return; add(m.key, { m: m, n: m.score, at: m.at, w: !s || !!s.w, a: s && s.a, b: s && s.b, q: s && s.q, take: true }); });
+    Object.keys(p.plays || {}).forEach(function (id) { var c = p.plays[id]; if (c.del || Store.day(new Date(c.at)) !== d) return; (c.runs || []).forEach(function (r) { add(r.k, { m: { name: r.name, sum: r.sum }, n: r.n, at: c.at + r.o * 1000, w: !!r.w, a: r.a, b: r.b, q: r.q, h: r.h }); }); });
     return Object.keys(by).map(function (k) {
-      var l = by[k].sort(function (a, b) { return a.at - b.at; }), w = l.filter(function (m) { return !m.sum || m.sum.w; }), m = (w.length ? w : l).slice(-1)[0];
-      return { k: k, m: m, n: m.score, first: (w.length ? w : l)[0].score, tries: l.length, at: m.at };
+      var l = by[k].sort(function (a, b) { return a.at - b.at; }), w = l.filter(function (x) { return x.w; }), t0 = l.filter(function (x) { return x.take; }), top = w.length ? w.reduce(function (a, b) { return b.n >= a.n ? b : a; }) : t0.slice(-1)[0], c = change(l);
+      return { k: k, m: (top || l[l.length - 1]).m, n: top ? top.n : null, first: top ? (w.length ? w : t0)[0].n : null, tries: l.length, whole: w.length, at: l[l.length - 1].at, better: c.better, still: c.still };
     }).sort(function (a, b) { return a.at - b.at; });
   }
-  function score(p, d) { var l = pieces(p, d); return l.length ? Math.round(l.reduce(function (s, x) { return s + x.n; }, 0) / l.length) : null; }
+  // bars that went wrong at first and right at the last try, and bars still wrong; a hand played alone is left out
+  function change(l) {
+    var bars = {}, r = { better: [], still: null }; l.forEach(function (x) { if (x.h || !x.q) return; r.still = r.still || []; for (var i = 0; i < x.q.length; i++) if (x.q[i] !== '-') { var n = x.a + i; if (!bars[n]) bars[n] = [+x.q[i]]; bars[n][1] = +x.q[i]; } });
+    Object.keys(bars).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) { var b = bars[n]; if (b[1] < 8) r.still.push(n); else if (b[0] < 8) r.better.push(n); }); return r;
+  }
+  function score(p, d) { var l = pieces(p, d).filter(function (x) { return x.n != null; }); return l.length ? Math.round(l.reduce(function (s, x) { return s + x.n; }, 0) / l.length) : null; }
   function bars(m) { return m.sum ? (m.sum.bars || []).map(function (b) { return b[0]; }).sort(function (a, b) { return a - b; }) : []; }
   function stars(n) { var k = n >= 90 ? 3 : n >= 75 ? 2 : n >= 60 ? 1 : 0; return '<span class="stars" aria-hidden="true">' + [1, 2, 3].map(function (x) { return '<i' + (x <= k ? ' class="on"' : '') + '>★</i>'; }).join('') + '</span>'; }
   function get(who, d) { var r = (((all.profiles || {})[who] || {})[d]); return r && typeof r === 'object' ? r : null; }
@@ -28,8 +36,11 @@
     last: function (who) { for (var k = 0; k > -3; k--) if (get(who, Store.addDays(k))) return Store.addDays(k); return ''; },
     // one day: the grade, a line per piece, then the review; "family" adds the line written for the parent
     html: function (who, p, d, names, family) {
-      var l = pieces(p, d), n = score(p, d), r = get(who, d); if (n == null && !r) return family ? '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(nice(d)) + '. ' + t(Day.recs(d, p) ? 'rvNoScore' : 'rvNone') + '</p>' : '';
-      return '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(nice(d)) + '</p>' + (n == null ? '' : '<div class="gtop"><div class="gnum"><b>' + n + '</b><small>/100</small></div><div>' + stars(n) + '<div class="small muted">' + t('rvAvg', { n: l.length, a: Math.floor(Day.secs(d, p) / 60) }) + '</div></div></div><ul class="rvl">' + l.map(function (x) { var b = bars(x.m); return '<li><b>' + esc(names(x.k, x.m)) + '</b> ' + x.n + (x.tries > 1 && x.n > x.first ? ' <span class="ok-ink">+' + (x.n - x.first) + '</span>' : '') + '<small class="muted">' + (b.length ? t('rvFix', { n: b.join(', ') }) : x.m.sum ? t('rvClean') : '') + '</small></li>'; }).join('') + '</ul>') +
+      var l = pieces(p, d), n = score(p, d), r = get(who, d), real = Real.html(who, p, d, names); if (n == null && !r && !real && !l.length) return family ? '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(nice(d)) + '. ' + t(Day.recs(d, p) ? 'rvNoScore' : 'rvNone') + '</p>' : '';
+      return '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(nice(d)) + '</p>' + (n == null ? '' : '<div class="gtop"><div class="gnum"><b>' + n + '</b><small>/100</small></div><div>' + stars(n) + '<div class="small muted">' + t('rvAvg', { n: l.filter(function (x) { return x.n != null; }).length, a: Math.floor(Day.secs(d, p) / 60) }) + '</div></div></div>') + (l.length ? '<ul class="rvl">' + l.map(function (x) {
+        var b = x.still || bars(x.m), s = []; if (x.tries > 1) s.push(t('rvTries', { n: x.tries })); if (x.n == null) s.push(t('rvPart')); if (x.better.length) s.push('<span class="ok-ink">' + t('rvBetter', { n: x.better.slice(0, 8).join(', ') }) + '</span>'); if (b.length) s.push(t('rvFix', { n: b.slice(0, 8).join(', ') + (b.length > 8 ? '…' : '') })); else if (x.n != null && (x.still || x.m.sum)) s.push(t('rvClean'));
+        return '<li><b>' + esc(names(x.k, x.m)) + '</b> ' + (x.n == null ? '' : x.n) + (x.tries > 1 && x.n > x.first ? ' <span class="ok-ink">+' + (x.n - x.first) + '</span>' : '') + '<small class="muted">' + s.join(' · ') + '</small></li>';
+      }).join('') + '</ul>' : '') + real +
         (r ? '<div class="rvai"><h4>' + t('rvAI') + '</h4>' + para('rvGood', r.good) + para('rvWork', r.fix) + para('rvNext', r.next) + (L(r.note) ? '<p class="rvn">' + esc(L(r.note)) + '</p>' : '') + (family ? para('rvPar', r.parent) : '') + '<p class="small muted">' + t('rvLimit') + '</p></div>' : d === Store.day() && (all.for || []).indexOf(who) >= 0 ? '<p class="small muted">' + t('rvSoon') + '</p>' : '');
     }
   };

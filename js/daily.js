@@ -15,7 +15,7 @@
     pill: function () { return '<button class="clock" id="clock" title="' + t('clock') + '"></button>'; }
   };
   function paint() {
-    var b = document.getElementById('clock'); if (!b) return; var s = Day.secs(), g = Day.goal().min, run = Clock.on || isPractising();
+    var b = document.getElementById('clock'); if (!b) return; var s = Day.secs(), g = Day.goal().min, run = Clock.on || isPractising() || Real.active();
     b.className = 'clock' + (run ? ' run' : '') + (s >= g * 60 ? ' full' : ''); b.setAttribute('aria-label', t(Clock.on ? 'clockStop' : 'clockStart'));
     b.innerHTML = '<i>' + (Clock.on ? '❚❚' : '▶') + '</i> <b>' + mm(s) + ':' + ('0' + s % 60).slice(-2) + '</b><span> / ' + t('min', { n: g }) + '</span>';
   }
@@ -23,8 +23,8 @@
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#clock')) Clock.set(!Clock.on); });
   ['pointerdown', 'keydown', 'scroll', 'midikey'].forEach(function (n) { addEventListener(n, function () { last = Date.now(); }, { passive: true, capture: true }); });
   setInterval(function () {
-    if (Clock.off) return; if (isPractising()) last = Date.now(); else if (Clock.on && Date.now() - last > 20 * 60000) Clock.set(false);
-    if ((Clock.on || isPractising()) && !document.hidden) { var was = Day.state(Store.day()); Day.tick(1); settle(); paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); }
+    if (Clock.off) return; var real = Real.active(); if (isPractising() || real) last = Date.now(); else if (Clock.on && Date.now() - last > 20 * 60000) Clock.set(false);
+    if (real || (Clock.on || isPractising()) && !document.hidden) { var was = Day.state(Store.day()); Day.tick(1); settle(); paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); }
   }, 1000);
 
   // until a learner has practised for a minute, the goal is the one of the course on screen
@@ -112,10 +112,10 @@
           (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">● ' + t('goRecord') + '</a> ' : '') + '<div class="row">' + MicPick.button('x') + (i.view === 'keyboard' ? Midi.button('x') : '') + '</div>' + '</div>' +
           posture(i) + '<h2>' + t('todayPlan') + '</h2>' + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + ': ' + esc(L(nx.d.title)) + '</a></p>' : '');
         var pb = $('#post'); if (pb) pb.ontoggle = function () { postOpen = pb.open; };
-        var rd = Review.score(P, day) != null ? day : Review.last(S.who), rh = rd ? Review.html(S.who, P, rd, function (k, m) { return (m && m.name) || names(k); }) : ''; if ($('#rv').dataset.h !== rh) { $('#rv').innerHTML = rh ? '<div class="card">' + rh + '</div>' : ''; $('#rv').dataset.h = rh; }
+        var rd = Review.score(P, day) != null || Day.reals() ? day : Review.last(S.who), rh = rd ? Review.html(S.who, P, rd, function (k, m) { return (m && m.name) || names(k); }) : ''; if ($('#rv').dataset.h !== rh) { $('#rv').innerHTML = rh ? '<div class="card">' + rh + '</div>' : ''; $('#rv').dataset.h = rh; }
         Notes.show($('#dp'), draw);
       }
-      draw(); var iv = setInterval(function () { if (!document.hidden && $('#dp') && (Clock.on || isPractising())) draw(); }, 10000); A.cleanup.push(function () { clearInterval(iv); });
+      draw(); var iv = setInterval(function () { if (!document.hidden && $('#dp') && (Clock.on || isPractising() || Real.active())) draw(); }, 10000), fresh = function () { if ($('#dp')) draw(); }; addEventListener('realrun', fresh); A.cleanup.push(function () { removeEventListener('realrun', fresh);  clearInterval(iv); });
       $('#ics').onclick = function () {
         var v = $('#rt').value || '21:00', d = Store.day().replace(/-/g, ''), z = function (x) { return x.replace(/([,;\\])/g, '\\$1'); }; S.remind = v; Store.settings();
         var goal = Day.goal(), end = new Date(2000, 0, 1, +v.slice(0, 2), +v.slice(3) + goal.min), hh = function (n) { return ('0' + n).slice(-2); }, dayRoll = end.getDate() > 1;

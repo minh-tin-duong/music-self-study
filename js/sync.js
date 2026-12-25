@@ -1,6 +1,7 @@
 /* Sync between the family's own devices. Progress and recordings go to one PRIVATE GitHub repository that the family owns,
    with a token that can open that repository only. Nothing is stored anywhere else, and this public app holds no key:
-   the token stays in this browser. Files there: progress.json, reviews.json, and takes/<learner>/<recording>. */
+   the token stays in this browser. Files there: progress.json, reviews.json, takes/<learner>/<recording> and
+   plays/<learner>/<id>.json (keys pressed on a connected piano). */
 (function () {
   'use strict';
   var API = 'https://api.github.com', FILE = 'progress.json', busy = null, timer = null, due = 0, dirty = false, etag = '', lastPush = 0, KEEP = 180;
@@ -64,7 +65,20 @@
           else if (!m.del && !m.up && mine && m.at > Date.now() - 30 * 864e5 && mine.blob.size < 40e6) jobs.push(function () { return mine.blob.arrayBuffer().then(function (b) { return call(at(path(who, id, m)), { method: 'PUT', slow: 1, body: { message: 'recording', content: b64(b) } }); }).catch(function (e) { if (!e.clash) throw e; }).then(function () { m.up = 1; m.t = Date.now(); dirty = true; Store.progress(true); if (Sync.onstate) Sync.onstate(); }); });
         });
       });
-      return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { if (freed || cfg.n > 300) return compact(); });
+      return Plays.all().then(function (l) { keyJobs(l, jobs, old); }).then(function () { return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()); }).then(function () { if (freed || cfg.n > 300) return compact(); });
+    });
+  }
+  // keys played on a connected piano: sent once each part is finished
+  function kpath(who, id) { return '/contents/plays/' + who + '/' + id + '.json'; }
+  function keyJobs(l, jobs, old) {
+    Object.keys(Family.profiles).forEach(function (who) {
+      var ps = (Family.profiles[who].data || {}).plays || {};
+      Object.keys(ps).forEach(function (id) {
+        var m = ps[id], mine = l.filter(function (x) { return x.rid === id && x.done; })[0]; function ok(up) { m.up = up; m.t = Date.now(); dirty = true; Store.progress(true); }
+        if (!m.del && m.at < old) { m.del = true; delete m.runs; m.t = Date.now(); dirty = true; }
+        if (m.del && m.up) jobs.push(function () { return call(at(kpath(who, id))).then(function (f) { return call(at(kpath(who, id)), { method: 'DELETE', body: { message: 'remove', sha: f.sha } }); }).catch(function (e) { if (!e.gone) throw e; }).then(function () { ok(0); }); });
+        else if (!m.del && !m.up && mine) jobs.push(function () { return call(at(kpath(who, id)), { method: 'PUT', slow: 1, body: { message: 'keys', content: b64(new TextEncoder().encode(JSON.stringify({ v: 1, at: mine.at, n: mine.n }))) } }).catch(function (e) { if (!e.clash) throw e; }).then(function () { ok(1); }); });
+      });
     });
   }
   // git keeps old versions; start the history again so that deleted recordings and old copies do not pile up
@@ -95,6 +109,8 @@
     off: function () { cfg = {}; etag = rvTag = ''; rvAt = 0; Review.clear(); saveCfg(); },
     // the sound of a recording: from this device if it was made here, else from the private repository
     sound: function (who, id) { return Takes.all().then(function (l) { var x = l.filter(function (z) { return z.rid === id; })[0], m = Family.profiles[who].data.takes[id]; if (x) return x.blob; if (!cfg.token || !m.up) throw { gone: 1 }; return call(at(path(who, id, m)), { raw: 1, slow: 1 }).then(function (b) { return new Blob([b], { type: m.type }); }); }); },
+    // the keys of one part: {n: flat list}, from this device or the private repository
+    keys: function (who, id) { return Plays.all().then(function (l) { var x = l.filter(function (z) { return z.rid === id; })[0], m = Family.profiles[who].data.plays[id]; if (x) return x; if (!cfg.token || !m.up) throw { gone: 1 }; return call(at(kpath(who, id)), { raw: 1, slow: 1 }).then(function (b) { return b.text(); }).then(JSON.parse); }); },
     invite: function () { return location.origin + location.pathname + '#/join/' + btoa(JSON.stringify([cfg.token, cfg.repo])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
     readInvite: function (s) { try { var x = JSON.parse(atob(s.replace(/^.*#\/join\//, '').trim().replace(/-/g, '+').replace(/_/g, '/'))); return x.length === 2 ? x : null; } catch (e) { return null; } }
   };
