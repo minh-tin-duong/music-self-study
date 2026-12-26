@@ -27,7 +27,7 @@
 
   window.Practice = function (host, ex, inst, o) {
     o = o || {};
-    var opts = { speed: 1, from: 0, to: ex.bars - 1, loop: false, click: false, trainer: false, sound: ex.chords ? 'backing' : 'all' }, draw, self = this;
+    var opts = { speed: 1, from: 0, to: ex.bars - 1, loop: false, click: false, trainer: false, feel: S.feel !== false, sound: ex.chords ? 'backing' : 'all' }, draw, self = this;
     var staff = S.staff !== false, names = S.names !== false, wait = null, mic = null, rec = null, showOpts = false, curKey = '', told = false, flashT = null;
     var maxFret = 4; ex.events.forEach(function (e) { e.notes.forEach(function (n) { if (n.fret > maxFret) maxFret = n.fret; }); });
     var range = ex.range || ex.events.reduce(function (r, e) { e.notes.forEach(function (n) { r = [Math.min(r[0], n.midi), Math.max(r[1], n.midi)]; }); return r; }, [127, 0]);
@@ -52,7 +52,7 @@
       pm('tg') +
       (ex.chords ? '<label class="barsel">' + t('sound') + ' <select data-snd><option value="backing">' + t('sBack') + '</option><option value="all">' + t('sAll') + '</option><option value="none">' + t('sNone') + '</option></select></label>' : '') +
       '<span class="tg">' + btn('own', 'pace', 'ownPace', 'paceS') + btn('recb', 'rec', 'recGrade', 'recS') + '</span>' + (o.big ? '' : MicPick.button('ghost') + (inst.view === 'keyboard' ? Midi.button('ghost') : '')) + btn('ghost more', 'more', 'options', 'optS') + '</div>' +
-      '<div class="opts" hidden>' + (o.big ? pm('') : '') + opt('loop') + (ex.way ? '<span class="pdl">' + opt('reps', opts.reps) + '<small class="muted">' + t('rpOrder', { o: Music.order(ex) }) + '</small></span>' : '') + opt('trainer') + opt('click') + (two ? '<span class="barsel">' + t('hdPick') + ' <select data-hand><option value="">' + t('hdBoth') + '</option><option value="R">' + t('hdR') + '</option><option value="L">' + t('hdL') + '</option></select></span>' : '') + (foot ? '<span class="pdl">' + opt('pedal', opts.pedal) + '<small class="muted">' + t((ex.peds || []).length ? 'pdPrint' : 'pdAuto') + '</small></span>' : '') + (ex.osmd ? '<span class="barsel">' + t('size') + ' <button class="btn icon" data-z="-.1" aria-label="' + t('smaller') + '">−</button><button class="btn icon" data-z=".1" aria-label="' + t('larger') + '">+</button></span>' : opt('names', names)) + (o.big && ex.view !== 'none' ? opt(inst.view === 'keyboard' ? 'kbd' : 'fbd', S.kbd !== false) : '') + (!ex.osmd && inst.view === 'fretboard' ? opt('staff', staff) : '') +
+      '<div class="opts" hidden>' + (o.big ? pm('') : '') + opt('loop') + (ex.way ? '<span class="pdl">' + opt('reps', opts.reps) + '<small class="muted">' + t('rpOrder', { o: Music.order(ex) }) + '</small></span>' : '') + opt('trainer') + opt('click') + (two ? '<span class="barsel">' + t('hdPick') + ' <select data-hand><option value="">' + t('hdBoth') + '</option><option value="R">' + t('hdR') + '</option><option value="L">' + t('hdL') + '</option></select></span>' : '') + (foot ? '<span class="pdl">' + opt('pedal', opts.pedal) + '<small class="muted">' + t((ex.peds || []).length ? 'pdPrint' : 'pdAuto') + '</small></span>' : '') + (ex.osmd ? '<span class="pdl">' + opt('feel', opts.feel) + '<small class="muted">' + t('feelS') + '</small></span>' : '') + (ex.osmd ? '<span class="barsel">' + t('size') + ' <button class="btn icon" data-z="-.1" aria-label="' + t('smaller') + '">−</button><button class="btn icon" data-z=".1" aria-label="' + t('larger') + '">+</button></span>' : opt('names', names)) + (o.big && ex.view !== 'none' ? opt(inst.view === 'keyboard' ? 'kbd' : 'fbd', S.kbd !== false) : '') + (!ex.osmd && inst.view === 'fretboard' ? opt('staff', staff) : '') +
       (ex.bars > 1 ? '<span class="barsel">' + t('bars') + ' <select data-b="from" aria-label="' + t('bars') + '">' + bars + '</select> ' + t('to') + ' <select data-b="to" aria-label="' + t('to') + '">' + bars + '</select></span>' : '') +
       (ex.audio ? '<a class="small" href="content/' + inst.id + '/' + esc(ex.audio) + '" download>' + t('mp3') + '</a>' : '') + (o.big ? '<span class="row nomt">' + MicPick.button('') + '<button class="btn" data-down>' + t('recs') + '</button></span>' : '') + '<p class="muted small">' + t('trainerTip') + '. ' + t('tapNote') + '</p></div></div>' + (ex.credit ? '<p class="credit small muted">' + (ex.way ? t('rpOrder', { o: Music.order(ex) }) + ' ' : '') + (ex.where ? esc(ex.where) + ' ' : '') + esc(L(ex.credit)) + (ex.licenseUrl ? ' <a target="_blank" rel="license noopener" href="' + esc(ex.licenseUrl) + '">' + esc(ex.license) + '</a>' : '') + (ex.lib || ex.libraryId ? ' <a href="#/' + inst.id + '/play/' + esc(ex.lib || ex.libraryId) + '">' + t('wholeP') + '</a>' : '') + '</p>' : '') + '<div class="result" aria-live="polite"></div><div class="takes"></div>';
     var $ = function (q) { return host.querySelector(q); }, sheet = $('.sheet'), instEl = $('.inst'), status = $('.status'), playB = $('.play'), pianoB = $('.pianob'), ownB = $('.own'), recB = $('.recb'), outs = host.querySelectorAll('output'), result = $('.result'), marks = null;
@@ -117,7 +117,7 @@
       clearTimeout(restT); if (!edge.length || touching) return; var k = first(), y = edge[k] || 0; if (goal != null) { y = goal; goal = null; }
       if (Math.abs(sheet.scrollTop - y) > 1.5) { sheet.scrollTo({ top: y, behavior: 'smooth' }); restT = setTimeout(function () { sheet.scrollTop = y; cover(); }, 700); return; } cover();
     }
-    function cover() { var k = first(), m = lastFrom(k), h = sheet.clientHeight - (edge[m + 1] - edge[k]); under.style.height = m + 2 < edge.length && h > 1 ? h + 'px' : '0'; under.classList.add('on'); }
+    function cover() { var k = first(), m = lastFrom(k), h = sheet.clientHeight - (edge[m + 1] - edge[k]); under.style.height = m + 2 < edge.length && h > 1 ? h + 'px' : '0'; under.classList.add('on'); under.classList.toggle('peek', h > .27 * sheet.clientHeight); }
     function turn(k) { k = Math.min(k, edge.last || 0); under.classList.remove('on'); sheet.scrollTo({ top: edge[k], behavior: 'smooth' }); clearTimeout(restT); goal = edge[k]; restT = setTimeout(rest, 450); }
     // while playing: the next line is always in view; the page turns when the last visible line begins
     function reach(k) { var a = first(), z = lastFrom(a); if (goal != null) { a = edge.indexOf(goal); if (a < 0) a = first(); z = lastFrom(a); } if (k < a || k > z || k === z && z > a && a < (edge.last || 0)) turn(k); }
@@ -283,12 +283,12 @@
     // from a chosen note the music starts at once; the count-in stays for playing along with the click
     function atPlace() { if (opts.start != null && !opts.click) opts.now = true; }
     function again() { var p = opts.piano; player.stop(); if (p) pianoB.onclick(); else play(); }
-    playB.onclick = function () { opts.hand = hands; play(); };
+    playB.onclick = function () { opts.hand = hands; opts.steady = false; play(); };
     if ($('[data-hand]')) $('[data-hand]').onchange = function () { hands = opts.hand = this.value || null; range_(); curKey = ''; if (player.playing) again(); else if (wait) endWait(); else if (litAt != null) light(litAt); };
     // the connected piano plays the sheet; without one, the button leads to the connection panel
     if (pianoB) pianoB.onclick = function () {
       if (rec || locked) return; if (player.playing) return player.stop(); if (!Midi.ready()) return Midi.open(Midi.can ? '' : 'spk'); if (!Midi.sends()) { status.textContent = t('poNo'); return; }
-      endWait(); claim(); sheet._l = null; opts.hand = hands; opts.piano = true; face(pianoB, 'stop', 'stop'); Out.start(function () { player.stop(); status.textContent = t('poLost'); }, !!hands); atPlace(); host.classList.add('going'); player.start();
+      endWait(); claim(); sheet._l = null; opts.hand = hands; opts.piano = true; opts.steady = !!hands; face(pianoB, 'stop', 'stop'); Out.start(function () { player.stop(); status.textContent = t('poLost'); }, !!hands); atPlace(); host.classList.add('going'); player.start();
     };
     // a few words about what just began; they go by themselves
     function flash(x, ms) { status.innerHTML = '<span class="flash">' + x + '</span>'; clearTimeout(flashT); flashT = setTimeout(function () { var f = status.querySelector('.flash'); if (f) f.remove(); }, ms || 1600); }
@@ -301,7 +301,7 @@
         if (k === 'kbd' || k === 'fbd') { S.kbd = c.checked; Store.settings(); host.classList.toggle('nokbd', !c.checked); showInst([]); return; }
         if (k === 'names' || k === 'staff') { S[k] = c.checked; names = S.names !== false; staff = S.staff !== false; Store.settings(); engrave(); return; }
         opts[k] = c.checked; if (k === 'trainer' && c.checked) { opts.loop = true; $('[data-o=loop]').checked = true; if (opts.speed >= 1) { opts.speed = .6; speed(); player.setTempo(); } }
-        if (k === 'reps') { S.reps = c.checked; Store.settings(); } if (k === 'pedal') { S.pedal = S.pedal || {}; S.pedal[pk] = c.checked ? 1 : 0; Store.settings(); } if (k === 'loop' || k === 'trainer') { loopUi(); showPick(); if (k === 'loop' && o.big && !part()) { S.loop = opts.loop; Store.settings(); } } if (player.playing && k !== 'click') again();
+        if (k === 'reps' || k === 'feel') { S[k] = c.checked; Store.settings(); } if (k === 'pedal') { S.pedal = S.pedal || {}; S.pedal[pk] = c.checked ? 1 : 0; Store.settings(); } if (k === 'loop' || k === 'trainer') { loopUi(); showPick(); if (k === 'loop' && o.big && !part()) { S.loop = opts.loop; Store.settings(); } } if (player.playing && (k !== 'click' || ex.osmd && opts.feel)) again();
       };
     });
     host.querySelectorAll('[data-b]').forEach(function (s) {
