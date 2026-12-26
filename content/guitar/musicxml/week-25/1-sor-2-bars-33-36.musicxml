@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="3.1">
+<work><work-title>Sor, Op. 60 No. 2, bars 33 to 36</work-title></work>
+<identification><creator type="composer">Fernando Sor</creator><rights>Lesson, Op. 60 No. 2: Fernando Sor. Typeset by Fabrice De Volder for the Mutopia Project (Mutopia-2006/02/10-667). Licensed under CC BY-SA 4.0. MusicXML conversion made for Music Self-Study.</rights><encoding><software>Converted from the LilyPond source for Music Self-Study</software></encoding></identification>
+<part-list>
+<score-part id="P1"><part-name>Guitar</part-name></score-part>
+</part-list>
+<part id="P1">
+<measure number="33">
+<attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef number="1"><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes>
+<note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>a</text></lyric></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret><fingering>4</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>1</fret><fingering>1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
+</measure>
+<measure number="34">
+<note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
+<note><pitch><step>G</step><alter>1</alter><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><accidental>sharp</accidental><notations><technical><string>3</string><fret>1</fret><fingering>1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
+<note><pitch><step>A</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>2</fret><fingering>2</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
+</measure>
+<measure number="35">
+<note><pitch><step>F</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>1</fret><fingering>1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>a</text></lyric></note>
+<note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret><fingering print-object="no">4</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
+</measure>
+<measure number="36">
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>1</fret><fingering print-object="no">1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
+<note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
+<barline location="right"><bar-style>light-heavy</bar-style></barline></measure>
+</part>
+</score-partwise>
