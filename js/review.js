@@ -29,7 +29,7 @@
   function score(p, d) { var l = pieces(p, d).filter(function (x) { return x.n != null; }); return l.length ? Math.round(l.reduce(function (s, x) { return s + x.n; }, 0) / l.length) : null; }
   function bars(m) { return m.sum ? (m.sum.bars || []).map(function (b) { return b[0]; }).sort(function (a, b) { return a - b; }) : []; }
   function stars(n) { var k = n >= 90 ? 3 : n >= 75 ? 2 : n >= 60 ? 1 : 0; return '<span class="stars" aria-hidden="true">' + [1, 2, 3].map(function (x) { return '<i' + (x <= k ? ' class="on"' : '') + '>★</i>'; }).join('') + '</span>'; }
-  function get(who, d) { var r = (((all.profiles || {})[who] || {})[d]); return r && typeof r === 'object' ? r : null; }
+  function get(who, d) { var r = (((all.profiles || {})[who] || {})[d]); return r && typeof r === 'object' && !(r.t && Store.past(who, r.t)) ? r : null; }
   function para(k, o) { var x = L(o); if (k === 'rvNext') { x = x.replace(/^(tomorrow|ngày mai|mai)[,:]?\s+/i, ''); x = x.charAt(0).toUpperCase() + x.slice(1); } return x ? '<p><b>' + t(k) + '</b> ' + esc(x) + '</p>' : ''; }
   function nice(d) { return new Date(d + 'T12:00').toLocaleDateString(S.lang === 'vi' ? 'vi' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }); }
   function avg(n, a) { return t(n === 1 ? 'rvAvg1' : 'rvAvg', { n: n }) + ' · ' + t('rvMin', { a: a }); }
@@ -43,7 +43,7 @@
     last: function (who) { for (var k = 0; k > -3; k--) if (get(who, Store.addDays(k))) return Store.addDays(k); return ''; },
     // the newest weekly summary, for ten days; for the family only
     week: function (who) {
-      var w = (all.weeks || {})[who] || {}, d = Object.keys(w).sort().pop(), r = d && w[d]; if (!r || d < Store.addDays(-10)) return '';
+      var w = (all.weeks || {})[who] || {}, d = Object.keys(w).sort().pop(), r = d && w[d]; if (!r || d < Store.addDays(-10) || r.t && Store.past(who, r.t)) return '';
       return '<div class="card" id="wk"><h3>' + t('rwT') + '</h3><p class="small muted">' + t('rwTo', { d: esc(nice(d)) }) + '</p>' + para('rwSum', r.sum) + para('rwTrend', r.trend) + para('rwWeak', r.weak) + para('rwFocus', r.focus) + para('rwIdea', r.idea) + '</div>';
     },
     // one day: the grade, a line per piece, then the review; "family" adds the line written for the parent

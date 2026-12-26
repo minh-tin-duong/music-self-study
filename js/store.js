@@ -19,18 +19,39 @@
      start {course: {week, t}}   plan {day: {course: {items, t}}} */
   /* takes {id: {key, at, secs, score, type, ext, from, a, b, up, del, t}}   sum (Coach.facts) says what was heard, for the day's summary; notes {id: {kind, text, by, at, take, mark, seen, t}}: from the family
      focus {"guitar/<piece>": {a, b, kind, speed, ok, tries, t}}: bars still to repair; {"guitar": {w, s, ok, t}}: a session to repeat; {"boss/guitar/<monday>": {id, won, t}}
-     events {<event id>: {on, steps, pieces, status, result, t}}   plays: see js/real.js; mic 1 = heard through the microphone */
-  var PARTS = ['set', 'done', 'checks', 'log', 'grades', 'review', 'start', 'plan', 'takes', 'notes', 'focus', 'events', 'plays'];
+     events {<event id>: {on, steps, pieces, status, result, t}}   plays: see js/real.js; mic 1 = heard through the microphone
+     zero {all: {t, d}}: the learner began again from zero at that moment, on day d, see since() */
+  var PARTS = ['set', 'done', 'checks', 'log', 'grades', 'review', 'start', 'plan', 'takes', 'notes', 'focus', 'events', 'plays', 'zero'];
   function blank() { var o = {}; PARTS.forEach(function (k) { o[k] = {}; }); return o; }
   function fill(o) { var b = blank(); PARTS.forEach(function (k) { if (o && o[k] && typeof o[k] === 'object') b[k] = o[k]; }); for (var k in o || {}) if (!(k in b) && o[k] && typeof o[k] === 'object') b[k] = o[k]; return b; }
   function newer(a, b) { return !a ? b : !b ? a : (b.t || 0) > (a.t || 0) ? b : a; }
   function union(a, b, f) { var o = {}, k; a = a || {}; b = b || {}; for (k in a) o[k] = k in b ? f(a[k], b[k]) : a[k]; for (k in b) if (!(k in o)) o[k] = b[k]; return o; }
   var max = Math.max;
+  /* A learner who begins again from zero: everything older is left out wherever it turns up, also when a device that was away for long, or that still
+     runs an older version of the app, brings it back. What has a time is judged by its time. The practice log of that very day counts only with the
+     mark z, which this device gives to what it writes down after the new beginning. Goals, name, own sheets, competitions and messages stay. */
+  function zero(p) { var z = p && p.zero && p.zero.all; return z && z.t ? z : null; }
+  function sealed(f) { Object.keys(f.profiles).forEach(function (id) { var p = f.profiles[id].data, z = zero(p), l = z && p.log && p.log[z.d]; if (l) l.z = z.t; }); }
+  function since(p, z) {
+    if (!z) return p; var o = {}, k; for (k in p) o[k] = p[k];
+    function only(k, f) { var r = {}; Object.keys(p[k] || {}).forEach(function (i) { if (f(p[k][i], i)) r[i] = p[k][i]; }); o[k] = r; }
+    ['done', 'checks', 'review', 'start', 'focus'].forEach(function (k) { only(k, function (x) { return (x.t || 0) > z.t; }); });
+    ['takes', 'plays'].forEach(function (k) { only(k, function (x) { return x.at > z.t; }); }); only('notes', function (x) { return !x.take || x.at > z.t; });
+    only('log', function (x, d) { return d > z.d || d === z.d && x.z === z.t; });
+    only('plan', function (x, d) { return d > z.d || d === z.d && Object.keys(x).some(function (c) { return x[c].t > z.t; }); });
+    only('grades', function (g) { return (g.t || 0) > z.t; });
+    Object.keys(o.grades).forEach(function (k) {
+      var g = o.grades[k], h = (g.h || []).filter(function (x) { return x[0] > z.t; }); if (h.length === (g.h || []).length) return; if (!h.length) { delete o.grades[k]; return; }
+      o.grades[k] = Object.assign({}, g, { best: max.apply(null, h.map(function (x) { return x[1]; })), last: h[h.length - 1][1], n: {}, h: h });
+    });
+    return o;
+  }
   function mergeP(a, b) {
-    a = fill(a); b = fill(b);
+    a = fill(a); b = fill(b); var zs = union(a.zero, b.zero, newer), z = zero({ zero: zs }); a = since(a, z); b = since(b, z);
     var o = {
+      zero: zs,
       set: newer(Object.keys(a.set).length ? a.set : null, Object.keys(b.set).length ? b.set : null) || {}, done: union(a.done, b.done, newer), checks: union(a.checks, b.checks, newer), review: union(a.review, b.review, newer), start: union(a.start, b.start, newer), takes: union(a.takes, b.takes, newer), notes: union(a.notes, b.notes, newer), focus: union(a.focus, b.focus, newer), events: union(a.events, b.events, newer), plays: union(a.plays, b.plays, newer),
-      log: union(a.log, b.log, function (x, y) { var o = { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; if (x.p || y.p) o.p = union(x.p, y.p, max); if (x.g || y.g) o.g = !x.g || y.g && (y.g[0] > x.g[0] || y.g[0] === x.g[0] && y.g[1] > x.g[1]) ? y.g : x.g; return o; }),
+      log: union(a.log, b.log, function (x, y) { var o = { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; if (x.p || y.p) o.p = union(x.p, y.p, max); if (x.g || y.g) o.g = !x.g || y.g && (y.g[0] > x.g[0] || y.g[0] === x.g[0] && y.g[1] > x.g[1]) ? y.g : x.g; if (x.z || y.z) o.z = max(x.z || 0, y.z || 0); return o; }),
       // v: the rule of js/grade.js the grades were worked out by; two rules are never mixed, the newer one stays
       grades: union(a.grades, b.grades, function (x, y) {
         var n = newer(x, y), h = {}, vx = x.v || 0, vy = y.v || 0, l = vx === vy ? [x, y] : [vx > vy ? x : y]; if (l.length < 2) n = l[0]; l.forEach(function (g) { (g.h || []).forEach(function (z) { h[z[0]] = z; }); });
@@ -57,6 +78,7 @@
     if (old) Object.keys(old.done || {}).forEach(function (k) { d0.done[k] = { d: old.done[k], t: 1 }; });
     F.profiles[id0] = { name: '', t: 0, c: Date.now(), data: d0 }; S.who = id0;
   }
+  Object.keys(F.profiles).forEach(function (id) { var x = F.profiles[id]; x.data = since(fill(x.data), zero(x.data)); });
   // in the order they were added (c), so that "Learner 1" stays Learner 1; learners from before c existed come first
   function live() { return Object.keys(F.profiles).filter(function (k) { return !F.profiles[k].del; }).sort(function (a, b) { return (F.profiles[a].c || 0) - (F.profiles[b].c || 0) || (a < b ? -1 : 1); }); }
   function pick(id) {
@@ -73,9 +95,10 @@
   // another tab may have saved in the meantime: join with it instead of writing over it
   var saveT, mineRaw = localStorage.getItem('study.family');
   function saveF() {
-    var raw = null; try { raw = localStorage.getItem('study.family'); if (raw && raw !== mineRaw) { var o = JSON.parse(raw); if (o && o.profiles) adopt(mergeF(F, o)); } } catch (e) { console.warn(e); }
+    sealed(F); var raw = null; try { raw = localStorage.getItem('study.family'); if (raw && raw !== mineRaw) { var o = JSON.parse(raw); if (o && o.profiles) adopt(mergeF(F, o)); } } catch (e) { console.warn(e); }
     mineRaw = save('study.family', F) || mineRaw;
   }
+  var stale = {}; function zeros() { return Object.keys(F.profiles).map(function (id) { var z = zero(F.profiles[id].data); return z ? id + z.t : ''; }).join(); }
   window.Store = {
     settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', S.theme); document.documentElement.lang = S.lang; },
     // save soon; tell sync unless only the clock moved
@@ -85,7 +108,18 @@
     name: function (id) { return F.profiles[id].name || t('learner') + ' ' + (live().indexOf(id) + 1); },
     add: function (name) { var id = rid(); F.profiles[id] = { name: name || '', t: Date.now(), c: Date.now(), data: blank() }; pick(id); Store.now(); Store.progress(); return id; },
     remove: function (id) { F.profiles[id] = { name: '', t: Date.now(), del: true, data: blank() }; if (S.who === id) pick(); Store.now(); Store.progress(); },
-    absorb: function (remote) { var before = canon(F); adopt(mergeF(F, remote)); Store.now(); return canon(F) !== before; },
+    absorb: function (remote) {
+      sealed(F); var before = canon(F), zs = zeros(), m = mergeF(F, remote);
+      // files that belong to what is left out: js/sync.js removes them
+      Object.keys(remote.profiles).forEach(function (id) { var z = zero(m.profiles[id].data), d = remote.profiles[id].data || {}; if (z) ['takes', 'plays'].forEach(function (k) { Object.keys(d[k] || {}).forEach(function (i) { var x = d[k][i]; if (x.up && !(x.at > z.t)) stale[k + id + i] = { who: id, id: i, m: k === 'takes' ? x : null }; }); }); });
+      adopt(m); Store.now(); if (zeros() !== zs) Store.sweep(); return canon(F) !== before;
+    },
+    // was this made before the learner began again from zero?
+    past: function (who, at) { var z = F.profiles[who] && zero(F.profiles[who].data); return !!z && !(at > z.t); }, stale: stale,
+    // recordings and piano playing on this device that are older than the new beginning
+    sweep: function () {
+      var n = 0; return Promise.all([Takes, Plays].map(function (db) { return db.all().then(function (l) { return Promise.all(l.map(function (x) { if (Store.past(x.who || S.who, x.at)) { n++; return db.del(x.id); } })); }); })).then(function () { if (n && Sync.onnews) Sync.onnews(); return n; }).catch(function (e) { console.warn(e); });
+    },
     day: function (d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); },
     addDays: function (n, from) { var d = from ? new Date(from + 'T12:00') : new Date(); d.setDate(d.getDate() + n); return Store.day(d); }
   };
@@ -185,7 +219,7 @@
         if (!all) return Takes.mine().then(function (l) { var x = l.pop(); if (!x || !x.rid || x.score != null || x.none || P.takes[x.rid] || Date.now() - x.at > 864e5) return null; Takes.share(x); return x; });
         meta = all[keys.indexOf('meta')]; now = all[keys.indexOf('now')]; l = all.filter(function (x, k) { return typeof keys[k] === 'number'; });
         if (Date.now() - Math.max(meta ? meta.beat : 0, now ? now.beat : 0) < 10000) return new Promise(function (ok) { setTimeout(function () { ok(Draft.rescue()); }, 11000); });
-        if (!meta || !now || now.from == null || now.secs - now.from < 3 || !l.length) { wipe(n); return null; }
+        if (!meta || !now || now.from == null || now.secs - now.from < 3 || !l.length || Store.past(live().indexOf(meta.who) >= 0 ? meta.who : S.who, meta.at)) { wipe(n); return null; }
         // already among the recordings: only the copy was left behind
         return Takes.all().then(function (saved) { if (meta.rid && saved.some(function (x) { return x.rid === meta.rid; })) { wipe(n); return null; }
         var from = now.keys && now.keys.length ? Math.max(0, now.keys[0][0] - .25) : now.from, x = { rid: meta.rid || Store.rid(), who: live().indexOf(meta.who) >= 0 ? meta.who : S.who, name: meta.name, key: meta.key, title: meta.title, at: meta.at, secs: Math.round(now.secs - from), from: Math.max(0, from - .25), a: meta.a, b: meta.b, blob: new Blob(l, { type: meta.type }) };
@@ -201,5 +235,6 @@
   };
   Takes.unshare = function (rid) { var m = P.takes[rid]; if (m && !m.del) { m.del = true; m.t = Date.now(); Store.progress(true); if (window.Sync) Sync.changed(true); } };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  setTimeout(Store.sweep, 1500);
   addEventListener('pagehide', Store.now); document.addEventListener('visibilitychange', function () { if (document.hidden) Store.now(); });
 })();

@@ -44,7 +44,7 @@
   function keep(c, done) { c.saved = c.n.length; c.kept = Date.now(); return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), p: c.p, l: c.l = Midi.lag() || c.l, ms: c.ms, seen: c.seen, runs: c.runs, free: c.free, counted: c.counted, mic: c.mic, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
   // the short account the family sees; full detail only for the best whole run of a piece, or the last one if there is none
   function tell(c) {
-    var D = (Family.profiles[c.who] || {}).data; if (!D) return; var l = c.n[c.n.length - 1], best = {}; if (!l) return;
+    var D = (Family.profiles[c.who] || {}).data; if (!D || Store.past(c.who, c.at)) return; var l = c.n[c.n.length - 1], best = {}; if (!l) return;
     c.runs.forEach(function (r) { var b = best[r.k]; if (!b || r.w > b.w || r.w === b.w && (r.w ? r.n >= b.n : true)) best[r.k] = r; });
     D.plays = D.plays || {}; c.old = D.plays[c.rid]; D.plays[c.rid] = { at: c.at, len: Math.round((l[0] + l[1]) / 1000), secs: Math.round(c.ms / 1000), runs: c.runs.map(function (r) { var o = Object.assign({}, r); if (best[r.k] !== r) delete o.sum; return o; }), t: Date.now() }; if (c.free && c.free.length) { var had = ((c.old || {}).free || []); D.plays[c.rid].free = c.free.map(function (f) { var h = had.filter(function (x) { return x.name && Math.abs(x.o - f.o) < 5; })[0]; return h && !f.name ? Object.assign({}, f, { name: h.name }) : f; }); } if (c.mic) D.plays[c.rid].mic = 1;
     if (c.ms >= 60000 && !c.counted) { c.counted = 1; Day.recorded(null, Store.day(new Date(c.at)), D); }
@@ -325,7 +325,7 @@
   function mend() {
     var now = Date.now(); return Plays.all().then(function (l) {
       var real = {}; return l.reduce(function (p, x) {
-        var D = (Family.profiles[x.who] || {}).data, m = D && D.plays && D.plays[x.rid], c = { rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), p: x.p, l: x.l, ms: x.ms, seen: x.seen, runs: x.runs || [], free: x.free, counted: x.counted, mic: x.mic }; if (!D || Family.profiles[x.who].del) return p;
+        var D = (Family.profiles[x.who] || {}).data, m = D && D.plays && D.plays[x.rid], c = { rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), p: x.p, l: x.l, ms: x.ms, seen: x.seen, runs: x.runs || [], free: x.free, counted: x.counted, mic: x.mic }; if (!D || Family.profiles[x.who].del || Store.past(x.who, x.at)) return p;
         var k = x.who + ' ' + Store.day(new Date(x.at)); if (!m || !m.del) real[k] = (real[k] || 0) + x.ms;
         if (x.done) { if (x.at < now - 30 * 864e5 && m && (m.up || m.del)) Plays.del(x.id); else if (!m) tell(c); return p; }
         return cur && cur.rid === x.rid || x.t > now - 90000 ? p : p.then(function () { return finish(c); });

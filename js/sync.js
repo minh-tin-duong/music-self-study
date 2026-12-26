@@ -59,6 +59,8 @@
   function takes() {
     return Takes.all().then(function (all) {
       var jobs = [], old = Date.now() - KEEP * 864e5, freed = false;
+      // files from before a learner began again from zero, named by a device that did not know of it yet
+      Object.keys(Store.stale).forEach(function (k) { var x = Store.stale[k]; jobs.push(function () { return (x.m ? rub(path(x.who, x.id, x.m)).then(function () { if (x.m.k) return rub(tpath(x.who, x.id)); }) : rub(kpath(x.who, x.id))).then(function () { delete Store.stale[k]; freed = true; }); }); });
       Object.keys(Family.profiles).forEach(function (who) {
         var ts = (Family.profiles[who].data || {}).takes || {};
         Object.keys(ts).forEach(function (id) {

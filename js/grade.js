@@ -329,6 +329,10 @@
     // of them went beyond some bars, only those bars were practiced: the rest of the piece was not played badly, it was not played
     all.forEach(pick); if (once && (!best || worth(once) > worth(best))) { once.r.tries = 1; return once; }
     if (!best || (all.length < 2 || best.at[0] > lo || best.at[1] < hi) && (!done(best) || best.r.score < 95 && p.length < 1.5 * cuts.N)) { var f = full(); if (n < .5 * p.length || f.a >= lo && f.b <= hi) pick(f); else if (!best) return few || f; }
+    // a bar that repeats one chord fits by chance somewhere in almost any playing: a part has to explain a good share of the keys,
+    // with its repeats or together with other parts that went well. Else everything that was pressed is graded
+    function fair(x) { var q = 0, g = 0; cuts.forEach(function (c) { if (c.lo > x.a - 2 && c.hi < x.b + 2) q += c.n; }); all.forEach(function (y) { if (y.r.score >= 50) g += y.r.right; }); return q >= (x.a === x.b ? .75 : .5) * p.length || g >= .5 * p.length; }
+    if (all.indexOf(best) >= 0 && !done(best) && !fair(best)) best = full();
     if (all.indexOf(best) >= 0) best.r.tries = all.filter(function (x) { return Math.abs(x.a - best.a) < 2 && Math.abs(x.b - best.b) < 2; }).length; return best;
   }
   window.Grade = { V: 3, part: part, tail: tail, settle: settle, tries: tries, align: align, clear: clear,
