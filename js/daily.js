@@ -69,7 +69,7 @@
   }
   function dayText(p, d, names) {
     var st = Day.state(d, p), l = (p.log[d] || {}).i || {}, g = dayGrades(p, d);
-    return '<b>' + esc(nice(d)) + '</b>: ' + t('st_' + st) + '. ' + t('minOf', { a: mm(Day.secs(d, p)), b: Day.goal(p).min }) + '. ' + (Day.recs(d, p) ? t('recMade') : l.norec ? t('noRecNeeded') : t('recNone')) + (g.length ? '<br>' + g.map(function (x) { return esc(names(x.k)) + ' <b>' + x.n + '</b>'; }).join(' · ') : '');
+    return '<b>' + esc(nice(d)) + '</b>: ' + t('st_' + st) + '. ' + t('minOf', { a: mm(Day.secs(d, p)), b: Day.goal(p).min }) + '. ' + (Day.recs(d, p) ? t('recMade') : l.norec ? t('noRecNeeded') : t('recNone')) + (g.length ? '<br>' + g.reduce(function (o, x) { var y = o.filter(function (z) { return z.k === x.k; })[0]; if (y) y.n.push(x.n); else o.push({ k: x.k, n: [x.n] }); return o; }, []).map(function (x) { return esc(names(x.k)) + ' <b>' + x.n.join(', ') + '</b>'; }).join(' · ') : '');
   }
   window.Calendar = {
     text: dayText, grades: dayGrades,
