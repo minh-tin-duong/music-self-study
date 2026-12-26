@@ -91,20 +91,26 @@
     var weak = Object.keys(bars).map(Number).filter(function (b) { return bars[b].ok / bars[b].n < .8; }).sort(function (a, b) { return bars[a].ok / bars[a].n - bars[b].ok / bars[b].n || a - b; }).slice(0, 3).sort(function (a, b) { return a - b; });
     return { score: score, notes: Math.round(acc * 100), timing: Math.round(tim * 100), right: right, total: N, extra: extra, bpm: on.length > 2 ? Math.round(60 / beat) : 0, weak: weak, worst: worst, bars: bars, lost: lost, gap: off, drift: drift, state: state, heard: got.length };
   }
-  function wanted(ex, a, b, hand) { var want = []; ex.events.forEach(function (e, i) { var bar = Music.barOf(ex, e.start); if (bar < a || bar > b) return; e.notes.slice().sort(function (x, y) { return x.midi - y.midi; }).forEach(function (n) { if (!n.tied && (!hand || (n.hand === 'L' ? 'L' : 'R') === hand)) want.push({ beat: e.start, midi: n.midi, i: i, bar: bar + ex.firstBar }); }); }); return want; }
+  function wanted(ex, a, b, hand, way) { var want = []; Music.path(ex, a, b, way).forEach(function (s) { var a0 = ex.barAt[s.a], z0 = ex.barAt[s.b + 1]; ex.events.forEach(function (e, i) { if (e.start < a0 - 1e-6 || e.start > z0 - 1e-6) return; var bar = Music.barOf(ex, e.start); e.notes.slice().sort(function (x, y) { return x.midi - y.midi; }).forEach(function (n) { if (!n.tied && (!hand || (n.hand === 'L' ? 'L' : 'R') === hand)) want.push({ beat: e.start - a0 + s.at, midi: n.midi, i: i, bar: bar + ex.firstBar }); }); }); }); return want; }
+  // the whole piece may be played with all of its repeats, with some or with none: the way that fits best counts, so a repeat left out costs nothing
+  function best(ex, a, b, hand, got, exact) {
+    function go(way) { return compare(wanted(ex, a, b, hand, way), got, ex.bpm, exact); }
+    if (!ex.way || a > 0 || b < ex.bars - 1) return go(); var few = wanted(ex, a, b, hand).length, all = wanted(ex, a, b, hand, true).length; if (got.length < few + .1 * Math.min(few, all - few)) return go();
+    var off = {}, r = go(true), z = go(); if (r.score >= 97) return r;
+    ex.way.signs.forEach(function (s) { var o = Object.assign({}, off), x; o[s] = 1; x = go(o); if (x.score > r.score) { r = x; off = o; } }); return z.score >= r.score ? z : r;
+  }
   window.Grade = {
     load: model, hear: hear, compare: compare, wanted: wanted,
     // key presses from a digital piano: [seconds, length, key, strength]; nothing has to be guessed from sound
     keys: function (list, ex, a, b, hand) {
       var g0 = -9, got = list.map(function (n) { return { at: n[0], dur: n[1], midi: n[2], amp: .9 }; }).sort(function (x, y) { return x.at - y.at; });
       got.forEach(function (n) { if (n.at - g0 > .045) g0 = n.at; n.g = g0; }); got.sort(function (x, y) { return x.g - y.g || x.midi - y.midi; });
-      return compare(wanted(ex, a, b, hand), got, ex.bpm, true);
+      return best(ex, a, b, hand, got, true);
     },
     // notes already heard through the microphone: [seconds, length, key, clearness from 0 to 1]
-    heard: function (list, ex, a, b, hand) { return compare(wanted(ex, a, b, hand), list.map(function (n) { return { at: n[0], dur: n[1], midi: n[2], amp: n[3] }; }), ex.bpm); },
+    heard: function (list, ex, a, b, hand) { return best(ex, a, b, hand, list.map(function (n) { return { at: n[0], dur: n[1], midi: n[2], amp: n[3] }; })); },
     run: function (buf, from, ex, a, b, progress, hand) {
-      var want = wanted(ex, a, b, hand);
-      return hear(buf, from, progress).then(function (got) { return compare(want, got, ex.bpm); });
+      return hear(buf, from, progress).then(function (got) { return best(ex, a, b, hand, got); });
     }
   };
 })();

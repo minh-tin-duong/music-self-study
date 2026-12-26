@@ -302,7 +302,7 @@
 <note><pitch><step>G</step><octave>2</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type><stem>down</stem></note>
 <note><pitch><step>D</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type><stem>down</stem></note>
 <note><pitch><step>G</step><octave>2</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type><stem>down</stem></note>
-<barline location="right"><bar-style>light-heavy</bar-style></barline>
+<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>
 </measure>
 </part>
 </score-partwise>

@@ -391,7 +391,7 @@
 <note><chord/><pitch><step>B</step><octave>3</octave></pitch><duration>4</duration><voice>5</voice><type>quarter</type><accidental>natural</accidental><staff>2</staff></note>
 <note><rest/><duration>2</duration><voice>5</voice><type>eighth</type><staff>2</staff></note>
 </measure>
-<measure number="31">
+<measure number="31"><barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>
 <attributes><key><fifths>0</fifths></key></attributes>
 <note><pitch><step>G</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><staff>1</staff><notations><technical><fingering>1</fingering></technical></notations></note>
 <backup><duration>6</duration></backup>

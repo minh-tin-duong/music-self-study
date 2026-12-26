@@ -121,7 +121,7 @@
 <note><pitch><step>G</step><octave>2</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>6</string><fret>3</fret></technical></notations></note>
 <note><chord/><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>
 <note><rest/><duration>1</duration><voice>1</voice><type>eighth</type></note>
-<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>
+<direction placement="above"><direction-type><words font-style="italic">Fine</words></direction-type><sound fine="yes"/></direction><barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>
 </measure>
 <measure number="17">
 <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>
@@ -241,7 +241,7 @@
 <backup><duration>3</duration></backup>
 <note><pitch><step>E</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type><stem>down</stem><notations><technical><string>4</string><fret>2</fret></technical></notations></note>
 <forward><duration>1</duration></forward>
-<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>
+<direction placement="above"><direction-type><words font-style="italic">D.C. al Fine</words></direction-type><sound dacapo="yes"/></direction><barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>
 </measure>
 </part>
 </score-partwise>

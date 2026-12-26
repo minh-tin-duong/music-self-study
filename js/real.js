@@ -72,7 +72,9 @@
   function views(ex) {
     var all = Grade.wanted(ex, 0, ex.bars - 1), side = {}, out; ex.events.forEach(function (e) { e.notes.forEach(function (n) { side[n.hand === 'L' ? 'L' : 'R'] = 1; }); });
     out = [['', all]]; if (side.L && side.R) ['R', 'L'].forEach(function (h) { out.push([h, Grade.wanted(ex, 0, ex.bars - 1, h)]); });
-    return out.filter(function (v) { return v[1].length > 3; }).map(function (v) { var two = {}, k; for (k = 1; k < v[1].length; k++) two[v[1][k - 1].midi * 128 + v[1][k].midi] = 1; return { h: v[0], w: v[1], two: two }; });
+    // the whole piece with its repeats, too
+    if (ex.way) out.push(['', Grade.wanted(ex, 0, ex.bars - 1, '', true), all.length]);
+    return out.filter(function (v) { return v[1].length > 3; }).map(function (v) { var two = {}, k; for (k = 1; k < v[1].length; k++) two[v[1][k - 1].midi * 128 + v[1][k].midi] = 1; return { h: v[0], w: v[1], two: two, once: v[2] }; });
   }
   function plan() {
     var i = course(), day = Store.day() + S.who; if (!i || planned === day && !loading) return Promise.resolve(); if (loading) return loading;
@@ -132,9 +134,9 @@
     function step() {
       var r = work.pop(); if (!r) return once(again().sort(function (x, y) { return x.o - y.o; })); var lo = r[0], hi = Math.min(r[1], r[0] + 4000); if (hi < r[1]) work.push([hi, r[1]]); if (hi - lo < LEAST) return step();
       return wait().then(function () {
-        var c = []; Object.keys(lib).forEach(function (k) { lib[k].v.forEach(function (v) { var n = near(p, lo, hi, v.two); if (n >= 4) c.push([Math.min(n, v.w.length), k, v]); }); });
+        var c = []; Object.keys(lib).forEach(function (k) { lib[k].v.forEach(function (v) { if (v.once && hi - lo < .85 * v.once) return; var n = near(p, lo, hi, v.two); if (n >= 4) c.push([Math.min(n, v.w.length), k, v]); }); });
         c.sort(function (a, b) { return b[0] - a[0]; }); var best = null;
-        c.slice(0, 6).forEach(function (x) { var a = align(p, lo, hi, x[2].w); a.s += (shown(x[1]) ? 2 : lib[x[1]].plan === Store.day() ? 1 : 0) - (x[2].h ? 1 : 0); if (!best || a.s > best.a.s) best = { a: a, k: x[1], v: x[2] }; });
+        c.slice(0, 7).forEach(function (x) { var a = align(p, lo, hi, x[2].w); if (x[2].once) { var seen = {}, ex = lib[x[1]].ex; a.pairs.forEach(function (q) { seen[x[2].w[q[0]].bar] = 1; }); if (Object.keys(seen).length < .85 * (ex.bars - Object.keys(ex.skip || {}).length)) return; } a.s += (shown(x[1]) ? 2 : lib[x[1]].plan === Store.day() ? 1 : 0) - (x[2].h ? 1 : 0); if (!best || a.s > best.a.s) best = { a: a, k: x[1], v: x[2] }; });
         if (!best) return step(); var q = best.a.pairs, n = q.length, f = q[0], z = q[n - 1], x = lib[best.k];
         // a few notes in a row can fit many pieces by chance, so a short stretch has to fit better, unless that piece is on screen or in today's plan
         var here = shown(best.k), like = n >= 60 ? .55 : here ? .65 : .75, least = Math.min(here ? LEAST : x.plan === Store.day() ? 14 : 20, Math.max(LEAST, .8 * best.v.w.length)), good = n >= least && n >= like * (z[0] - f[0] + 1) && n >= like * (z[1] - f[1] + 1);

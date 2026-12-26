@@ -14,7 +14,7 @@
 <note><pitch><step>C</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>eighth</type><stem>down</stem><notations><technical><fingering>3</fingering><string>5</string><fret>3</fret></technical></notations></note>
 </measure>
 <measure number="1">
-<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>
+
 <note><pitch><step>F</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">begin</beam><notations><technical><fingering>1</fingering><string>1</string><fret>1</fret></technical></notations></note>
 <note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">continue</beam><notations><technical><fingering>4</fingering><string>2</string><fret>3</fret></technical></notations></note>
 <note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">end</beam><notations><technical><fingering>0</fingering><string>2</string><fret>0</fret></technical></notations></note>

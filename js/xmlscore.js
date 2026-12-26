@@ -40,15 +40,37 @@
     });
     return out;
   }
-  // bars of a first ending, when a later ending follows
-  function skipped(xml) {
-    var out = {}, ms = new DOMParser().parseFromString(xml, 'application/xml').querySelectorAll('part:first-of-type > measure'), open = null;
+  // the repeat signs, endings and jumps of the sheet. steps(off) gives the bars in playing order, first bar 0; "off" names repeats
+  // (by their number) that are not taken. skip: bars of a first ending, left out when nothing is repeated
+  function route(xml) {
+    var ms = new DOMParser().parseFromString(xml, 'application/xml').querySelectorAll('part:first-of-type > measure'), n = ms.length, fwd = {}, back = {}, end = [], open = null, seg = 0, coda = -1, dc = {}, fine = {}, to = {}, skip = {}, any = 0;
     [].forEach.call(ms, function (m, b) {
+      [].forEach.call(m.querySelectorAll('repeat'), function (r) { if (r.getAttribute('direction') === 'forward') fwd[b] = 1; else { back[b] = +r.getAttribute('times') || 2; any = 1; } });
       var s = m.querySelector('ending[type=start]'), e = m.querySelector('ending[type=stop], ending[type=discontinue]');
-      if (s) open = { a: b, n: parseInt(s.getAttribute('number'), 10) || 1 };
-      if (open && e) { var nx = ms[b + 1] && ms[b + 1].querySelector('ending[type=start]'); if (nx && (parseInt(nx.getAttribute('number'), 10) || 1) > open.n) for (var k = open.a; k <= b; k++) out[k] = 1; open = null; }
+      if (s) open = { a: b, n: (s.getAttribute('number') || '1').split(/[^0-9]+/).filter(Boolean).map(Number) }; if (open && e) { open.b = b; end.push(open); open = null; }
+      if (m.querySelector('direction segno, sound[segno]')) seg = b; if (m.querySelector('direction coda, sound[coda]') && !m.querySelector('sound[tocoda]')) coda = b;
+      if (m.querySelector('sound[fine]')) fine[b] = 1; if (m.querySelector('sound[tocoda]')) to[b] = 1; if (m.querySelector('sound[dacapo]')) { dc[b] = 1; any = 1; } if (m.querySelector('sound[dalsegno]')) { dc[b] = 2; any = 1; }
     });
-    return out;
+    // endings that stand side by side belong together; the last one is played when nothing is repeated
+    end.forEach(function (e, k) { var p = end[k - 1]; e.g = p && p.b === e.a - 1 && e.n[0] > p.n[0] ? p.g : { l: [] }; e.g.l.push(e); }); end.forEach(function (e) { e.last = e.g.l[e.g.l.length - 1] === e; if (!e.last) for (var k = e.a; k <= e.b; k++) skip[k] = 1; });
+    function at(b) { return end.filter(function (e) { return b >= e.a && b <= e.b; })[0]; }
+    function steps(off) {
+      var out = [], i = 0, start = 0, pass = 1, jumped = false; off = off || {};
+      while (i < n && out.length < 5000) {
+        if (fwd[i] && start !== i) { start = i; pass = 1; }
+        var e = at(i); if (e && i === e.a) {
+          // which repeat this group belongs to is known by the sign that closes its first ending
+          var sign = e.g.l[0].b, lastWay = jumped || off[sign]; if (lastWay ? !e.last : e.n.indexOf(pass) < 0 && !(e.last && pass > e.n[e.n.length - 1])) { i = e.b + 1; continue; }
+        }
+        out.push(i); if (jumped && fine[i]) break; if (jumped && to[i] && coda >= 0) { i = coda; continue; }
+        var times = Math.max(back[i] || 0, 0); if (times && e) times = Math.max.apply(null, e.g.l.map(function (x) { return x.n[x.n.length - 1]; }));
+        if (back[i] && !jumped && !off[i]) { if (pass < times) { pass++; i = start; continue; } } if (back[i] || e && e.last && i === e.b) { pass = 1; start = i + 1; }
+        if (dc[i] && !jumped && !off['d' + i]) { jumped = true; i = dc[i] === 2 ? seg : 0; continue; }
+        i++;
+      }
+      return out;
+    }
+    return { skip: skip, steps: steps, signs: any ? Object.keys(back).concat(Object.keys(dc).map(function (b) { return 'd' + b; })) : [] };
   }
   window.XmlScore = {
     open: function (xml, meta, inst) {
@@ -56,9 +78,9 @@
         var box = document.createElement('div'); box.className = 'osmd';
         var o = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawCredits: false, drawingParameters: 'compacttight', followCursor: false, drawMeasureNumbersOnlyAtSystemStart: true });
         return o.load(xml).then(function () {
-          var none = {}, ms = o.Sheet.SourceMeasures, tech = typeof xml === 'string' && xml.indexOf('<') >= 0 && xml.slice(0, 2) !== 'PK' ? hints(xml) : none, skip = tech === none ? {} : skipped(xml), recs = [], byNote = new Map(), at = 0, barAt = [];
+          var none = {}, ms = o.Sheet.SourceMeasures, tech = typeof xml === 'string' && xml.indexOf('<') >= 0 && xml.slice(0, 2) !== 'PK' ? hints(xml) : none, way = tech === none ? null : route(xml), recs = [], byNote = new Map(), at = 0, barAt = [];
           ms.forEach(function (m, b) {
-            barAt.push(at); if (skip[b]) return; var len = m.Duration.RealValue * 4;
+            barAt.push(at); var len = m.Duration.RealValue * 4;
             m.VerticalSourceStaffEntryContainers.forEach(function (c) { c.StaffEntries.forEach(function (se) { if (se) se.VoiceEntries.forEach(function (v) {
               if (v.IsGrace) return;
               v.Notes.forEach(function (n) {
@@ -71,14 +93,14 @@
             }); }); });
             at += len;
           });
-          barAt.push(at); var peds = [], dn = null; (tech === none ? [] : pedals(xml)).forEach(function (p) { if (skip[p[0]]) return; var x = barAt[p[0]] + p[1]; if (dn != null && x > dn) peds.push([dn, x]); dn = p[2] ? x : null; }); if (dn != null) peds.push([dn, at]);
+          barAt.push(at); var peds = [], dn = null; (tech === none ? [] : pedals(xml)).forEach(function (p) { var x = barAt[p[0]] + p[1]; if (dn != null && x > dn) peds.push([dn, x]); dn = p[2] ? x : null; }); if (dn != null) peds.push([dn, at]);
           recs.sort(function (a, b) { return a.start - b.start || a.midi - b.midi; });
           if (!recs.length) throw new Error('no notes');
           var ev = []; recs.forEach(function (r) { var e = ev[ev.length - 1]; if (!e || r.start - e.start > .01) ev.push(e = { start: r.start, notes: [] }); if (!e.notes.some(function (n) { return n.midi === r.midi; })) e.notes.push(r); });
           ev.forEach(function (e) { e.dur = Math.min.apply(null, e.notes.map(function (n) { return n.dur; })); });
           var ts = ms[Math.min(1, ms.length - 1)].ActiveTimeSignature, unit = ts && ts.Denominator >= 8 ? .5 : 1, full = ts ? ts.RealValue * 4 : 4, pick = barAt[1] < full - .01 && ms.length > 1;
           var frets = inst.view === 'fretboard' && recs.every(function (r) { return r.string; });
-          return { id: meta.id, title: meta.title, bpm: meta.bpm || Math.round(o.Sheet.DefaultStartTempoInBpm) || 72, bpb: full, unit: unit, count: full, firstBar: meta.firstBar || (pick ? 0 : 1), bars: ms.length, barAt: barAt, peds: peds, events: ev, view: inst.view === 'fretboard' && !frets ? 'none' : inst.view, sound: inst.samples, credit: meta.credit, sight: meta.kind === 'sight-reading', osmd: o, box: box };
+          return { id: meta.id, title: meta.title, bpm: meta.bpm || Math.round(o.Sheet.DefaultStartTempoInBpm) || 72, bpb: full, unit: unit, count: full, firstBar: meta.firstBar || (pick ? 0 : 1), bars: ms.length, barAt: barAt, peds: peds, skip: way ? way.skip : {}, way: way && way.signs.length ? way : null, events: ev, view: inst.view === 'fretboard' && !frets ? 'none' : inst.view, sound: inst.samples, credit: meta.credit, sight: meta.kind === 'sight-reading', osmd: o, box: box };
         });
       });
     },
