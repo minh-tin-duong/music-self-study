@@ -84,7 +84,7 @@ section { margin-bottom:22px; } .gstart p { margin:8px 0 0; }
 .osmd .ev.on path { fill:#9a4a16; stroke:#9a4a16; } .osmd .ev.g-ok path { fill:var(--good); stroke:var(--good); } .osmd .ev.g-miss path { fill:var(--bad); stroke:var(--bad); } .osmd .ev.g-late path,.osmd .ev.g-early path { fill:var(--late); stroke:var(--late); }
 .sight { background:var(--accent-soft); border-radius:8px; padding:8px 12px; } .credit { margin:10px 0 0; } .px .inst:empty { display:none; } .px.big .credit { flex:none; margin:4px 0 0; }
 .lvl { font-size:13px; font-weight:600; padding:2px 10px; border-radius:99px; background:var(--accent-soft); color:var(--accent); } .pick .lvl { display:inline-block !important; } details.more { margin:14px 0; } details.more summary { cursor:pointer; padding:10px 0; font-weight:600; color:var(--accent); } .plist .tag { justify-self:start; align-self:flex-start; }
-@media (max-width:760px) { .wide { display:none; } }
+@media (max-width:900px) { .wide { display:none; } }
 
 /* daily practice */
 .clock { font:inherit; font-size:14px; align-self:center; white-space:nowrap; border:1px solid var(--line); border-radius:99px; background:var(--bg); color:var(--ink); padding:5px 12px; margin:4px 0; cursor:pointer; font-variant-numeric:tabular-nums; } .clock i { font-style:normal; font-size:11px; color:var(--accent); } .clock.run { border-color:var(--accent); background:var(--accent-soft); } .clock.full { border-color:var(--good); background:var(--good-soft); }
@@ -208,3 +208,6 @@ p, li, dd, .muted { text-wrap:pretty; } h1, h2, h3 { text-wrap:pretty; }
 @media (max-width:640px) { .miguide .seg { gap:2px; flex-wrap:nowrap; } .miguide .seg .btn { flex:1 1 auto; padding-inline:4px; white-space:nowrap; } .tabs .who { box-shadow:-10px 0 0 var(--card),6px 0 6px var(--card); } }
 @media (max-width:640px) { .dt b { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; font-size:15px; line-height:1.2; } .dt small { display:none; } .stats b { font-size:18px; white-space:nowrap; } }
 .ev-c dl { margin-top:14px; } .grid2.gap { margin-bottom:14px; } .prow + h3, .prow + h4 { margin-top:16px; } .dlg .row + p, .dlg .row + .small { margin-top:12px; }
+/* a phone on its side: short buttons, so that the title has the room */
+@media (max-height:500px) { .deckbar .lg, .deckbar .clock span { display:none; } .dt b { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; font-size:15px; line-height:1.2; } }
+@media (max-width:340px) { .nobar .tabs .gear2 { display:none; } }

@@ -18,7 +18,8 @@
   function mins(sec) { return Math.round(sec / 60); }
 
   // ------------------------------------------------------------------ frame
-  var GEAR = Ic('gear'), barSeen = window.IntersectionObserver && new IntersectionObserver(function (l) { document.body.classList.toggle('nobar', !l[l.length - 1].isIntersecting); });
+  var tabsNow = null; ['tabroom', 'resize'].forEach(function (n) { addEventListener(n, function () { if (tabsNow) tabsNow(); }); });
+  var GEAR = Ic('gear'), barSeen = window.IntersectionObserver && new IntersectionObserver(function (l) { var off = !l[l.length - 1].isIntersecting; if (off !== document.body.classList.contains('nobar')) { document.body.classList.toggle('nobar', off); dispatchEvent(new Event('tabroom')); } });
   function frame(i, tab, body, cls) {
     if (i) { Clock.course = i; Day.def = i.goal; }
     if (cls === 'stand') app.innerHTML = '<header class="deckbar"><a class="btn ghost bk" href="' + href(i.id, tab) + '" aria-label="' + t(tab) + '">' + Ic('back') + '</a><div class="dt" id="dt"></div><span id="dx"></span><div class="pstat mini" id="ps" role="status" hidden></div>' + Clock.pill() + '<a class="btn ghost" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a></header><p class="nonet" role="status">' + t('noNet') + '</p><main class="stand">' + body + '</main>';
@@ -32,8 +33,14 @@
     // the Settings button stays in reach in the tab bar when the top bar is out of view
     if (barSeen) { barSeen.disconnect(); document.body.classList.remove('nobar'); if (l) barSeen.observe(app.querySelector('.appbar')); }
     // keep the open tab in view, clear of the practice clock that covers the right end
-    function tabs() { var on = app.querySelector('.tabs .on'); if (!on) return; var ck = on.parentNode.querySelector('.tabr'); var room = on.parentNode.clientWidth - (ck ? ck.offsetWidth : 0) - 12, end = on.offsetLeft + on.offsetWidth; on.parentNode.scrollLeft = end <= room ? 0 : on.offsetLeft + (on.offsetWidth - room) / 2; }
-    tabs(); setTimeout(tabs, 0); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(tabs);
+    // and never leave the tab before it cut in half beside the course name
+    function tabs() {
+      var on = app.querySelector('.tabs .on'); if (!on) return; var b = on.parentNode, gr = b.querySelector('.grow'), at = function (e) { return e.getBoundingClientRect(); };
+      gr.style.minWidth = ''; b.scrollLeft = 0; var from = at(b.querySelector('.who')).right + 4, need = at(on).right + 2 - at(b.querySelector('.tabr')).left; if (need <= 0) return;
+      var all = b.querySelectorAll('a:not(.who):not(.gear2)'), to = 0; for (var z = 0; z < all.length; z++) { to = at(all[z]).left - from; if (to >= need || all[z] === on) break; }
+      var miss = to - (b.scrollWidth - b.clientWidth); if (miss > 0) gr.style.minWidth = (gr.offsetWidth + miss) + 'px'; b.scrollLeft = to;
+    }
+    tabsNow = tabs; tabs(); setTimeout(tabs, 0); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(tabs);
     App.me(); Clock.paint(); if (window.Real) Real.strip(); document.title = t('app') + (i ? ' · ' + L(i.name) : '');
   }
   function $(q) { return app.querySelector(q); }
