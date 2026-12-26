@@ -48,7 +48,7 @@
     var handSel = '<label class="barsel hdsel"><span>' + t('hdPick') + '</span> <select data-hand><option value="">' + t('hdBoth') + '</option><option value="R">' + t('hdR') + '</option><option value="L">' + t('hdL') + '</option></select></label>';
     host.classList.toggle('view', !!o.view);
     host.innerHTML = '<div class="deck">' +
-      '<div class="px-h"><b>' + esc(L(ex.title)) + '</b>' + (o.big ? '' : '<a class="btn sm" href="#/' + inst.id + '/play/' + encodeURIComponent(ex.id) + '">' + t('big') + '</a>') + '</div>' +
+      '<div class="px-h"><b>' + esc(Whole(L(ex.title))) + '</b>' + (o.big ? '' : '<a class="btn sm" href="#/' + inst.id + '/play/' + encodeURIComponent(ex.id) + '">' + t('big') + '</a>') + '</div>' +
       (ex.sight ? '<p class="sight small"><b>' + t('sight') + '</b> ' + t('sightText') + ' <button class="btn sm ghost unl">' + t('sightDone') + '</button></p>' : '') + '<div class="paper"><div class="sheet" tabindex="0"></div><div class="under"></div><div class="foot2"><div class="picked" hidden></div><div class="status" role="status" aria-live="polite"></div></div></div><div class="rvbar" hidden></div><div class="inst"></div>' +
       '<div class="ctl"><span class="tg">' + btn('primary play', 'play', 'lisBtn', 'lisS') + (inst.view === 'keyboard' && (Midi.can || MicPick.device() === 'ios') ? btn('pianob', 'piano', 'poBtn', 'poS') : '') + (o.big ? '<button class="btn again" aria-pressed="false">' + Ic('loop') + '<span class="st sm1">' + t('loop') + '</span></button><button class="btn again mtb" aria-pressed="false" aria-label="' + t('click') + '" title="' + t('click') + '">' + Ic('metro') + '</button>' : '') + '</span>' +
       pm('tg') +
@@ -271,8 +271,9 @@
     // full scores: a coloured band over the notes that are sounding, and the page follows line by line
     // in a lesson the page follows the music, but not any more once the learner has scrolled away from it
     var began1 = 0; function with1(b) { return (App.moved || 0) < began1 || !b || !b.height || b.bottom > 50 && b.top < innerHeight - 120; }
-    // in a lesson: a line of music goes to the middle of what the floating buttons leave free
-    function view1(q) { var low = innerHeight - 10; [document.querySelector('.gbar'), $('.ctl')].forEach(function (x) { if (!x || x.hidden || getComputedStyle(x).position !== 'fixed') return; var b = x.getBoundingClientRect(); if (b.height && b.bottom > innerHeight - 200) low = Math.min(low, b.top - 6); }); if (q.top < 60 || q.bottom > low) scrollTo({ top: scrollY + q.top - Math.max(8, (low - q.height) / 2), behavior: Glide() }); }
+    // in a lesson: the sheet and the keyboard, or if that is too tall one line of music, go to the middle of what the tabs and the floating buttons leave free
+    function view1(q) { var low = innerHeight - 10, top = 8, bar = document.querySelector('.tabs'), a = sheet.getBoundingClientRect(), z = instEl.getBoundingClientRect(); if (bar && getComputedStyle(bar).position === 'sticky') top += bar.offsetHeight; [document.querySelector('.gbar'), $('.ctl')].forEach(function (x) { if (!x || x.hidden || getComputedStyle(x).position !== 'fixed') return; var b = x.getBoundingClientRect(); if (b.height && b.bottom > innerHeight - 200) low = Math.min(low, b.top - 6); });
+      if (z.height && z.top > a.top && z.bottom - a.top <= low - top) q = { top: a.top, bottom: z.bottom, height: z.bottom - a.top }; if (q.top < top || q.bottom > low) scrollTo({ top: scrollY + q.top - Math.max(top, top + (low - top - q.height) / 2), behavior: Glide() }); }
     function place(gs, scroll) {
       var was1 = band.hidden ? null : band.getBoundingClientRect(); band.hidden = !gs; if (!gs) return;
       var o0 = ex.box.getBoundingClientRect(), l = 1e9, r = 0, y = 0; gs.forEach(function (g) { var b = g.getBoundingClientRect(); l = Math.min(l, b.left); r = Math.max(r, b.right); y = (b.top + b.bottom) / 2 - o0.top; });
@@ -323,7 +324,9 @@
     this.stopAll = function () { player.stop(); endWait(); if (back) back.stop(); if (rec) rec.stop(); };
     this.destroy = function () { self.stopAll(); unKeys(); removeEventListener('realrun', heard); if (current === self) current = null; removeEventListener('resize', onSize); document.removeEventListener('click', shut); if (eye) eye.disconnect(); clearTimeout(restT); clearTimeout(sizeT); clearInterval(lateT); };
     this.play = play;
-    function claim() { if (back) back.stop(); if (current && current !== self) current.stopAll(); current = self; began1 = Date.now(); keepAwake(true); if (o.big && scrollY > 2) scrollTo(0, 0); }
+    // in a lesson the first line to be played is in view before the count begins
+    function seeStart() { var g = els[evAt(opts.start != null ? opts.start : ex.barAt[opts.from])], y = g && host.isConnected && rowOf(g), t0 = sheet.getBoundingClientRect().top - sheet.scrollTop; if (y) view1({ top: y[0] + t0, bottom: y[1] + t0, height: y[1] - y[0] }); }
+    function claim() { if (back) back.stop(); if (current && current !== self) current.stopAll(); current = self; began1 = Date.now(); keepAwake(true); if (!o.big) requestAnimationFrame(seeStart); else if (scrollY > 2) scrollTo(0, 0); }
     var held1 = null; function hold() { if (marks && seenA && seenR) held1 = seenA; bare(); }
     function unhold() { var z = held1; if (!z) return; setTimeout(function () { if (held1 !== z || player.playing || rec || busy || wait || back || marks || !host.isConnected) return; held1 = null; mark(z[0].state); review(z[0], z[1], z[2], z[3], true); var c = result.querySelector('.clr'); if (c) c.textContent = t('clear'); }, 80); }
     function play() { if (rec || locked) return; if (player.playing) return player.stop(); endWait(); claim(); hold(); sheet._l = null; face(playB, 'stop', 'stop'); atPlace(); host.classList.add('going'); player.start(); }
@@ -596,18 +599,24 @@
       function left(g, e) { var l = e.notes.filter(function (n) { return !g.midis || g.midis.indexOf(n.midi) >= 0; }); return l.length > 0 && l.every(function (n) { return n.hand === 'L'; }); }
       function side(n, e) { if (n.h) return n.h; var c = e.notes.slice().sort(function (x, y) { return Math.abs(x.midi - n.midi) - Math.abs(y.midi - n.midi); })[0]; return c && c.hand === 'L' && Math.abs(c.midi - n.midi) < 10 || n.midi < 55 ? 'L' : 'R'; }
       seenR.r.play.forEach(function (n) { if (n.st !== 'bad' || !ex.events[n.by]) return; var k = n.by + '|' + (inst.view === 'keyboard' ? side(n, ex.events[n.by]) : '') + '|' + (n.to == null ? '+' : ''), x = Music.nameOf(n.midi).replace('#', '♯').replace(/\d+$/, ''); by[k] = by[k] || []; if (by[k].indexOf(x) < 0) by[k].push(x); }); if (!Object.keys(by).length) return;
-      var full = [].map.call(sheet.querySelectorAll('svg text, .vf-notehead, svg .hd, .vf-stem, .vf-flag, .vf-beam, .vf-ledgers path'), function (e) { var q = e.getBoundingClientRect(); return { left: q.left - 1, right: q.right + 1, top: q.top, bottom: q.bottom, on: q.width || q.height }; }).filter(function (q) { return q.on; });
-      sheet.querySelectorAll('.vf-curve path, .vf-stavetie path').forEach(function (e) { var m = e.getScreenCTM(), n = e.getTotalLength(); if (m) for (var k = 0; k < 16; k++) { var q = e.getPointAtLength(n * k / 16).matrixTransform(m); full.push({ left: q.x - 3, right: q.x + 3, top: q.y - 2, bottom: q.y + 2 }); } });
+      // what a name must not cover: a thin stem counts as much as a head, a bar line a little less
+      var full = []; [['svg text, .vf-notehead, svg .hd, .vf-flag, .vf-beam, .vf-modifiers path', 1, 1], ['.vf-stem', 2.5, 1.5], ['.vf-ledgers path', 1, .5], ['rect.vf-stavebarline, .vf-stavebarline rect', 1.5, 1.2]].forEach(function (x) { sheet.querySelectorAll(x[0]).forEach(function (e) { var q = e.getBoundingClientRect(); if (q.width || q.height) full.push({ left: q.left - x[1], right: q.right + x[1], top: q.top - .5, bottom: q.bottom + .5, w: x[2] }); }); });
+      var head = sheet.querySelector('.vf-notehead, svg .hd'); head = head ? head.getBoundingClientRect().height : 10;
+      sheet.querySelectorAll('.vf-curve path, .vf-stavetie path').forEach(function (e) { var m = e.getScreenCTM(), n = e.getTotalLength(); if (m) for (var k = 0; k < 16; k++) { var q = e.getPointAtLength(n * k / 16).matrixTransform(m); full.push({ left: q.x - 3, right: q.x + 3, top: q.y - 2, bottom: q.y + 2, w: 1 }); } });
       Object.keys(by).forEach(function (key1) {
         var k1 = key1.split('|'), e = ex.events[k1[0]], gs = els[k1[0]], aft = k1[2], l = by[key1], d = document.createElement('span'), x = 1e9, y = 1e9, low = [], k0 = 0, own; if (!gs) return;
         own = k1[1] ? gs.filter(function (g) { return left(g, e) === (k1[1] === 'L'); }) : []; if (own.length) gs = own; gs.forEach(function (g) { var q = g.getBoundingClientRect(); x = Math.min(x, aft ? q.right : q.left); y = Math.min(y, q.top); low.push(q.bottom); });
-        low.sort(function (p, q) { return p - q; }); while (k0 + 2 < edge.length && edge[k0 + 1] <= y + dy + 4) k0++; d.className = 'wr'; d.textContent = l.slice(0, 3).join(' ') + (l.length > 3 ? '…' : ''); sheet.appendChild(d);
-        var w = d.offsetWidth, h = d.offsetHeight, bot = low[low.length - 1], least = 1e9, at = null, up = [y - h - 3, y - 1.6 * h - 4, y - 2.3 * h - 5, y - 3 * h - 6], down = [low[0] + 3, bot + 3, bot + .7 * h + 4, bot + 1.4 * h + 5, bot + 2.1 * h + 6], min = (edge[k0] || 0) - dy, max = (edge[k0 + 1] || 1e9) - dy;
-        (k1[1] === 'L' ? down.concat(up) : up.concat(down)).forEach(function (z, n) { [0, 6, -6, 12, -12].forEach(function (s, m) {
-          var x1 = Math.max(o0.left + 2, Math.min(x + s, o0.left + sheet.clientWidth - w - 4)), c = full.reduce(function (c, q) { return c + (q.own ? 6 : 1) * Math.max(0, Math.min(x1 + w, q.right) - Math.max(x1, q.left)) * Math.max(0, Math.min(z + h, q.bottom) - Math.max(z, q.top)); }, n * 3 + m * 2); if (z < min || z + h > max) c += 200;
-          if (c < least) { least = c; at = [x1, z]; }
-        }); });
-        d.style.left = at[0] + dx + 'px'; d.style.top = at[1] + dy + 'px'; full.push({ left: at[0] - 2, right: at[0] + w + 2, top: at[1] - 1, bottom: at[1] + h + 1, own: true });
+        low.sort(function (p, q) { return p - q; }); while (k0 + 2 < edge.length && edge[k0 + 1] <= y + dy + 4) k0++; d.className = 'wr' + (head < 9 ? ' sm' : ''); d.textContent = l.slice(0, 3).join(' ') + (l.length > 3 ? '…' : ''); sheet.appendChild(d);
+        var w = d.offsetWidth, h = d.offsetHeight, bot = low[low.length - 1], least = 1e9, at = null, min = (edge[k0] || 0) - dy, max = (edge[k0 + 1] || 1e9) - dy, by1 = full.filter(function (q) { return q.right > x - 60 && q.left < x + w + 60 && q.bottom > y - 4 * h && q.top < bot + 4 * h; });
+        // every place near the note is tried: the one that covers least, then the nearest one, on the side of the hand that played
+        function test(z, far) {
+          for (var s = -30; s <= 30; s += 3) {
+            var x1 = Math.max(o0.left + 2, Math.min(x + s, o0.left + sheet.clientWidth - w - 4)), c = far + Math.abs(s) * .8 + (z < min || z + h > max ? 200 : 0); if (c >= least) continue;
+            by1.forEach(function (q) { var a = Math.min(x1 + w, q.right) - Math.max(x1, q.left), b = Math.min(z + h, q.bottom) - Math.max(z, q.top); if (a > 0 && b > 0) c += q.w * a * b + 6; }); if (c < least) { least = c; at = [x1, z]; }
+          }
+        }
+        for (var n = 0; n <= 3 * h; n += 3) { var f = k1[1] === 'L' ? 8 : 0; test(y - h - 3 - n, n * .8 + f); test(low[0] + 3 + n, n * .8 + 8 - f); if (bot > low[0]) test(bot + 3 + n, n * .8 + 9 - f); }
+        d.style.left = at[0] + dx + 'px'; d.style.top = at[1] + dy + 'px'; full.push({ left: at[0] - 2, right: at[0] + w + 2, top: at[1] - 1, bottom: at[1] + h + 1, w: 6 });
       });
     }
     function review(r, take, a, b, still) {
@@ -722,7 +731,7 @@
     // inside a lesson the keyboard is drawn before the page has a width: draw it to size once it does
     if (!o.big && inst.view === 'keyboard' && window.ResizeObserver) { eye = new ResizeObserver(function () { if (instEl.clientWidth && instEl.clientWidth !== lastK && !player.playing) showInst([]); }); eye.observe(instEl); }
     if (o.big) {
-      host.classList.toggle('nokbd', S.kbd === false); var dt = document.getElementById('dt'); if (dt) dt.innerHTML = '<b>' + esc(L(ex.title)) + '</b>' + (o.by ? '<small>' + esc(o.by) + '</small>' : '');
+      host.classList.toggle('nokbd', S.kbd === false); var dt = document.getElementById('dt'); if (dt) dt.classList.toggle('long', L(ex.title).length > 24); if (dt) dt.innerHTML = '<b>' + esc(Whole(L(ex.title))) + '</b>' + (o.by ? '<small>' + esc(o.by) + '</small>' : '');
       // the deck fills the screen below the bar; turning the device or opening a panel sets the music again
       var bar = document.querySelector('.deckbar'), fit = function () { document.documentElement.style.setProperty('--deck', (host.getBoundingClientRect().top + scrollY) + 'px'); };
       if (window.ResizeObserver) { eye = new ResizeObserver(function () { fit(); clearTimeout(sizeT); sizeT = setTimeout(function () { if (!sheet.clientWidth) return; if (instEl.clientWidth !== lastK && !player.playing) showInst([]); if (Math.abs(sheet.clientWidth - lastW) > 4 || Math.abs(sheet.clientHeight - lastH) > 40 && !self.busy()) anew(); else { rows(); if (Math.abs(sheet.clientHeight - lastH) > 40) { clearInterval(lateT); lateT = setInterval(function () { if (self.busy()) return; clearInterval(lateT); if (host.isConnected && Math.abs(sheet.clientHeight - lastH) > 40) anew(); }, 1000); } } }, 120); }); eye.observe(sheet); if (bar) eye.observe(bar); } fit();

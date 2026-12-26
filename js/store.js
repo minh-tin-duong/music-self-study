@@ -94,6 +94,8 @@
   window.L = function (o) { return o == null ? '' : typeof o === 'object' ? (o[S.lang] || o.en || '') : String(o); };
   window.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   window.md = function (o) { return esc(L(o)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
+  // a work's number stays in one line with its letters: K. 545, Op. 100, No. 1
+  window.Whole = function (x) { return x.replace(/(^|[\s(])(K\.|Op\.|No\.|WoO|BWV|số) (?=\d)/g, '$1$2\u00a0'); };
   // "G" in English, "G (Sol)" in Vietnamese
   window.noteLabel = function (name) { return S.lang === 'vi' && Music.SOLFA[name[0]] ? name + ' (' + Music.SOLFA[name[0]] + name.slice(1) + ')' : name; };
 

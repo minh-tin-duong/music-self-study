@@ -61,7 +61,9 @@ for e in exs:                                                           # full e
     d = out / e['musicxml']; d.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(src / e['musicxml'], d); del e['events']
 dump(out / 'exercises.json', exs)
 credits = o.get('credits') if outline.exists() and isinstance(o, dict) else None
-dump(out / 'index.json', {'credits': credits or [], 'weeks': [weeks[k] for k in sorted(weeks)], 'pieces': [{'id': e['id'], 'week': e['week'], 'title': e['title'], 'bars': e['bars'], 'bpm': e['bpm'], 'kind': e.get('kind', 'piece')} for e in exs]})
+def printed(e):                                                         # the bars as numbered on the sheet: a first ending is counted too
+    b = e.get('libraryBars'); return int(b[1]) - int(b[0]) + 1 if b and b[0] != '0' and 'elise' not in e['id'] else e['bars']
+dump(out / 'index.json', {'credits': credits or [], 'weeks': [weeks[k] for k in sorted(weeks)], 'pieces': [{'id': e['id'], 'week': e['week'], 'title': e['title'], 'bars': printed(e), 'bpm': e['bpm'], 'kind': e.get('kind', 'piece')} for e in exs]})
 
 v = time.strftime('%Y%m%d%H%M%S')
 for name in ('index.html', 'sw.js'):

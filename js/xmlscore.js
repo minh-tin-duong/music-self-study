@@ -124,18 +124,42 @@
     // after the last drawing: tempo words, loudness marks and hairpins that touch a note, a stem or a beam step aside a little, as an
     // engraver would set them, and the bar number 1 after an upbeat goes: beside the first notes it looks like a fingering
     tidy: function (ex) {
-      var box = ex.box, solid = [], movers = [], rect = function (e) { var q = e.getBoundingClientRect(); return { l: q.left - 1.5, r: q.right + 1.5, t: q.top - 1, b: q.bottom + 1 }; }, over = function (q, z, dy) { return Math.max(0, Math.min(q.r, z.r) - Math.max(q.l, z.l)) * Math.max(0, Math.min(q.b + dy, z.b) - Math.max(q.t + dy, z.t)); };
+      var box = ex.box, solid = [], rows = [], movers = [], rect = function (e) { var q = e.getBoundingClientRect(); return { l: q.left - 1.5, r: q.right + 1.5, t: q.top - 1, b: q.bottom + 1 }; }, over = function (q, z, dy, dx) { return Math.max(0, Math.min(q.r + (dx || 0), z.r) - Math.max(q.l + (dx || 0), z.l)) * Math.max(0, Math.min(q.b + dy, z.b) - Math.max(q.t + dy, z.t)); };
       if (ex.firstBar === 0) box.querySelectorAll('.osmd-measure-number').forEach(function (g) { if (g.textContent.trim() === '1') g.remove(); });
+      // a slur that goes on from the line before begins after the clef and the key, not at the edge of the staff
+      box.querySelectorAll('.osmd-staffline').forEach(function (l) {
+        var st = l.querySelector('.vf-stave'), c = l.querySelectorAll('.vf-curve path'), edge = -1; if (!st || !c.length) return; var x0 = st.getBoundingClientRect().left, n1 = l.querySelector('.vf-notehead'), x1 = n1 ? n1.getBoundingClientRect().left : 1e9;
+        l.querySelectorAll('.vf-measure:first-of-type .vf-clef, .vf-measure:first-of-type .vf-keysignature, .vf-measure:first-of-type .vf-timesignature').forEach(function (e) { var q = e.getBoundingClientRect(); if (q.width && q.left < x1) edge = Math.max(edge, q.right + 3); });
+        c.forEach(function (e) {
+          var q = e.getBoundingClientRect(), m = e.getScreenCTM(); if (!m || q.left > x0 + 4 || edge < 0) return; var r = (q.right - m.e) / m.a, k = (q.right - Math.min(edge, q.right - 12)) / q.width, n = 0; if (k <= 0 || k >= 1) return;
+          e.setAttribute('d', e.getAttribute('d').replace(/-?\d*\.?\d+(?:e-?\d+)?/g, function (v) { return n++ % 2 ? v : (r + (v - r) * k).toFixed(2); }));
+        });
+      });
       box.querySelectorAll('.vf-notehead, .vf-stem, .vf-flag, .vf-clef path, .vf-timesignature path').forEach(function (e) { solid.push(rect(e)); });
+      box.querySelectorAll('.vf-modifiers path').forEach(function (e) { var q = rect(e); q.w = .5; solid.push(q); });
       box.querySelectorAll('.vf-beam').forEach(function (e) { var m = e.getScreenCTM(), n = e.getTotalLength ? e.getTotalLength() : 0; for (var k = 0; m && n && k < 24; k++) { var p = e.getPointAtLength(n * k / 24).matrixTransform(m); solid.push({ l: p.x - 4, r: p.x + 4, t: p.y - 2, b: p.y + 2 }); } });
+      box.querySelectorAll('.vf-stave path').forEach(function (e) { var q = e.getBoundingClientRect(); if (q.width) rows.push({ l: q.left, r: q.right, t: q.top - 1, b: q.bottom + 1 }); });
       box.querySelectorAll('.vf-text:not(.osmd-fingering):not(.osmd-measure-number)').forEach(function (g) { movers.push({ g: [g], q: rect(g), up: g.classList.contains('osmd-tempo') }); });
       var w = [].slice.call(box.querySelectorAll('.osmd-wedge')); for (var k = 0; k + 1 < w.length; k += 2) { var p = rect(w[k]), q = rect(w[k + 1]); if (Math.abs(p.l - q.l) < 3 && Math.abs(p.r - q.r) < 3) movers.push({ g: [w[k], w[k + 1]], q: { l: p.l, r: p.r, t: Math.min(p.t, q.t), b: Math.max(p.b, q.b) } }); }
       movers.forEach(function (m) {
-        var by = solid.filter(function (z) { return z.l < m.q.r && z.r > m.q.l && z.t < m.q.b + 18 && z.b > m.q.t - 18; }), best = 0, least = 1e9; if (!by.some(function (z) { return over(m.q, z, 0) > 0; })) return;
-        [0, -3, 3, -6, 6, -9, 9, -12, 12, -15, 15].forEach(function (dy) {
-          if (m.up && dy > 0) return; var c = Math.abs(dy) * .4; by.forEach(function (z) { c += 3 * over(m.q, z, dy); }); movers.forEach(function (z) { if (z !== m) c += 3 * over(m.q, z.q, dy); }); if (c < least) { least = c; best = dy; }
+        var at1 = function (z) { return z.l < m.q.r && z.r > m.q.l && z.t < m.q.b + 18 && z.b > m.q.t - 18; }, by = solid.filter(at1), ln = rows.filter(at1), best = 0, least = 1e9; if (!by.some(function (z) { return over(m.q, z, 0) > 0; })) return;
+        [0, -2, 2, -4, 4, -6, 6, -9, 9, -12, 12, -15, 15].forEach(function (dy) {
+          if (m.up && dy > 0) return; var c = Math.abs(dy) * .4; by.forEach(function (z) { var a = over(m.q, z, dy); if (a > 0) c += z.w ? 3 * z.w * a : 3 * a + 8; }); ln.forEach(function (z) { c += Math.max(0, over(m.q, z, dy) - over(m.q, z, 0)); }); movers.forEach(function (z) { if (z !== m) c += 3 * over(m.q, z.q, dy); }); if (c < least) { least = c; best = dy; }
         });
         if (!best) return; m.q.t += best; m.q.b += best; m.g.forEach(function (g) { var c = g.getScreenCTM(); g.setAttribute('transform', 'translate(0,' + (best / (c ? c.d : 1)).toFixed(2) + ')'); });
+      });
+      // a finger number that a slur or a tie runs through steps aside, together with the numbers above and below it
+      var arcs = [], piles = [], digit = function (e) { var q = e.getBoundingClientRect(), h = q.height; return { g: e, l: q.left - .5, r: q.right + .5, t: q.top + .2 * h, b: q.bottom - .22 * h, h: h }; };
+      box.querySelectorAll('.vf-curve path, .vf-stavetie path').forEach(function (e) { var m = e.getScreenCTM(), n = m && e.getTotalLength ? e.getTotalLength() : 0; for (var k = 0; n && k < 40; k++) { var p = e.getPointAtLength(n * k / 40).matrixTransform(m); arcs.push({ l: p.x - 2, r: p.x + 2, t: p.y - 1.5, b: p.y + 1.5 }); } });
+      var fg = [].map.call(box.querySelectorAll('.osmd-fingering'), digit); if (arcs.length) fg.forEach(function (d) { var y = piles.filter(function (z) { return z.some(function (o) { return Math.abs(o.l - d.l) < 4 && Math.min(Math.abs(o.t - d.b), Math.abs(d.t - o.b)) < .7 * d.h; }); })[0]; if (y) y.push(d); else piles.push([d]); });
+      piles.forEach(function (z) {
+        var cut = function (l, dy, w, dx, each) { return z.reduce(function (c, d) { return l.reduce(function (c, o) { var a = over(d, o, dy, dx); return a > 0 ? c + w * a + (each || 0) : c; }, c); }, 0); }, l = Math.min.apply(null, z.map(function (d) { return d.l; })) - 12, r = Math.max.apply(null, z.map(function (d) { return d.r; })) + 12, near = function (o) { return o.l < r && o.r > l && Math.abs((o.t + o.b) / 2 - (z[0].t + z[0].b) / 2) < 90; }, a1 = arcs.filter(near), best = null, least = 1e9;
+        if (!a1.length || !cut(a1, 0, 1)) return;
+        var s1 = solid.concat(movers.map(function (m) { return m.q; })).filter(near), r1 = rows.filter(near), f1 = fg.filter(function (d) { return z.indexOf(d) < 0 && near(d); });
+        [0, 3, -3, 6, -6, 9, -9, 12, -12, 15, -15, 18, -18, 22, -22].forEach(function (dy) { [0, 5, -5, 8, -8, 11, -11].forEach(function (dx) {
+          var c = Math.abs(dy) * .5 + Math.abs(dx) + cut(a1, dy, 3, dx, 4) + cut(s1, dy, 3, dx, 10) + cut(f1, dy, 3, dx, 10) + cut(r1, dy, 0, dx, 25); if (c < least) { least = c; best = [dx, dy]; }
+        }); });
+        if (best[0] || best[1]) z.forEach(function (d) { var c = d.g.getScreenCTM(), k = c ? c.d : 1; d.t += best[1]; d.b += best[1]; d.l += best[0]; d.r += best[0]; d.g.setAttribute('transform', 'translate(' + (best[0] / k).toFixed(2) + ',' + (best[1] / k).toFixed(2) + ')'); });
       });
     },
     // draw into the page and mark each note's drawing with its event number; per: at most so many bars in a line, all lines to the full width
