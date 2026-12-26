@@ -96,11 +96,24 @@
   function pHome() {
     return load(SHOWN.map(function (i) { return indexOf(i).catch(function () { return { weeks: [], pieces: [] }; }); })).then(function (ixs) {
       var me = P.set.course && App.course(P.set.course), goal = Day.goal().min, sec = Day.secs();
-      frame(null, '', (me ? '<div class="card today' + (Day.state(Store.day()) === 'full' ? ' full' : '') + '"><h4>' + t('today') + '</h4><h1>' + t(Day.state(Store.day()) === 'full' ? 'dayDone' : 'daily') + '</h1><div class="meter"><i style="width:' + Math.min(100, sec / goal / .6) + '%"></i></div><p class="muted">' + t('minOf', { a: Math.floor(sec / 60), b: goal }) + ' · ' + esc(L(me.name)) + '</p><a class="btn primary lg" href="' + href(me.id) + '">' + t(sec ? 'cont' : 'startS') + '</a></div><h2>' + t('courses') + '</h2>' : '<div class="hero"><h1>' + t('tagline') + '</h1><p class="muted">' + t('hero') + '</p></div><h2>' + t('choose') + '</h2>') + '<div class="grid2">' + SHOWN.map(function (i, k) {
-        var ss = sessions(ixs[k]), d = ss.filter(function (x) { return P.done[key(i, x.w, x.s)]; }).length;
-        return '<a class="card pick" href="' + href(i.id) + '"><span class="pic">' + i.icon + '</span><span><b>' + esc(L(i.name)) + '</b> <span class="lvl">' + esc(L(i.level)) + '</span><span class="muted">' + esc(L(i.sub)) + '</span>' + (ss.length ? '<span class="small">' + t('sessionsDone', { a: d, b: ss.length }) + '</span>' : '<span class="tag">' + t('soon') + '</span>') + '</span></a>';
-      }).join('') + '</div>');
+      frame(null, '', (me ? '<div class="card today' + (Day.state(Store.day()) === 'full' ? ' full' : '') + '"><h4>' + t('today') + '</h4><h1>' + t(Day.state(Store.day()) === 'full' ? 'dayDone' : 'daily') + '</h1><div class="meter"><i style="width:' + Math.min(100, sec / goal / .6) + '%"></i></div><p class="muted">' + t('minOf', { a: Math.floor(sec / 60), b: goal }) + ' · ' + esc(L(me.name)) + '</p><a class="btn primary lg" href="' + href(me.id) + '">' + t(sec ? 'cont' : 'startS') + '</a></div><h2>' + t('courses') + '</h2>' : '<div class="hero"><h1>' + t('tagline') + '</h1><p class="muted">' + t('hero') + '</p></div><h2>' + t('choose') + '</h2>') + (LEVELS.soon ? ladders(ixs) : '<div class="grid2">' + SHOWN.map(function (i, k) {
+        var n = count(i, ixs[k]);
+        return '<a class="card pick" href="' + href(i.id) + '"><span class="pic">' + i.icon + '</span><span><b>' + esc(L(i.name)) + '</b> <span class="lvl">' + esc(L(i.level)) + '</span><span class="muted">' + esc(L(i.sub)) + '</span>' + (n ? '<span class="small">' + n + '</span>' : '<span class="tag">' + t('soon') + '</span>') + '</span></a>';
+      }).join('') + '</div>'));
     });
+  }
+  function count(i, ix) { var ss = sessions(ix); return ss.length ? t('sessionsDone', { a: ss.filter(function (x) { return P.done[key(i, x.w, x.s)]; }).length, b: ss.length }) : ''; }
+  // one card per instrument with all its levels: the open ones are links, the others say "Coming soon"
+  function ladders(ixs) {
+    var fam = SHOWN.map(function (i) { return i.family; }).filter(function (f, k, a) { return a.indexOf(f) === k; });
+    return '<div class="grid2 ladders">' + fam.map(function (f) {
+      var own = SHOWN.filter(function (i) { return i.family === f; });
+      return '<section class="card ladder"><h3><span class="pic">' + own[0].icon + '</span>' + esc(L(own[0].name)) + '</h3><ol>' + LEVELS.list.map(function (l, k) {
+        var i = own.filter(function (x) { return x.level.en === l.en; })[0], name = '<span class="num" aria-hidden="true">' + (k + 1) + '</span><span class="what"><b>' + esc(L(l)) + '</b>';
+        return i ? '<li><a href="' + href(i.id) + '">' + name + '<span class="muted">' + esc(L(i.sub)) + '</span><span class="small">' + count(i, ixs[SHOWN.indexOf(i)]) + '</span></span><i class="chev"></i></a></li>'
+          : '<li class="shut">' + name + '</span><span class="tag">' + t('comingSoon') + '</span></li>';
+      }).join('') + '</ol></section>';
+    }).join('') + '</div>';
   }
   function weekDots() {
     var now = new Date(), off = (now.getDay() + 6) % 7, n = 0, names = Lang.days();
