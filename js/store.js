@@ -10,7 +10,7 @@
   if (!S.lang) S.lang = document.documentElement.lang.slice(0, 2);
   if (!S.theme) S.theme = 'light';
   if (!S.device) S.device = rid(); else if (S.goals == null) S.goals = 0;
-  if (S.goals == null) S.goals = 1; if (!S.goals) (window.INSTRUMENTS || []).forEach(function (i) { if (i.was) i.goal = { min: i.was, days: i.goal.days }; });
+  if (S.goals == null) S.goals = 1; if (!S.goals) (window.INSTRUMENTS || []).forEach(function (i) { if (i.was) i.goal = { min: i.was }; });
 
   /* A learner's data. Every part carries what is needed to join two devices' copies without losing anything:
      set {level:{piano:'beginner'}, min, days, t}   done {"guitar/1/2": {d, t}}   checks {"guitar/1/0": {on, t}}
@@ -169,13 +169,44 @@
   function entry(d, p) { p = p || P; var l = p.log[d] = p.log[d] || {}; l.s = l.s || {}; l.r = l.r || {}; l.i = l.i || {}; return l; }
   window.Day = {
     // a learner's own numbers, else those of the learner's course, else (nothing chosen yet) those of the course on screen
-    goal: function (p) { p = p || P; var c = p.set.course, f = (window.INSTRUMENTS || []).filter(function (x) { return x.id === c; })[0]; f = f ? f.goal : Day.def || { min: 10, days: 7 }; return { min: p.set.min || f.min, days: p.set.days || f.days }; },
+    // The main goal is the week: a number of minutes, on days that the learner chooses. With an hour a day four days are enough, else five.
+    // One rule for every instrument and every level, from beginner to professional: a new course gets it without a line of its own.
+    goal: function (p) {
+      p = p || P; var c = p.set.course, f = (window.INSTRUMENTS || []).filter(function (x) { return x.id === c; })[0], min = p.set.min || ((f || {}).goal || Day.def || Day.start).min, wd = p.set.wd && p.set.wd.length ? p.set.wd : Day.usual(Day.suggest(min));
+      return { min: min, days: wd.length, wd: wd, total: min * wd.length };
+    },
+    // for a course that names no minutes of its own
+    start: { min: 30 },
+    suggest: function (min) { return min >= 60 ? 4 : 5; },
+    // weekdays as numbers, 0 is Monday
+    usual: function (n) { return [[0], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]][n]; },
+    dow: function (d) { return (new Date(d + 'T12:00').getDay() + 6) % 7; },
+    on: function (d, p) { return Day.goal(p).wd.indexOf(Day.dow(d)) >= 0; },
+    // the week of a day, Monday to Sunday: what was practiced on any day counts, also on a day off
+    week: function (d, p) {
+      d = d || Store.day(); var g = Day.goal(p), now = Store.day(), from = Store.addDays(-Day.dow(d), d), w = { from: from, secs: 0, played: 0, days: [], goal: g, total: Day.totalOf(from, p) };
+      for (var k = 0; k < 7; k++) { var x = Store.addDays(k, from), s = Day.secs(x, p), st = x > now ? 'none' : Day.state(x, p); w.secs += s; if (s >= 60) w.played++; w.days.push({ d: x, secs: s, st: st, on: g.wd.indexOf(k) >= 0, now: x === now, later: x > now }); }
+      w.done = w.secs >= w.total * 57; w.left = Math.max(0, w.total - Math.floor(w.secs / 60)); return w;
+    },
+    // the total that a week had, also after the goal was changed later: past is a list of [first day of the week of the change, the total until then]
+    totalOf: function (from, p) { var l = ((p || P).set.past || []).filter(function (x) { return x[0] > from; })[0]; return l ? l[1] : Day.goal(p).total; },
+    // weeks in a row with the total reached; the running week counts as soon as it is reached and never breaks the row
+    weeks: function (p) { var n = Day.week(null, p).done ? 1 : 0, d = Store.addDays(-7); while (n < 520 && Day.week(d, p).done) { n++; d = Store.addDays(-7, d); } return n; },
+    // a new number of minutes, or other days. Days that the app chose follow the minutes; days that the learner chose stay as they are
+    setMin: function (min, p, more) {
+      p = p || P; Day.keepGoal(p); var g = Day.goal(p), was = Day.suggest(g.min), n = Day.suggest(min), wd = p.set.wd;
+      if (wd && wd.length === was && n !== was) wd = wd.join() === Day.usual(was).join() ? Day.usual(n) : n < was ? wd.slice(0, n) : Day.usual(7).filter(function (k) { return wd.indexOf(k) >= 0; }).concat(Day.usual(7).filter(function (k) { return wd.indexOf(k) < 0; }).slice(0, n - was)).sort();
+      p.set = Object.assign({}, p.set, { min: min, days: wd ? wd.length : n, t: Date.now() }, wd ? { wd: wd } : {}, more || {});
+    },
+    setDays: function (wd, p) { p = p || P; if (!wd.length) return false; Day.keepGoal(p); wd = wd.slice().sort(); p.set = Object.assign({}, p.set, { min: Day.goal(p).min, wd: wd, days: wd.length, t: Date.now() }); return true; },
     secs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).s); },
     recs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).r); },
     has: function (item, d) { return !!((P.log[d || Store.day()] || {}).i || {})[item]; },
     goalOn: function (d, p) { var l = (p || P).log[d] || {}; return l.g && d !== Store.day() ? l.g[1] : Day.goal(p).min; },
     // before the goal changes: the days so far keep the one they had
-    keepGoal: function (p) { p = p || P; var n = Day.goal(p).min, d = Store.day(); Object.keys(p.log).forEach(function (k) { if (k < d && !p.log[k].g) p.log[k].g = [Date.now(), n]; });
+    keepGoal: function (p) { p = p || P; var n = Day.goal(p).min, d = Store.day(), mon = Store.addDays(-Day.dow(d)), past = p.set.past || [];
+      if (!past.length || past[past.length - 1][0] !== mon) p.set = Object.assign({}, p.set, { past: past.concat([[mon, Day.goal(p).total]]).slice(-30) });
+      Object.keys(p.log).forEach(function (k) { if (k < d && !p.log[k].g) p.log[k].g = [Date.now(), n]; });
       // nothing was practiced yet today: the plan is made anew for the new goal
       if (Day.secs(d, p) < 60 && !Day.recs(d, p)) Object.keys(p.plan[d] || {}).forEach(function (k) { p.plan[d][k] = { items: [], t: Date.now() }; }); },
     tick: function (n) { var l = entry(Store.day()), was = l.s[S.device] || 0; l.s[S.device] = was + n; if (Math.floor(was / 60) !== Math.floor((was + n) / 60)) Store.progress(); else if ((was + n) % 10 === 0) Store.progress(true); },
@@ -249,16 +280,17 @@
     // another tab may be recording right now: only a recording that nobody holds is taken over. Without locks: one that has been silent for ten seconds
     rescue: function () {
       if (nowRec) return Promise.resolve(null); var meta, now, l, keys, n = count;
+      // closed in the last moment: the recording was saved, but not yet written down among the learner's recordings
+      function last() { return Takes.mine().then(function (l) { var x = l.pop(); if (!x || !x.rid || x.score != null || x.none || P.takes[x.rid] || Date.now() - x.at > 864e5) return null; Takes.share(x); return x; }); }
       return draft('readonly', function (s) { return s.getAllKeys(); }).then(function (k) { keys = k; return k.length ? draft('readonly', function (s) { return s.getAll(); }) : null; }).then(function (all) {
-        // closed in the last moment: the recording was saved, but not yet written down among the learner's recordings
-        if (!all) return Takes.mine().then(function (l) { var x = l.pop(); if (!x || !x.rid || x.score != null || x.none || P.takes[x.rid] || Date.now() - x.at > 864e5) return null; Takes.share(x); return x; });
+        if (!all) return last();
         meta = all[keys.indexOf('meta')]; now = all[keys.indexOf('now')]; l = all.filter(function (x, k) { return typeof keys[k] === 'number'; });
         var beat = Date.now() - Math.max(meta ? meta.beat : 0, now ? now.beat : 0) < 10000, lock = navigator.locks && meta && meta.lock;
         return (beat && lock ? held().catch(function () { return beat; }) : Promise.resolve(beat)).then(function (busy) {
         if (busy) return new Promise(function (ok) { setTimeout(function () { ok(Draft.rescue()); }, lock ? 4000 : 11000); });
         if (!meta || !now || now.from == null || now.secs - now.from < 3 || !l.length || Store.past(live().indexOf(meta.who) >= 0 ? meta.who : S.who, meta.at)) { wipe(n); return null; }
         // already among the recordings: only the copy was left behind
-        return Takes.all().then(function (saved) { if (meta.rid && saved.some(function (x) { return x.rid === meta.rid; })) { wipe(n); return null; }
+        return Takes.all().then(function (saved) { if (meta.rid && saved.some(function (x) { return x.rid === meta.rid; })) { wipe(n); return last(); }
         var from = now.keys && now.keys.length ? Math.max(0, now.keys[0][0] - .25) : now.from, x = { rid: meta.rid || Store.rid(), who: live().indexOf(meta.who) >= 0 ? meta.who : S.who, name: meta.name, key: meta.key, title: meta.title, at: meta.at, secs: Math.round(now.secs - from), from: Math.max(0, from - .25), a: meta.a, b: meta.b, blob: new Blob(l, { type: meta.type }) };
         if (meta.hand) x.hand = meta.hand; if (now.keys) x.keys = now.keys; if (now.p) x.p = now.p; if (S.who === x.who) Takes.share(x); return Takes.keep(x).then(function () { wipe(n); return x; }); }); });
       });
