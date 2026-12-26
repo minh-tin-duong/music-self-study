@@ -86,7 +86,7 @@
     open: function (xml, meta, inst) {
       return load().then(function () {
         var box = document.createElement('div'); box.className = 'osmd';
-        var o = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawCredits: false, drawingParameters: 'compacttight', followCursor: false, drawMeasureNumbersOnlyAtSystemStart: true });
+        var o = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawCredits: false, drawingParameters: 'compacttight', followCursor: false, drawMeasureNumbersOnlyAtSystemStart: true }); o.EngravingRules.TabTupletsBracketed = o.EngravingRules.TupletNumbersInTabs = false;
         var tabbed = inst.view === 'fretboard' && typeof xml === 'string' && xml.slice(0, 2) !== 'PK' ? withTab(xml) : xml, tabs = [];
         return o.load(tabbed).then(function () {
           var none = {}, ms = o.Sheet.SourceMeasures, tech = typeof xml === 'string' && xml.indexOf('<') >= 0 && xml.slice(0, 2) !== 'PK' ? hints(xml) : none, way = tech === none ? null : route(xml), recs = [], byNote = new Map(), at = 0, barAt = [];

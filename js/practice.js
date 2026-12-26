@@ -213,9 +213,10 @@
     function showInst(ns) {
       if (ex.view === 'none') return;
       if (inst.view === 'keyboard') {
+        if (!instEl.firstChild) instEl.textContent = '\u00a0'; // an empty box is not shown and has no width
         // drawn once for this width; after that only the keys that change. While it is hidden the last drawing stays
-        var kw = instEl.clientWidth || instEl.firstChild && lastK || 0, tall = o.big && innerHeight <= 500 ? 0 : o.big ? Math.max(96, Math.min(176, innerHeight * .19)) : 120, form = [kw, Math.round(tall), range].join(); lastK = kw;
-        if (form !== instEl._f || !instEl.firstChild) { instEl._f = form; instEl.innerHTML = kw ? Music.piano(range, kw, tall) : Music.keyboard([], range, 0, tall); Object.keys(Midi.held()).forEach(function (m) { press(+m, true); }); }
+        var kw = instEl.clientWidth || lastK || 0, tall = o.big && innerHeight <= 500 ? 0 : o.big ? Math.max(96, Math.min(176, innerHeight * .19)) : 120, form = [kw, Math.round(tall), range].join(); lastK = kw;
+        if (form !== instEl._f || !instEl.firstElementChild) { instEl._f = form; instEl.innerHTML = kw ? Music.piano(range, kw, tall) : Music.keyboard([], range, 0, tall); Object.keys(Midi.held()).forEach(function (m) { press(+m, true); }); }
         instEl.querySelectorAll('.key[data-p]').forEach(function (k) { delete k.dataset.p; });
         Music.lamps(instEl, ns.map(function (n) { return { midi: n.midi, label: n.lh || '', cls: (n.hand === 'L' ? 'L' : 'R') + (kept && kept[n.midi] ? ' h' : '') }; }));
         if (back) back.k = null;
@@ -703,7 +704,9 @@
     }
     // a tap outside closes the options
     function shut(e) { if (showOpts && !e.target.closest('.opts,.more')) $('.more').click(); }
-    if (o.big && S.loop && !o.fix) opts.loop = true; loopUi(); engrave(); showInst([]); speed(); takes(); catchUp(); setTimeout(renew, 1500);
+    if (o.big && S.loop && !o.fix) opts.loop = true; loopUi();
+    // the keyboard first: the music then fills exactly what is left
+    showInst([]); engrave(); speed(); takes(); catchUp(); setTimeout(renew, 1500);
     if (o.fix) { fix = Object.assign({}, o.fix, { tries: 0 }); set(fix.a, fix.b, fix.speed); showFix('<p>' + t('dFrom', { n: Coach.barName(ex, fix.a, fix.b) }) + '</p>'); }
   };
 
