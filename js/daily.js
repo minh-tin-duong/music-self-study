@@ -40,15 +40,23 @@
     if (!now.length && rp && !rp.ok && Store.day(new Date(rp.t)) < day) { var rs = A.sessions(ix).filter(function (x) { return x.w === rp.w && x.s === rp.s; })[0]; if (rs) { n = rs; for (var q = 0; q < (rs.d.blocks || 0); q++) P.checks[A.key(i, rs.w, rs.s) + '/b' + q] = { on: false, t: Date.now() }; rp.ok = true; rp.t = Date.now(); } }
     // first, the bars that went wrong last time
     var all0 = {}; ix.pieces.concat(lib).forEach(function (p) { all0[p.id] = 1; }); Coach.open(i).filter(function (id) { return all0[id]; }).slice(0, goal >= 30 ? 2 : 1).forEach(function (id) { var m = goal >= 30 ? 5 : 3, f = P.focus[k(id)]; items.push({ id: id, min: m, why: 'pFix', fix: [f.a, f.b, f.f0] }); sum += goal >= 30 ? m : 0; });
-    now.concat(n || []).forEach(function (n) { items.push({ w: n.w, s: n.s, min: n.d.minutes, re: rp && rp.ok && rp.w === n.w && rp.s === n.s && Store.day(new Date(rp.t)) === day ? 1 : undefined }); sum += n.d.minutes; n.d.exercises.forEach(function (x) { used[x] = 1; }); });
-    if (sum < goal * .5) {
+    // short lessons and a long goal: a second lesson the same day (up to four on the very first days, which have nothing to play yet), the rest is repeating
+    var small = goal >= 30 && i.lesson <= 15, list = now.concat(n || []), plays = function () { return list.some(function (x) { return x.d.exercises.length; }); }, inList = function (x) { return list.some(function (y) { return y.w === x.w && y.s === x.s; }); };
+    if (small) A.sessions(ix).forEach(function (x) { if (!inList(x) && !P.done[A.key(i, x.w, x.s)] && (list.length < 2 || !plays() && list.length < 4)) list.push(x); });
+    list.forEach(function (n) { items.push({ w: n.w, s: n.s, min: n.d.minutes, re: rp && rp.ok && rp.w === n.w && rp.s === n.s && Store.day(new Date(rp.t)) === day ? 1 : undefined }); sum += n.d.minutes; n.d.exercises.forEach(function (x) { used[x] = 1; }); });
+    if (small || sum < goal * .5) {
       var known = {}; ix.pieces.concat(lib).forEach(function (p) { known[p.id] = p; });
       var due = Object.keys(P.review).filter(function (x) { return P.review[x].due <= day; }).map(function (x) { return x.slice(i.id.length + 1); }).filter(function (id) { return known[id] && P.review[k(id)]; });
       var graded = Object.keys(P.grades).filter(function (x) { return x.indexOf(i.id + '/') === 0 && known[x.slice(i.id.length + 1)]; }).map(function (x) { return x.slice(i.id.length + 1); }), g = function (id) { return P.grades[k(id)]; };
-      var weak = graded.filter(function (id) { return g(id).last < 75; }).sort(function (a, b) { return g(a).last - g(b).last; }), libs = lib.filter(function (p) { return p.level >= i.sheets[0] && p.level <= i.sheets[1]; });
+      var weak = graded.filter(function (id) { return g(id).last < 75; }).sort(function (a, b) { return g(a).last - g(b).last; }), top = small ? Math.floor(((list[0] || {}).w || 999) / 13) : 9, libs = lib.filter(function (p) { return p.level >= i.sheets[0] && p.level <= Math.min(top, i.sheets[1]); });
       var current = libs.filter(function (p) { return g(p.id) && g(p.id).best < 85; }).sort(function (a, b) { return g(b.id).t - g(a.id).t; })[0] || libs.filter(function (p) { return !g(p.id); })[0], fresh = libs.filter(function (p) { return p !== current && !g(p.id); })[0];
       var reach = n ? n.w : now.length ? now[0].w : 999, seen = ix.pieces.filter(function (p) { return p.week <= reach; });
-      if (goal >= 30) {
+      if (small) {
+        // what was learned before comes back first (due, then weak, then the newest), then today's own pieces once more
+        var old = [], mine = []; A.sessions(ix).forEach(function (x) { if (!inList(x) && P.done[A.key(i, x.w, x.s)]) old = x.d.exercises.filter(function (e) { return old.indexOf(e) < 0; }).concat(old); }); list.forEach(function (x) { mine = mine.concat(x.d.exercises); });
+        used = {}; due.concat(weak).slice(0, 2).forEach(function (id) { add(id, 10, 'pReview'); }); if (current) add(current.id, 15, 'pMain'); if (!list.length && fresh) add(fresh.id, 10, 'pNew'); old.slice(0, 4).forEach(function (id) { add(id, 5, 'pReview'); }); mine.forEach(function (id) { add(id, 5, 'pAgain'); });
+        var again = items.filter(function (x) { return x.id; }), left = goal - sum; for (var c = 0; left > 0 && again.length && c < 60; c++) { var y = again[c % again.length]; if (y.min < 15) { y.min++; left--; sum++; } } due = weak = seen = libs = [];
+      } else if (goal >= 30) {
         add((seen.filter(function (p) { return p.kind === 'technique'; }).pop() || {}).id, 10, 'pWarm'); add(due[0] || weak[0], 10, 'pReview'); if (current) add(current.id, 25, 'pMain'); if (fresh) add(fresh.id, 10, 'pNew');
       }
       due.concat(weak).forEach(function (id) { add(id, 5, 'pReview'); });
@@ -91,11 +99,21 @@
   }, postOpen = false;
   function posture(i) { return '<details class="more post" id="post"' + (postOpen ? ' open' : '') + '><summary>' + t('postT') + '</summary><ul>' + POST[i.view].map(function (x) { return '<li>' + x[S.lang === 'vi' ? 1 : 0] + '</li>'; }).join('') + '</ul><p class="small muted">' + t('postN') + ' <b>' + t('postPain') + '</b></p></details>'; }
 
+  // the course on screen belongs to somebody else's day: time and grades would land there, so offer the right learner
+  function mixed(i) {
+    var c = P.set.course && P.set.course !== i.id && A.course(P.set.course); if (!c) return '';
+    var o = Store.live().filter(function (id) { return id !== S.who && ((Family.profiles[id].data || {}).set || {}).course === i.id; })[0];
+    return '<p class="note small">' + t('mixN', { who: esc(Store.name(S.who)), a: esc(L(c.name)), b: esc(L(i.name)) }) + ' <button class="btn sm" data-mix="' + (o || '') + '">' + (o ? t('mixGo', { who: esc(Store.name(o)) }) : t('mixAdd')) + '</button></p>';
+  }
+  function unmix(i, id) {
+    Store.now(); if (!id) { id = Store.add(''); Family.profiles[id].data.set = { course: i.id, min: i.goal.min, days: i.goal.days, ask: false, t: Date.now() }; }
+    Store.pick(id); Store.progress(); A.route(true);
+  }
   // ------------------------------------------------------------------ the page
   function page(i) {
     return Promise.all([A.indexOf(i), A.sheets(i)]).then(function (r) {
       var ix = r[0], lib = r[1], names = A.namer([[i, ix, lib]]), byId = {}; ix.pieces.concat(lib).forEach(function (p) { byId[p.id] = p; });
-      A.frame(i, 'daily', '<div id="dp"></div><div id="fav"></div><div id="rv"></div><div id="gm"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card"><h3>' + t('goalT') + '</h3><p>' + t('goalIs', { a: goalFor(i).min, b: goalFor(i).days }) + '</p><a class="btn sm" href="#/settings">' + t('changeB') + '</a></div></div></div>'); $('#gm').innerHTML = Game.html(i, ix, lib);
+      A.frame(i, 'daily', '<div id="dp"></div><div id="fav"></div><div id="rv"></div><div id="gm"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card"><h3>' + t('goalT') + '</h3><p>' + t('goalIs', { a: Day.goal().min, b: Day.goal().days }) + '</p><a class="btn sm" href="#/settings">' + t('changeB') + '</a></div></div></div>'); $('#gm').innerHTML = Game.html(i, ix, lib);
       function favs() { var b = $('#fav'); if (b) A.own.mine(i).then(function (l) { b.innerHTML = l.length ? '<div class="card"><h3>' + t('ownT') + '</h3><p class="small muted">' + t('ownFav') + '</p><div data-fav></div></div>' : ''; if (l.length) A.own.picks(b.querySelector('[data-fav]'), i); }); }
       favs(); addEventListener('sheetsnew', favs); A.cleanup.push(function () { removeEventListener('sheetsnew', favs); });
       var redraw = Calendar.mount($('#cal'), P, names);
@@ -106,16 +124,16 @@
           var d = done(x), go = !d && first; if (go) first = false; var u, title, sub, stars = '';
           if (x.w) { var s = ((ix.weeks.filter(function (w) { return w.week === x.w; })[0] || { sessions: [] }).sessions)[x.s - 1]; if (!s) return ''; u = A.href(i.id, 'week', x.w, x.s); title = L(s.title); sub = (x.re ? t('pAgain') + ' · ' : '') + t('week', { n: x.w }) + ' · ' + t('session', { n: x.s }); if (s.blocks) { for (var q = 0, b = 0; q < s.blocks; q++) if ((P.checks[A.key(i, x.w, x.s) + '/b' + q] || {}).on) b++; stars = '<span class="stars">' + new Array(b + 1).join('<i class="on">★</i>') + new Array(s.blocks - b + 1).join('<i>★</i>') + '</span>'; } }
           else { if (!byId[x.id]) return ''; u = A.href(i.id, 'play', x.id) + (x.fix ? '/fix' : ''); title = L(byId[x.id].title); sub = t(x.why) + (x.fix ? ', ' + Coach.barName({ firstBar: x.fix[2] || 1 }, x.fix[0], x.fix[1]) : ''); }
-          return '<li class="card pl' + (d ? ' ok' : '') + '"><span class="num">' + (d ? '✓' : '') + '</span><span class="grow"><b>' + esc(title) + '</b><small class="muted">' + esc(sub) + ' · ' + t('min', { n: x.min }) + '</small>' + stars + '</span><a class="btn' + (go ? ' primary' : '') + '" href="' + u + '">' + t(d ? 'open' : go ? (secs ? 'cont' : 'startS') : 'open') + '</a></li>';
+          return '<li class="card pl' + (d ? ' ok' : '') + '"><span class="num">' + (d ? '✓' : '') + '</span><span class="grow"><b>' + esc(title) + '</b><small class="muted">' + esc(sub) + ' · ' + t('min', { n: x.w ? s.minutes : x.min }) + '</small>' + stars + '</span><a class="btn' + (go ? ' primary' : '') + '" href="' + u + '">' + t(d ? 'open' : go ? (secs ? 'cont' : 'startS') : 'open') + '</a></li>';
         }).join('');
         var recKey = null; items.slice().reverse().forEach(function (x) { if (recKey) return; if (!x.w) recKey = x.id; else { var s = ix.weeks.filter(function (w) { return w.week === x.w; })[0]; recKey = s && (s.sessions[x.s - 1] || { exercises: [] }).exercises.slice(-1)[0]; } });
         var recOk = rec || l.norec, all = items.length && items.every(done), nx = all && A.nextOf(i, ix);
         $('#dp').innerHTML = '<div class="hero"><h4>' + esc(nice(day)) + '</h4><h1>' + (st === 'full' ? t('dayDone') : t('daily')) + '</h1></div><div class="card today' + (st === 'full' ? ' full' : '') + '"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + mm(secs) + '"><i style="width:' + Math.min(100, secs / goal / .6) + '%"></i></div><ul class="need"><li class="' + (secs >= goal * 57 ? 'ok' : '') + '">' + t('minOf', { a: mm(secs), b: goal }) + '</li><li class="' + (recOk ? 'ok' : '') + '">' + (rec ? t('recMade') : l.norec ? t('noRecNeeded') : t('recTodo')) + '</li></ul>' +
-          (A.known() ? '' : '<p class="note small">' + t('jnCard') + ' <button class="btn sm" data-join>' + t('jnJoin') + '</button></p>') + (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">● ' + t('goRecord') + '</a> ' : '') + (i.view === 'keyboard' && Listen.can && !Midi.ready() && !Listen.busy() ? '<div class="row lsrow">' + Listen.button('primary') + '<span class="small muted">' + t('lsWhy') + '</span></div>' : '') + '<div class="row">' + MicPick.button('x') + (i.view === 'keyboard' ? Midi.button('x') + Midi.offButton('x') : '') + '</div>' + '</div>' +
+          mixed(i) + (A.known() ? '' : '<p class="note small">' + t('jnCard') + ' <button class="btn sm" data-join>' + t('jnJoin') + '</button></p>') + (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">● ' + t('goRecord') + '</a> ' : '') + (i.view === 'keyboard' && Listen.can && !Midi.ready() && !Listen.busy() ? '<div class="row lsrow">' + Listen.button('primary') + '<span class="small muted">' + t('lsWhy') + '</span></div>' : '') + '<div class="row">' + MicPick.button('x') + (i.view === 'keyboard' ? Midi.button('x') + Midi.offButton('x') : '') + '</div>' + '</div>' +
           posture(i) + '<h2>' + t('todayPlan') + '</h2>' + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + ': ' + esc(L(nx.d.title)) + '</a></p>' : '');
         var pb = $('#post'); if (pb) pb.ontoggle = function () { postOpen = pb.open; };
         var rd = Review.score(P, day) != null || Day.reals() ? day : Review.last(S.who), rh = rd ? Review.html(S.who, P, rd, function (k, m) { return (m && m.name) || names(k); }) : ''; if ($('#rv').dataset.h !== rh) { $('#rv').innerHTML = rh ? '<div class="card">' + rh + '</div>' : ''; $('#rv').dataset.h = rh; }
-        Notes.show($('#dp'), draw);
+        Notes.show($('#dp'), draw); var mx = $('[data-mix]'); if (mx) mx.onclick = function () { unmix(i, mx.dataset.mix); };
       }
       draw(); var iv = setInterval(function () { if (!document.hidden && $('#dp') && (Clock.on || isPractising() || Real.active())) draw(); }, 10000), fresh = function () { if ($('#dp')) draw(); }; addEventListener('realrun', fresh); A.cleanup.push(function () { removeEventListener('realrun', fresh);  clearInterval(iv); });
       $('#ics').onclick = function () {
