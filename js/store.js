@@ -37,25 +37,26 @@
     // parts written by a newer version of the app are kept, not dropped
     [a, b].forEach(function (x) { for (var k in x) if (PARTS.indexOf(k) < 0) o[k] = union(a[k], b[k], newer); }); return o;
   }
-  function mergeF(a, b) { return { profiles: union(a.profiles, b.profiles, function (x, y) { var n = newer(x, y); return { name: n.name, t: n.t, del: n.del, data: mergeP(x.data, y.data) }; }) }; }
+  function mergeF(a, b) { return { profiles: union(a.profiles, b.profiles, function (x, y) { var n = newer(x, y); var o = { name: n.name, t: n.t, del: n.del, data: mergeP(x.data, y.data) }; if (x.c || y.c) o.c = x.c || y.c; return o; }) }; }
   function canon(x) { return JSON.stringify(x, function (k, v) { return v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (o, z) { o[z] = v[z]; return o; }, {}) : v; }); }
 
   var F = window.Family = load('study.family', null);
   if (!F || !F.profiles) {
     F = window.Family = { profiles: {} }; var id0 = rid(), d0 = blank(), old = load('study.progress', null);
     if (old) Object.keys(old.done || {}).forEach(function (k) { d0.done[k] = { d: old.done[k], t: 1 }; });
-    F.profiles[id0] = { name: '', t: 0, data: d0 }; S.who = id0;
+    F.profiles[id0] = { name: '', t: 0, c: Date.now(), data: d0 }; S.who = id0;
   }
-  function live() { return Object.keys(F.profiles).filter(function (k) { return !F.profiles[k].del; }).sort(function (a, b) { return a < b ? -1 : 1; }); }
+  // in the order they were added (c), so that "Learner 1" stays Learner 1; learners from before c existed come first
+  function live() { return Object.keys(F.profiles).filter(function (k) { return !F.profiles[k].del; }).sort(function (a, b) { return (F.profiles[a].c || 0) - (F.profiles[b].c || 0) || (a < b ? -1 : 1); }); }
   function pick(id) {
     var l = live(); if (!F.profiles[id] || F.profiles[id].del) id = l[0];
-    if (!id) { id = rid(); F.profiles[id] = { name: '', t: Date.now(), data: blank() }; }
+    if (!id) { id = rid(); F.profiles[id] = { name: '', t: Date.now(), c: Date.now(), data: blank() }; }
     S.who = id; F.profiles[id].data = fill(F.profiles[id].data); window.P = F.profiles[id].data;
   }
   pick(S.who);
   // take over a joined copy without replacing the objects that pages hold on to
   function adopt(m) {
-    Object.keys(m.profiles).forEach(function (id) { var x = m.profiles[id], y = F.profiles[id]; if (!y) { F.profiles[id] = x; return; } y.name = x.name; y.t = x.t; if (x.del) y.del = x.del; else delete y.del; y.data = y.data || {}; Object.keys(x.data).forEach(function (k) { y.data[k] = x.data[k]; }); });
+    Object.keys(m.profiles).forEach(function (id) { var x = m.profiles[id], y = F.profiles[id]; if (!y) { F.profiles[id] = x; return; } y.name = x.name; y.t = x.t; if (x.c) y.c = x.c; if (x.del) y.del = x.del; else delete y.del; y.data = y.data || {}; Object.keys(x.data).forEach(function (k) { y.data[k] = x.data[k]; }); });
     window.Family = F; pick(S.who);
   }
   // another tab may have saved in the meantime: join with it instead of writing over it
@@ -71,7 +72,7 @@
     now: function () { clearTimeout(saveT); saveF(); save('study.settings', S); },
     live: live, pick: function (id) { pick(id); Store.settings(); }, idle: function (d) { d = fill(d); return !['done', 'log', 'grades', 'takes', 'plays', 'notes'].some(function (k) { return Object.keys(d[k]).length; }); }, fill: fill, rid: rid, canon: canon, merge: mergeF,
     name: function (id) { return F.profiles[id].name || t('learner') + ' ' + (live().indexOf(id) + 1); },
-    add: function (name) { var id = rid(); F.profiles[id] = { name: name || '', t: Date.now(), data: blank() }; pick(id); Store.now(); Store.progress(); return id; },
+    add: function (name) { var id = rid(); F.profiles[id] = { name: name || '', t: Date.now(), c: Date.now(), data: blank() }; pick(id); Store.now(); Store.progress(); return id; },
     remove: function (id) { F.profiles[id] = { name: '', t: Date.now(), del: true, data: blank() }; if (S.who === id) pick(); Store.now(); Store.progress(); },
     absorb: function (remote) { var before = canon(F); adopt(mergeF(F, remote)); Store.now(); return canon(F) !== before; },
     day: function (d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); },
@@ -89,7 +90,8 @@
   function sum(o) { var n = 0; for (var k in o || {}) n += o[k]; return n; }
   function entry(d, p) { p = p || P; var l = p.log[d] = p.log[d] || {}; l.s = l.s || {}; l.r = l.r || {}; l.i = l.i || {}; return l; }
   window.Day = {
-    goal: function (p) { p = p || P; var f = Day.def || { min: 10, days: 7 }; return { min: p.set.min || f.min, days: p.set.days || f.days }; },
+    // a learner's own numbers, else those of the learner's course, else (nothing chosen yet) those of the course on screen
+    goal: function (p) { p = p || P; var c = p.set.course, f = (window.INSTRUMENTS || []).filter(function (x) { return x.id === c; })[0]; f = f ? f.goal : Day.def || { min: 10, days: 7 }; return { min: p.set.min || f.min, days: p.set.days || f.days }; },
     secs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).s); },
     recs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).r); },
     has: function (item, d) { return !!((P.log[d || Store.day()] || {}).i || {})[item]; },

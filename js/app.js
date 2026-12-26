@@ -309,6 +309,7 @@
   function route(keep) {
     var y = scrollY, my = ++token; stopSound(); cleanup.splice(0).forEach(function (f) { f(); }); modal.innerHTML = '';
     var a = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent), i = INSTRUMENTS.filter(function (x) { return x.id === a[0]; })[0], p;
+    if (i) Day.def = i.goal;                             // the parts of a page are made before its frame
     var run = function () {
       Clock.off = a[0] === 'family'; if (!a[0]) return pHome(); if (a[0] !== 'daily' && a[0] !== 'plan' && a[0] !== 'events' && App.pages[a[0]]) return App.pages[a[0]](a); if (!i) return pMissing();
       if (!a[1]) return App.pages.daily(i); if (a[1] === 'lessons') return pInst(i); if (a[1] === 'plan') return App.pages.plan(i); if (a[1] === 'events' && i.events) return App.pages.events(i);

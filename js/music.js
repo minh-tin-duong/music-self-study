@@ -220,7 +220,7 @@
   }
 
   // ------------------------------------------------------------------ sound
-  var ctx, out, seen = null, micOn = false, bufs = {}, RANGE = { guitar: [38, 84], piano: [33, 96] };
+  var ctx, off, out, seen = null, micOn = false, bufs = {}, RANGE = { guitar: [38, 84], piano: [33, 96] };
   function audio() {
     // iPhone and iPad: play even when the side switch is on silent
     try { if (navigator.audioSession) navigator.audioSession.type = micOn || window.Listen && Listen.busy() ? 'play-and-record' : 'playback'; } catch (e) {}
@@ -248,16 +248,23 @@
     var near = Math.max(RANGE[set][0], Math.min(RANGE[set][1], midi)), m = set + '/' + near;
     if (near !== midi) return sample(set, near).then(function (s) { return Object.assign({}, s, { r: Math.pow(2, (midi - near) / 12) }); });    // beyond the recorded keys: the nearest one, tuned
     if (!bufs[m]) bufs[m] = fetch('samples/' + m + '.mp3').then(function (r) { if (!r.ok) throw new Error('sample ' + m); return r.arrayBuffer(); })
-      .then(function (a) { return new Promise(function (ok, no) { audio().decodeAudioData(a, ok, no); }); })
+      .then(function (a) { return new Promise(function (ok, no) { (ctx || (off = off || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100))).decodeAudioData(a, ok, no); }); })
       .then(function (b) { var d = b.getChannelData(0), i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; return { b: b, r: 1, at: Math.max(0, i / b.sampleRate - .002), g: set === 'piano' ? even(d, i, b.sampleRate, near) : 1 }; })
       .catch(function (e) { delete bufs[m]; throw e; });
     return bufs[m];
   }
   // the recorded keys differ in loudness by up to 10 dB: bring them to one smooth line, a little stronger in the bass, which small speakers and ears lose first
   function even(d, i, sr, m) { var e = 0, n = Math.min(d.length - i, sr * .5 | 0); for (var k = 0; k < n; k++) e += d[i + k] * d[i + k]; var db = 10 * Math.log10(e / n + 1e-9), want = -28 - (m - 33) * .17; return Math.max(.6, Math.min(3, Math.pow(10, (want - db) / 20))); }
+  // get the sounds of a sheet ready while it is being looked at, a few at a time, without starting the sound engine; then the other keys
+  function warm(ex, all) {
+    var l = []; function put(m) { m = Math.max(RANGE[ex.sound][0], Math.min(RANGE[ex.sound][1], m)); if (l.indexOf(m) < 0) l.push(m); }
+    ex.events.forEach(function (e) { e.notes.forEach(function (n) { put(n.midi); }); }); if (all) for (var k = 36; k <= RANGE[ex.sound][1]; k++) put(k);
+    (function next() { if (l.length) Promise.all(l.splice(0, 4).map(function (m) { return sample(ex.sound, m).catch(function () { l = []; }); })).then(next); })();
+  }
   function source(c, s) { var x = c.createBufferSource(); x.buffer = s.b; x.playbackRate.value = s.r; return x; }
   var live = [];
   function pluck(s, when, dur, vol) {
+    if (!s || !s.b) return;                              // still on its way (only when this run began silent)
     var src = source(ctx, s), g = ctx.createGain(); src.connect(g); g.connect(out);
     var v = 2 * s.g * (vol || 1), end = when + Math.min(dur, 2.8);
     g.gain.setValueAtTime(v, when); g.gain.setValueAtTime(v, end); g.gain.exponentialRampToValueAtTime(.001, end + .15);
@@ -326,7 +333,11 @@
       var need = {}; var piano = token.piano = opts.piano, back = piano ? [] : backing(ex);
       if (!piano) { ex.events.forEach(function (e) { e.notes.forEach(function (n) { need[n.midi] = 1; }); }); back.forEach(function (b) { need[b.midi] = 1; }); }
       function ms(at) { return at * 1000; }
-      return Promise.all(Object.keys(need).map(function (m) { return sample(ex.sound, +m).then(function (s) { need[m] = s; }); })).then(function () { return piano || awake(); }).then(function (ok) {
+      // a silent run (the count before a recording) does not wait for the sounds
+      var got = Promise.all(Object.keys(need).map(function (m) { return sample(ex.sound, +m).then(function (s) { need[m] = s; }); })), slow = setTimeout(function () { if (cb.slow && run === token) cb.slow(true); }, 600);
+      if (opts.sound === 'none') { got.catch(function () {}); got = Promise.resolve(); }
+      return got.then(function () { return piano || awake(); }).then(function (ok) {
+        clearTimeout(slow); if (cb.slow && run === token) cb.slow(false);
         if (!self.playing || run !== token) return;
         if (!ok) throw new Error('no sound clock');
         var segs = path(ex, opts.from, opts.to, opts.reps !== false), len = segs.len, lead = 0; if (len < .01) return self.stop();
@@ -370,7 +381,7 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
           raf = requestAnimationFrame(paint);
         };
         paint();
-      }).catch(function (e) { self.stop(); cb.error && cb.error(e); });
+      }).catch(function (e) { clearTimeout(slow); self.stop(); cb.error && cb.error(e); });
     };
     this.stop = function (ended) { if (!self.playing) return; self.playing = false; clearInterval(timer); cancelAnimationFrame(raf); if (!ended) hush(); if (opts.piano) { opts.piano = false; Out.stop(); } cb.stop && cb.stop(!!ended); };
   }
@@ -413,5 +424,5 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
     this.stop = function () { self.want = false; self.on = false; micOn = false; clearTimeout(raf); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
   }
 
-  window.Music = { sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
+  window.Music = { warm: warm, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
 })();

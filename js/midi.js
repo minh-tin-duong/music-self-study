@@ -49,6 +49,8 @@
     usb: !!navigator.requestMIDIAccess, can: !!navigator.requestMIDIAccess || Ble.can,
     ready: function () { return S.midi !== false && names().length > 0; },
     listen: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; },
+    // f() after every change of the connection
+    change: function (f) { state.push(f); return function () { state = state.filter(function (x) { return x !== f; }); }; },
     held: function () { return held; }, clear: drop,
     // to the piano: Bluetooth first, as for the keys
     sends: function () { return Ble.on() ? Ble.sends() : outputs().length > 0; },
@@ -62,7 +64,8 @@
     // a sound stream made from the key presses, for the recorder
     stream: function () {
       var ctx = Music.audio(), lo = 21, all = []; for (; lo <= 108; lo++) all.push(Music.ready('piano', lo));
-      return Promise.all(all.map(function (p) { return p.catch(function () {}); })).then(function () {
+      // the keys that are not ready after a moment follow by themselves: nobody waits for them
+      return Promise.race([Promise.all(all.map(function (p) { return p.catch(function () {}); })), new Promise(function (ok) { setTimeout(ok, 1500); })]).then(function () {
         sink = ctx.createMediaStreamDestination(); var hum = ctx.createConstantSource(), g = ctx.createGain(); g.gain.value = .00001; hum.connect(g); g.connect(sink); hum.start();
         sink.stream.end = function () { Object.keys(voices).forEach(function (k) { voices[k].stop(); }); voices = {}; hum.stop(); sink = null; }; return sink.stream;
       });
