@@ -37,9 +37,10 @@
       chr = c; c.addEventListener('characteristicvaluechanged', data); return c.startNotifications().then(function () { return c.readValue().catch(function () {}); });
     })).then(function () { if (d !== dev) { d.gatt.disconnect(); return; } on = true; queue = []; writing = false; off0 = null; run = 0; Ble.onchange(); }, function (e) { try { d.gatt.disconnect(); } catch (x) { /* was not connected */ } throw e; });
   }
-  // switched off or out of range: keep trying quietly while the page is open, so the piano is back a few seconds after it is switched on
+  // the connection stays until Disconnect is pressed, also while the page is in the background. Switched off or out of range: keep trying
+  // quietly while the page is open, so the piano is back a few seconds after it is switched on
   function lost() { if (this !== dev) return; var was = on; on = false; if (was) { gone = Date.now(); Ble.onchange(); wait = 0; again(); } }
-  function again() { var d = dev; if (!d || on) return; wait++; setTimeout(function () { if (d !== dev || on) return; if (document.hidden) { wait--; return again(); } link().catch(again); }, Math.min(8000, 1000 * wait)); }
+  function again() { var d = dev; if (!d || on) return; wait++; setTimeout(function () { if (d === dev && !on) link().catch(again); }, Math.min(8000, 1000 * wait)); }
   // browsers that remember a chosen piano (not Chrome by default yet) can open it again without a press
   function known() {
     if (dev || !navigator.bluetooth || !navigator.bluetooth.getDevices) return; navigator.bluetooth.getDevices().then(function (l) {

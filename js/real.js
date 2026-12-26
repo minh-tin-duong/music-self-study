@@ -61,7 +61,7 @@
   function tick() {
     var idle = (cur && cur.mic && Listen.on() ? heardTo : Date.now()) - lastKey; if (awake && idle > 90000) { awake = false; if (!isPractising() && !Clock.on) keepAwake(false); }
     if (!cur) { if (on() && idle > REST && !loading) plan(); return; } var len = cur.n[cur.n.length - 1][0], held = Object.keys(down).length && idle < 20000;
-    if (!held && !busy && (idle > END || len > LONG && idle > REST || len > 2 * LONG && idle > 2500 || document.hidden && idle > 2500 || idle > 2500 && Store.day(new Date(cur.at)) !== Store.day())) { close(); return; }
+    if (!held && !busy && (idle > END || len > LONG && idle > REST || len > 2 * LONG && idle > 2500 || document.hidden && idle > 2500 && (window.MusicNative || !Midi.ready()) || idle > 2500 && Store.day(new Date(cur.at)) !== Store.day())) { close(); return; }
     if (!held && !busy && idle > REST && cur.n.length > cur.seen) { var c = cur; look(c).then(function () { tell(c); if (c === cur) keep(c); }); }
     else if (cur.n.length > cur.saved && Date.now() - (cur.kept || 0) > 5000) keep(cur);
   }
