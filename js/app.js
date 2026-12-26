@@ -267,7 +267,7 @@
       lib.forEach(function (p) { (lv[p.level] = lv[p.level] || []).push(p); });
       function best(id) { var g = P.grades[i.id + '/' + id]; return g ? '<span class="tag' + (g.best >= 75 ? ' ok' : '') + '">' + g.best + '/100</span>' : ''; }
       function libHtml() {
-        var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(L(p.title)) + '</b><span class="muted small">' + esc(L(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
+        var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(L(p.title)) + '</b><span class="muted small">' + esc(Lang.name(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
         var ks = Object.keys(lv).map(Number), mine = ks.filter(function (n) { return n >= a && n <= b; }), rest = ks.filter(function (n) { return n < a || n > b; });
         return mine.map(one).join('') + (rest.length ? '<details class="more"' + (openMore[i.id] ? ' open' : '') + '><summary>' + t(rest.every(function (n) { return n > b; }) ? 'hardSheets' : rest.every(function (n) { return n < a; }) ? 'easySheets' : 'otherSheets') + '</summary>' + rest.map(one).join('') + '</details>' : '');
       }
@@ -289,7 +289,7 @@
       var m = r[0]; r[1].forEach(function (x) { m[x.id] = x; });
       if (!m[id]) return pMissing();
       frame(i, 'pieces', '<div id="stand"></div>', 'stand');
-      var p; mount($('#stand'), m[id], i, { big: true, by: m[id].composer && L(m[id].composer), fix: fx && P.focus[i.id + '/' + id] }).then(function (x) { p = x; }); var onKey = function (e) { if (e.code === 'Space' && !/^(INPUT|SELECT|BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); if (p) p.play(); } };
+      var p; mount($('#stand'), m[id], i, { big: true, by: m[id].composer && Lang.name(m[id].composer), fix: fx && P.focus[i.id + '/' + id] }).then(function (x) { p = x; }); var onKey = function (e) { if (e.code === 'Space' && !/^(INPUT|SELECT|BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); if (p) p.play(); } };
       addEventListener('keydown', onKey); cleanup.push(function () { removeEventListener('keydown', onKey); });
       var rk = i.id + '/' + id; if (P.review[rk] && P.review[rk].due <= Store.day()) { var dd = Math.min(30, P.review[rk].days * 2); P.review[rk] = { due: Store.addDays(dd), days: dd, t: Date.now() }; Store.progress(); }
     });

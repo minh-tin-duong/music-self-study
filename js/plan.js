@@ -13,7 +13,7 @@
       var ss = A.sessions(ix), n = A.nextOf(i, ix), done = ss.filter(function (x) { return P.done[A.key(i, x.w, x.s)]; }).length, total = y.weeks.length || y.weeks, now = n ? n.w : ss.length ? ss[ss.length - 1].w + 1 : 1;
       function pieces(l, ids) {
         if (!l || !l.length) return ''; return '<h4>' + t('pieces') + '</h4><ul>' + l.map(function (x) {
-          var id = x.libraryIds, name = x.title || x, rcm = x.rcmLevel ? ' <small class="muted">RCM ' + esc(x.rcmLevel) + '</small>' : ''; id = (id || []).filter(function (z) { return lib[z]; });
+          var id = x.libraryIds, name = x.title || x, rcm = x.rcmLevel ? ' <small class="muted">RCM ' + esc(Lang.name(x.rcmLevel)) + '</small>' : ''; id = (id || []).filter(function (z) { return lib[z]; });
           return '<li>' + (id.length ? '<a href="' + A.href(i.id, 'play', id[0]) + '">' + esc(L(name)) + '</a>' + id.slice(1).map(function (z, k) { return ' · <a href="' + A.href(i.id, 'play', z) + '">' + (k + 2) + '</a>'; }).join('') : esc(L(name))) + rcm + '</li>';
         }).join('') + '</ul>' + (ids && ids.length ? '<p class="chips">' + ids.filter(function (z) { return lib[z]; }).map(function (z) { return '<a class="chip" href="' + A.href(i.id, 'play', z) + '">♪ ' + esc(L(lib[z].title)) + '</a>'; }).join('') + '</p>' : '');
       }

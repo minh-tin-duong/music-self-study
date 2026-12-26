@@ -148,7 +148,9 @@
     // a date that opens a line: Spanish and Vietnamese write days and months small elsewhere
     big: function (s) { return s.charAt(0).toUpperCase() + s.slice(1); },
     // a text written in the code as [English, Vietnamese]
-    two: function (x) { return L({ en: x[0], vi: x[1] }); }
+    two: function (x) { return L({ en: x[0], vi: x[1] }); },
+    // a name that stands once for all languages, such as a composer: Chinese readers get it in their own characters too
+    name: function (x) { var w = own(); return typeof x === 'string' && w && w.text[x] || L(x); }
   };
   window.t = function (k, v) { var w = own(), x = TX[k] || [k, k], s = w && w.ui[k] || x[S.lang === 'vi' ? 1 : 0]; if (v) for (var x in v) s = s.split('{' + x + '}').join(v[x]); return s; };
   window.L = function (o) { var w; return o == null ? '' : typeof o !== 'object' ? String(o) : o[S.lang] || (w = own()) && (w.text[o.en + '|' + o.vi] || w.text[o.en]) || o.en || ''; };

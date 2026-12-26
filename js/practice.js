@@ -38,7 +38,7 @@
     // the repeats of the sheet are played as written, unless switched off
     opts.reps = S.reps !== false; var segOn = null;
     // the sustain pedal while the app plays: as printed, else the app's own choice for pieces of a style that uses it
-    var foot = inst.view === 'keyboard' && ex.view !== 'none' && Music.pedal(ex).length > 0, what = [ex.id, ex.libraryId, ex.lib, L(ex.title), ex.credit && L(ex.credit), o.by].join(' '), pk = ex.libraryId || ex.id;
+    var foot = inst.view === 'keyboard' && ex.view !== 'none' && Music.pedal(ex).length > 0, en = function (x) { return x && x.en || x || ''; }, what = [ex.id, ex.libraryId, ex.lib, en(ex.title), en(ex.credit), o.by].join(' '), pk = ex.libraryId || ex.id;
     opts.pedal = foot && ((S.pedal || {})[pk] != null ? !!S.pedal[pk] : !!((ex.peds || []).length || (ex.own || ex.lib || ex.libraryId || o.by) && !/bach|petzold|mozart|clementi|kuhlau|haydn|h[aä]ndel|scarlatti|diabelli|anonym|czerny|hanon/i.test(what)));
     host.className = 'px' + (o.big ? ' big' : '');
     // a button: icon, full words, and short words for a narrow toolbar
