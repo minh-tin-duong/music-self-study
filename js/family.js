@@ -76,7 +76,7 @@
   A.known = function () { return Sync.on() || !!S.alone || !!(Family.profiles[S.who] || {}).name; };
   A.ready = function (go) {
     if (A.known()) return go(); var m = document.getElementById('modal');
-    dialog('<h2>' + t('jnT') + '</h2><p>' + t('jnP', { n: esc(Store.name(S.who)) }) + '</p><div class="row center"><button class="btn primary" data-fam>' + t('jnJoin') + '</button><button class="btn" data-solo>' + t('jnSolo') + '</button></div>');
+    dialog('<h2>' + t('jnT') + '</h2><p>' + t('jnP', { n: esc(Store.name(S.who)) }) + '</p><div class="row center"><button class="btn primary" data-solo>' + t('jnSolo') + '</button><button class="btn" data-fam>' + t('jnJoin') + '</button></div>');
     m.querySelector('[data-solo]').onclick = function () { S.alone = 1; Store.settings(); m.innerHTML = ''; go(); }; m.querySelector('[data-fam]').onclick = joinHelp;
   };
   function joinHelp() {

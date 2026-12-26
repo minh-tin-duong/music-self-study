@@ -9,7 +9,8 @@
   var S = window.S = load('study.settings', {});
   if (!S.lang) S.lang = document.documentElement.lang === 'vi' ? 'vi' : 'en';
   if (!S.theme) S.theme = 'light';
-  if (!S.device) S.device = rid();
+  if (!S.device) S.device = rid(); else if (S.goals == null) S.goals = 0;
+  if (S.goals == null) S.goals = 1; if (!S.goals) (window.INSTRUMENTS || []).forEach(function (i) { if (i.was) i.goal = { min: i.was, days: i.goal.days }; });
 
   /* A learner's data. Every part carries what is needed to join two devices' copies without losing anything:
      set {level:{piano:'beginner'}, min, days, t}   done {"guitar/1/2": {d, t}}   checks {"guitar/1/0": {on, t}}
@@ -39,7 +40,13 @@
       plan: union(a.plan, b.plan, function (x, y) { return union(x, y, function (p, q) { return p.t <= q.t ? p : q; }); })
     };
     // parts written by a newer version of the app are kept, not dropped
-    [a, b].forEach(function (x) { for (var k in x) if (PARTS.indexOf(k) < 0) o[k] = union(a[k], b[k], newer); }); return o;
+    [a, b].forEach(function (x) { for (var k in x) if (PARTS.indexOf(k) < 0) o[k] = union(a[k], b[k], newer); });
+    // an older version of the app leaves out v and brings back a best of the old rule: put right from the recordings themselves
+    Object.keys(o.grades).forEach(function (k) {
+      var g = o.grades[k], v = 0, h = g.h || []; if (g.v || !h.length) return; var l = Object.keys(o.takes).map(function (id) { return o.takes[id]; }).filter(function (m) { return m.key === k && m.v && m.score != null; });
+      if (h.every(function (z) { return l.some(function (m) { if (m.score === z[1]) { v = Math.max(v, m.v); return true; } }); })) { g.v = v; g.best = max.apply(null, h.map(function (z) { return z[1]; })); }
+    });
+    return o;
   }
   function mergeF(a, b) { return { profiles: union(a.profiles, b.profiles, function (x, y) { var n = newer(x, y); var o = { name: n.name, t: n.t, del: n.del, data: mergeP(x.data, y.data) }; if (x.c || y.c) o.c = x.c || y.c; return o; }) }; }
   function canon(x) { return JSON.stringify(x, function (k, v) { return v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (o, z) { o[z] = v[z]; return o; }, {}) : v; }); }

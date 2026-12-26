@@ -22,7 +22,7 @@
           '<label class="tog"><input type="checkbox" id="evall"' + (showAll ? ' checked' : '') + '><span>' + t('evAll') + '</span></label>' + d.stages.map(function (s) {
             var a = s.ids.filter(ok).filter(function (z) { return mine.indexOf(by[z]) < 0; }), b = s.training.filter(ok).filter(function (z) { return mine.indexOf(by[z]) < 0; }); a.sort(function (p, q) { return (by[p].entryWithoutTeacher === 'yes' ? 0 : 1) - (by[q].entryWithoutTeacher === 'yes' ? 0 : 1); });
             return '<h2 class="phase">' + s.stage + '. ' + esc(L(s.title)) + '</h2><p class="muted">' + esc(L(s.goal)) + '</p>' + (a.concat(b).map(function (z) { return card(by[z]); }).join('') || '<p class="small muted">' + t('evHidden') + '</p>');
-          }).join(''));
+          }).join('') + '<div class="card"><h3>' + t('evElse') + '</h3><p>' + t('evElseT') + '</p><ul>' + [['ABRSM', 'https://www.abrsm.org/'], ['Trinity College London', 'https://www.trinitycollege.com/'], ['The Royal Conservatory (RCM)', 'https://www.rcmusic.com/'], ['Music Teachers National Association (MTNA, USA)', 'https://www.mtna.org/']].map(function (x) { return '<li><a target="_blank" rel="noopener" href="' + x[1] + '">' + x[0] + ' ↗</a></li>'; }).join('') + '</ul></div>');
         document.getElementById('evall').onchange = function () { showAll = this.checked; draw(); };
         app.querySelectorAll('[data-ev]').forEach(function (e) {
           var id = e.dataset.ev; function put(f) { var m = Object.assign({}, P.events[id]); f(m); m.t = Date.now(); P.events[id] = m; Store.progress(); }

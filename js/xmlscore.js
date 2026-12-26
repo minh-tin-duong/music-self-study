@@ -86,8 +86,8 @@
               v.Notes.forEach(function (n) {
                 if (n.isRest() || n.IsCueNote) return;
                 var beat = v.Timestamp.RealValue * 4, midi = n.halfTone + 12, dur = n.Length.RealValue * 4, tie = n.NoteTie;
-                if (tie && tie.StartNote !== n && byNote.get(tie.StartNote)) { var r0 = byNote.get(tie.StartNote); r0.dur += dur; byNote.set(n, r0); return; }
-                var h = tech[b + '|' + beat.toFixed(2) + '|' + midi] || {}, r = { start: at + beat, midi: midi, dur: dur, lh: h.finger, pitch: h.pitch || '', rh: '', src: n, hand: n.ParentStaff && n.ParentStaff.idInMusicSheet > 0 ? 'L' : 'R' };
+                if (tie && tie.StartNote !== n && byNote.get(tie.StartNote)) { var r0 = byNote.get(tie.StartNote); r0.dur = at + beat + dur - r0.start; r0.on.push({ at: at + beat, src: n }); byNote.set(n, r0); return; }
+                var h = tech[b + '|' + beat.toFixed(2) + '|' + midi] || {}, r = { start: at + beat, midi: midi, dur: dur, lh: h.finger, pitch: h.pitch || '', rh: '', src: n, on: [], hand: n.ParentStaff && n.ParentStaff.idInMusicSheet > 0 ? 'L' : 'R' };
                 if (h.string) { r.string = h.string; r.fret = h.fret; } byNote.set(n, r); recs.push(r);
               });
             }); }); });
@@ -96,7 +96,9 @@
           barAt.push(at); var peds = [], dn = null; (tech === none ? [] : pedals(xml)).forEach(function (p) { var x = barAt[p[0]] + p[1]; if (dn != null && x > dn) peds.push([dn, x]); dn = p[2] ? x : null; }); if (dn != null) peds.push([dn, at]);
           recs.sort(function (a, b) { return a.start - b.start || a.midi - b.midi; });
           if (!recs.length) throw new Error('no notes');
-          var ev = []; recs.forEach(function (r) { var e = ev[ev.length - 1]; if (!e || r.start - e.start > .01) ev.push(e = { start: r.start, notes: [] }); if (!e.notes.some(function (n) { return n.midi === r.midi; })) e.notes.push(r); });
+          var ev = []; recs.forEach(function (r) { var e = ev[ev.length - 1]; if (!e || r.start - e.start > .01) ev.push(e = { start: r.start, notes: [] }); var same = e.notes.filter(function (n) { return n.midi === r.midi; })[0]; if (!same) e.notes.push(r); else { same.dur = Math.max(same.dur, r.dur); (same.twins = same.twins || []).push(r.src); same.on = same.on.concat(r.on); } });
+          // a key that is struck again while another voice still holds it: the first stroke ends there, the second lasts as long as either voice
+          var last = {}; ev.forEach(function (e) { e.notes.forEach(function (n) { var p = last[n.midi], x = p && p.start + p.dur; if (p && x > n.start + .01) { n.dur = Math.max(n.dur, x - n.start); p.dur = n.start - p.start; n.on = n.on.concat(p.on.filter(function (o) { return o.at > n.start - .01; })); p.on = p.on.filter(function (o) { return o.at <= n.start - .01; }); } last[n.midi] = n; }); });
           ev.forEach(function (e) { e.dur = Math.min.apply(null, e.notes.map(function (n) { return n.dur; })); });
           var ts = ms[Math.min(1, ms.length - 1)].ActiveTimeSignature, unit = ts && ts.Denominator >= 8 ? .5 : 1, full = ts ? ts.RealValue * 4 : 4, pick = barAt[1] < full - .01 && ms.length > 1;
           var frets = inst.view === 'fretboard' && recs.every(function (r) { return r.string; });
@@ -115,7 +117,10 @@
       if (!per) { n = bars(ex); if (n.length === 1 || n[n.length - 1] >= .5 * n[n.length - 2]) { R.StretchLastSystemLine = true; ex.osmd.render(); } }
       // lines whose notes, beams, fingerings and ending brackets reach into the next line's height are set a little further apart, so that each can be shown alone
       var close = lines(ex, zoom); for (ex.apart = ex.apart || 0; close > 0 && ex.apart < 3; ex.apart++) { ex.gap += close / (10 * zoom) + .4; R.MinSkyBottomDistBetweenSystems = ex.gap + (room || 0) / (10 * zoom); ex.osmd.render(); close = lines(ex, zoom); }
-      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { try { var g = R.GNote(n.src), el = g && g.getSVGGElement && g.getSVGGElement(); if (el) { el.classList.add('ev'); el.dataset.i = i; (el.midis = el.midis || []).push(n.midi); } } catch (err) { /* a note without a drawing */ } }); });
+      // "ev": the notes that begin at an event; "tl": the printed end of a tie, which only goes on sounding; data-at: its beat
+      function tag(src, midi, i, at) { try { var g = R.GNote(src), el = g && g.getSVGGElement && g.getSVGGElement(); if (!el || at != null && el.classList.contains('ev')) return; el.classList.add(at == null ? 'ev' : 'tl'); if (at == null) { el.classList.remove('tl'); el.dataset.i = i; } else el.dataset.at = at; (el.midis = el.midis || []).push(midi); } catch (err) { /* a note without a drawing */ } }
+      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { tag(n.src, n.midi, i); (n.twins || []).forEach(function (s) { tag(s, n.midi, i); }); }); });
+      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { n.on.forEach(function (x) { tag(x.src, n.midi, i, x.at); }); }); });
     }
   };
   // the number of bars in each line
