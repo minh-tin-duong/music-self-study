@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Music Self-Study: guitar and piano, English and Vietnamese</title>
-  <meta name="description" content="Free step-by-step guitar and piano practice in English and Vietnamese, with video, sheet music, sound and a grade for your recording.">
+  <title>Music Self-Study: guitar and piano</title>
+  <meta name="description" content="Free step-by-step guitar and piano practice in English, Chinese, Spanish and Vietnamese, with video, sheet music, sound and a grade for your recording.">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <script>
     // Theme and language before first paint
     try {
       var s = JSON.parse(localStorage.getItem('study.settings') || '{}');
       document.documentElement.setAttribute('data-theme', s.theme === 'dark' ? 'dark' : 'light');
-      document.documentElement.lang = s.lang || (/^vi/i.test(navigator.language) ? 'vi' : 'en');
+      // a new reader gets the language of the device when the app has it
+      var l = s.lang || (/^(vi|zh|es)/i.exec(navigator.language) || ['en'])[0].toLowerCase();
+      document.documentElement.lang = l === 'zh' ? 'zh-Hans' : l;
     } catch (e) {}
   </script>
   <link rel="manifest" href="manifest.webmanifest">
@@ -20,38 +22,42 @@
   <meta name="theme-color" content="#7a3b17">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=20261226162823">
+  <link rel="stylesheet" href="style.css?v=20261226164022">
 </head>
 <body>
   <div id="app"></div>
   <div id="modal"></div>
-  <noscript><p style="padding:16px">This app needs JavaScript. / Ứng dụng này cần JavaScript.</p></noscript>
-  <script src="js/glyphs.js?v=20261226162823"></script>
-  <script src="js/texts.js?v=20261226162823"></script>
-  <script src="js/instruments.js?v=20261226162823"></script>
-  <script src="js/music.js?v=20261226162823"></script>
-  <script src="js/store.js?v=20261226162823"></script>
-  <script src="js/review.js?v=20261226162823"></script>
-  <script src="js/mic.js?v=20261226162823"></script>
-  <script src="js/ble.js?v=20261226162823"></script>
-  <script src="js/midi.js?v=20261226162823"></script>
-  <script src="js/pianoout.js?v=20261226162823"></script>
-  <script src="js/feel.js?v=20261226162823"></script>
-  <script src="js/sync.js?v=20261226162823"></script>
-  <script src="js/grade.js?v=20261226162823"></script>
-  <script src="js/xmlscore.js?v=20261226162823"></script>
-  <script src="js/coach.js?v=20261226162823"></script>
-  <script src="js/practice.js?v=20261226162823"></script>
-  <script src="js/app.js?v=20261226162823"></script>
-  <script src="js/real.js?v=20261226162823"></script>
-  <script src="js/listen.js?v=20261226162823"></script>
-  <script src="js/figures.js?v=20261226162823"></script>
-  <script src="js/daily.js?v=20261226162823"></script>
-  <script src="js/plan.js?v=20261226162823"></script>
-  <script src="js/events.js?v=20261226162823"></script>
-  <script src="js/game.js?v=20261226162823"></script>
-  <script src="js/family.js?v=20261226162823"></script>
-  <script src="js/offline.js?v=20261226162823"></script>
-  <script src="js/own.js?v=20261226162823"></script>
+  <noscript><p style="padding:16px">This app needs JavaScript. / 本应用需要 JavaScript。 / Esta app necesita JavaScript. / Ứng dụng này cần JavaScript.</p></noscript>
+  <script src="js/glyphs.js?v=20261226164022"></script>
+  <script src="js/texts.js?v=20261226164022"></script>
+  <script>
+    // Chinese and Spanish words sit in files of their own, read here so that the first page already has them
+    if (l === 'zh' || l === 'es') document.write('<script src="js/lang-' + l + '.js?v=20261226164022"><\/script>');
+  </script>
+  <script src="js/instruments.js?v=20261226164022"></script>
+  <script src="js/music.js?v=20261226164022"></script>
+  <script src="js/store.js?v=20261226164022"></script>
+  <script src="js/review.js?v=20261226164022"></script>
+  <script src="js/mic.js?v=20261226164022"></script>
+  <script src="js/ble.js?v=20261226164022"></script>
+  <script src="js/midi.js?v=20261226164022"></script>
+  <script src="js/pianoout.js?v=20261226164022"></script>
+  <script src="js/feel.js?v=20261226164022"></script>
+  <script src="js/sync.js?v=20261226164022"></script>
+  <script src="js/grade.js?v=20261226164022"></script>
+  <script src="js/xmlscore.js?v=20261226164022"></script>
+  <script src="js/coach.js?v=20261226164022"></script>
+  <script src="js/practice.js?v=20261226164022"></script>
+  <script src="js/app.js?v=20261226164022"></script>
+  <script src="js/real.js?v=20261226164022"></script>
+  <script src="js/listen.js?v=20261226164022"></script>
+  <script src="js/figures.js?v=20261226164022"></script>
+  <script src="js/daily.js?v=20261226164022"></script>
+  <script src="js/plan.js?v=20261226164022"></script>
+  <script src="js/events.js?v=20261226164022"></script>
+  <script src="js/game.js?v=20261226164022"></script>
+  <script src="js/family.js?v=20261226164022"></script>
+  <script src="js/offline.js?v=20261226164022"></script>
+  <script src="js/own.js?v=20261226164022"></script>
 </body>
 </html>

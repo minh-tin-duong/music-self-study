@@ -220,7 +220,7 @@
   }
 
   // ------------------------------------------------------------------ what is shown
-  function hm(x) { return new Date(x).toLocaleTimeString(S.lang === 'vi' ? 'vi' : 'en', { hour: S.lang === 'vi' ? '2-digit' : 'numeric', minute: '2-digit' }); }
+  function hm(x) { return new Date(x).toLocaleTimeString(Lang.loc, { hour: S.lang === 'vi' ? '2-digit' : 'numeric', minute: '2-digit' }); }
   // parts with less than a quarter of an hour between them are one sitting
   function sittings(p, d) {
     var out = []; Object.keys(p.plays || {}).filter(function (id) { var m = p.plays[id]; return !m.del && Store.day(new Date(m.at)) === d; }).sort(function (a, b) { return p.plays[a].at - p.plays[b].at; }).forEach(function (id) { var m = p.plays[id], z = out[out.length - 1]; if (!z || m.at - z.end > 15 * 60000) out.push(z = { id: id, ids: [], at: m.at, secs: 0, runs: [], free: [] }); z.ids.push(id); z.end = m.at + m.len * 1000; z.secs += m.secs; (m.runs || []).forEach(function (r) { z.runs.push({ r: r, id: id }); }); (m.free || []).forEach(function (f) { z.free.push({ f: f, id: id }); });
@@ -235,7 +235,7 @@
     var s = Day.reals(d, p), l = sittings(p, d); if (!s && !l.length) return '';
     return '<div class="rl"><h4>' + Ic('piano') + ' ' + t('rlT') + '</h4><p><b>' + mins(s) + '</b> <span class="muted">' + t('rlOf', { n: Day.goalOn(d, p) }) + '</span></p>' + l.map(function (z) {
       var ks = []; z.runs.forEach(function (x) { var n = names(x.r.k, x.r); if (ks.indexOf(n) < 0) ks.push(n); }); z.free.forEach(function (x) { var n = x.f.name || t('rlFree'); if (ks.indexOf(n) < 0) ks.push(n); });
-      return '<a class="recrow" href="#/family/' + who + '/real/' + z.id + '"><span class="grow"><b>' + hm(z.at) + '–' + hm(z.end) + '</b><small class="muted">' + mins(z.secs) + ' · ' + (ks.length ? esc(ks.slice(0, 4).join(', ')) + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : t('rlFree')) + '</small></span><span class="btn sm">' + Ic('play') + ' ' + t('hearIt') + '</span></a>';
+      return '<a class="recrow" href="#/family/' + who + '/real/' + z.id + '"><span class="grow"><b>' + hm(z.at) + '–' + hm(z.end) + '</b><small class="muted">' + mins(z.secs) + ' · ' + (ks.length ? esc(ks.slice(0, 4).join(S.lang === 'zh' ? '、' : ', ')) + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : t('rlFree')) + '</small></span><span class="btn sm">' + Ic('play') + ' ' + t('hearIt') + '</span></a>';
     }).join('') + '<p class="small muted">' + t('rlNote') + '</p></div>';
   }
   // plays saved keys with the app's own piano; long silences are shortened
@@ -276,7 +276,7 @@
     // the same bars played several times in a row are one line, with the best try
     var rows = []; z.runs.forEach(function (x) { var g = rows[rows.length - 1], r = x.r, o = g && g.x.r; if (g && !r.w && !o.w && o.k === r.k && (o.h || '') === (r.h || '') && Math.abs(o.a - r.a) < 2 && Math.abs(o.b - r.b) < 2) { g.n++; if (r.n > o.n) g.x = x; } else rows.push({ x: x, first: x, n: 1 }); });
     var back = '#/family/' + who;
-    App.frame(null, '', '<a class="back" href="' + back + '">← ' + esc(name) + '</a><div class="hero"><h1>' + t('rlT') + '</h1><p class="muted">' + new Date(z.at).toLocaleDateString(S.lang === 'vi' ? 'vi' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + hm(z.at) + '–' + hm(z.end) + ' · ' + mins(z.secs) + '</p></div><div class="card" id="rlp"><p class="muted">' + t('loading') + '</p></div><div class="card"><h3>' + t('rlWhat') + '</h3>' + (rows.map(function (g, q) {
+    App.frame(null, '', '<a class="back" href="' + back + '">← ' + esc(name) + '</a><div class="hero"><h1>' + t('rlT') + '</h1><p class="muted">' + new Date(z.at).toLocaleDateString(Lang.loc, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + hm(z.at) + '–' + hm(z.end) + ' · ' + mins(z.secs) + '</p></div><div class="card" id="rlp"><p class="muted">' + t('loading') + '</p></div><div class="card"><h3>' + t('rlWhat') + '</h3>' + (rows.map(function (g, q) {
       var x = g.x, r = x.r; return '<button class="recrow rlr" data-q="' + q + '"><span class="grow"><b>' + esc(nm(r.k, r)) + '</b><small class="muted">' + hm(p.plays[g.first.id].at + g.first.r.o * 1000) + ' · ' + (r.w ? t('rlWhole') : t(r.a === r.b ? 'rlBar' : 'rlBars', { a: r.a, b: r.b })) + (r.h ? ' · ' + t('rl' + r.h) : '') + (g.n > 1 ? ' · ' + t('rlTimes', { n: g.n }) : '') + '</small></span><b>' + (g.n > 1 ? '<small class="muted">' + t('rlBest') + '</small> ' : '') + r.n + '</b><span class="btn sm">▶</span></button>';
     }).join('') || (z.free.length ? '' : '<p class="muted">' + t('rlNoRun') + '</p>')) + (z.free.length ? '<h4>' + t('rlOther') + '</h4><p class="small muted">' + t('rlOtherN') + '</p>' + z.free.map(function (x, q) {
       var f = x.f; return '<div class="recrow rlf" data-q="' + q + '"><span class="grow"><input type="text" maxlength="60" value="' + esc(f.name || '') + '" placeholder="' + t('rlName') + '" aria-label="' + t('rlName') + '"><small class="muted">' + hm(p.plays[x.id].at + f.o * 1000) + ' · ' + (f.d < 60 ? t('rlSecs', { n: f.d }) : mins(f.d)) + (f.st ? ' · ' + t('rlSt' + f.st) : '') + '</small></span><button class="btn sm" data-hear aria-label="' + t('hearIt') + '">▶</button></div>';

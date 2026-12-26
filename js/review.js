@@ -31,7 +31,7 @@
   function stars(n) { var k = n >= 90 ? 3 : n >= 75 ? 2 : n >= 60 ? 1 : 0; return '<span class="stars" aria-hidden="true">' + [1, 2, 3].map(function (x) { return '<i' + (x <= k ? ' class="on"' : '') + '>★</i>'; }).join('') + '</span>'; }
   function get(who, d) { var r = (((all.profiles || {})[who] || {})[d]); return r && typeof r === 'object' && !Store.past(who, r.t || 1) ? r : null; }
   function para(k, o) { var x = L(o); if (k === 'rvNext') { x = x.replace(/^(tomorrow|ngày mai|mai)[,:]?\s+/i, ''); x = x.charAt(0).toUpperCase() + x.slice(1); } return x ? '<p><b>' + t(k) + '</b> ' + esc(x) + '</p>' : ''; }
-  function nice(d) { return new Date(d + 'T12:00').toLocaleDateString(S.lang === 'vi' ? 'vi' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  function nice(d) { return new Date(d + 'T12:00').toLocaleDateString(Lang.loc, { weekday: 'long', day: 'numeric', month: 'long' }); }
   function avg(n, a) { return t(n === 1 ? 'rvAvg1' : 'rvAvg', { n: n }) + ' · ' + t('rvMin', { a: a }); }
   // 1, 2, 3, 5 becomes 1–3, 5
   function runs(l) { var o = []; l.forEach(function (n) { var z = o[o.length - 1]; if (z && n === z[1] + 1) z[1] = n; else if (!z || n !== z[1]) o.push([n, n]); }); return o.map(function (z) { return z[0] === z[1] ? z[0] : z[0] + (z[1] === z[0] + 1 ? ', ' : '–') + z[1]; }).join(', '); }
@@ -48,8 +48,8 @@
     },
     // one day: the grade, a line per piece, then the review; "family" adds the line written for the parent
     html: function (who, p, d, names, family) {
-      var l = pieces(p, d), n = score(p, d), r = get(who, d), real = Real.html(who, p, d, names); if (n == null && !r && !real && !l.length) return family ? '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(nice(d)) + '. ' + t(Day.recs(d, p) ? 'rvNoScore' : 'rvNone') + '</p>' : '';
-      return '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(nice(d)) + '</p>' + (n == null ? '' : '<div class="gtop"><div class="gnum"><b>' + n + '</b><small>/100</small></div><div>' + stars(n) + ' <b>' + t(n >= 90 ? 'gd3' : n >= 75 ? 'gd2' : n >= 60 ? 'gd1' : 'gd0') + '</b><div class="small muted">' + avg(l.filter(function (x) { return x.n != null; }).length, Math.floor(Day.secs(d, p) / 60)) + '</div></div></div>') + (l.length ? '<ul class="rvl">' + l.map(function (x) {
+      var l = pieces(p, d), n = score(p, d), r = get(who, d), real = Real.html(who, p, d, names); if (n == null && !r && !real && !l.length) return family ? '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(Lang.big(nice(d))) + Lang.mark('. ') + t(Day.recs(d, p) ? 'rvNoScore' : 'rvNone') + '</p>' : '';
+      return '<h3>' + t('rvDay') + '</h3><p class="small muted">' + esc(Lang.big(nice(d))) + '</p>' + (n == null ? '' : '<div class="gtop"><div class="gnum"><b>' + n + '</b><small>/100</small></div><div>' + stars(n) + ' <b>' + t(n >= 90 ? 'gd3' : n >= 75 ? 'gd2' : n >= 60 ? 'gd1' : 'gd0') + '</b><div class="small muted">' + avg(l.filter(function (x) { return x.n != null; }).length, Math.floor(Day.secs(d, p) / 60)) + '</div></div></div>') + (l.length ? '<ul class="rvl">' + l.map(function (x) {
         var b = x.still || bars(x.m), s = []; if (x.tries > 1) s.push(t('rvTries', { n: x.tries })); if (x.n == null) s.push(t('rvPart')); if (x.better.length) s.push('<span class="ok-ink">' + t('rvBetter', { n: runs(x.better) }) + '</span>'); if (b.length) s.push(t('rvFix', { n: runs(b) })); else if (x.n >= 99 && (x.still || x.m.sum)) s.push(t('rvClean'));
         return '<li><b>' + esc(names(x.k, x.m)) + '</b> ' + (x.n == null ? '' : x.n) + (x.tries > 1 && x.n > x.first ? ' <span class="ok-ink">+' + (x.n - x.first) + '</span>' : '') + '<small class="muted">' + s.join(' · ') + '</small></li>';
       }).join('') + '</ul>' : '') + real +

@@ -1,7 +1,7 @@
 {
  "name": "Music Self-Study",
  "short_name": "Music",
- "description": "Guitar and piano self-study in English and Vietnamese",
+ "description": "Guitar and piano self-study in English, Chinese, Spanish and Vietnamese",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

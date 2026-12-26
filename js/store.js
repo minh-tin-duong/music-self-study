@@ -7,7 +7,7 @@
   function save(k, v) { try { var s = JSON.stringify(v); localStorage.setItem(k, s); return s; } catch (e) { console.warn('save failed', e); } }
   function rid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
   var S = window.S = load('study.settings', {});
-  if (!S.lang) S.lang = document.documentElement.lang === 'vi' ? 'vi' : 'en';
+  if (!S.lang) S.lang = document.documentElement.lang.slice(0, 2);
   if (!S.theme) S.theme = 'light';
   if (!S.device) S.device = rid(); else if (S.goals == null) S.goals = 0;
   if (S.goals == null) S.goals = 1; if (!S.goals) (window.INSTRUMENTS || []).forEach(function (i) { if (i.was) i.goal = { min: i.was, days: i.goal.days }; });
@@ -100,7 +100,7 @@
   }
   var stale = {}; function zeros() { return Object.keys(F.profiles).map(function (id) { var z = zero(F.profiles[id].data); return z ? id + z.t : ''; }).join(); }
   window.Store = {
-    settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', S.theme); document.documentElement.lang = S.lang; },
+    settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', S.theme); document.documentElement.lang = S.lang === 'zh' ? 'zh-Hans' : S.lang; },
     // save soon; tell sync unless only the clock moved
     progress: function (quiet) { clearTimeout(saveT); saveT = setTimeout(saveF, 200); if (!quiet && window.Sync) Sync.changed(); },
     now: function () { clearTimeout(saveT); saveF(); save('study.settings', S); },
@@ -124,14 +124,43 @@
     addDays: function (n, from) { var d = from ? new Date(from + 'T12:00') : new Date(); d.setDate(d.getDate() + n); return Store.day(d); }
   };
   Store.settings();
-  window.t = function (k, v) { var s = (TX[k] || [k, k])[S.lang === 'vi' ? 1 : 0]; if (v) for (var x in v) s = s.split('{' + x + '}').join(v[x]); return s; };
-  window.L = function (o) { return o == null ? '' : typeof o === 'object' ? (o[S.lang] || o.en || '') : String(o); };
+  /* Languages. English and Vietnamese stand side by side in js/texts.js and in the lessons ({en, vi}).
+     Chinese and Spanish have files of their own, read only by those who chose them: js/lang-<zh|es>.js (buttons and messages) and
+     content/lang/<zh|es>/<folder of content>.json (lessons), where the English text is the key. A text that is missing there shows in English;
+     node tools/check_lang.js lists them. "English|Vietnamese" is the key where one English word has two meanings. */
+  var WORDS = window.WORDS = window.WORDS || {}, OWN = { zh: 1, es: 1 }, HAS = /^content\/(guitar|piano-intermediate|sheets|events)\//, asked = {};
+  function own() { return OWN[S.lang] && WORDS[S.lang]; }
+  window.Lang = {
+    all: [['en', 'English'], ['zh', 'Chinese 中文'], ['es', 'Spanish'], ['vi', 'Vietnamese']],
+    // the words of a language that was just chosen
+    load: function (l) { return !OWN[l] || WORDS[l] ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'js/lang-' + l + '.js?v=' + App.version; s.onload = function () { ok(); }; s.onerror = function () { s.remove(); no(new Error('language ' + l)); }; document.body.appendChild(s); }); },
+    // before a content file is shown: its texts in the chosen language. Without a connection they stay English and are asked for again next time.
+    need: function (url) {
+      var m = HAS.exec(url), l = S.lang, u; if (!m || !own()) return Promise.resolve(); u = 'content/lang/' + l + '/' + m[1] + '.json';
+      return asked[u] || (asked[u] = fetch(u + '?v=' + App.version).then(function (r) { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }).then(function (o) { Object.assign(WORDS[l].text, o); }).catch(function (e) { console.warn(e); delete asked[u]; }));
+    },
+    // for dates and times
+    get loc() { return { zh: 'zh-CN', es: 'es-419', vi: 'vi' }[S.lang] || 'en'; },
+    // Monday to Sunday
+    days: function (long) { return { zh: '一二三四五六日'.split(''), es: long ? ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'] : ['L', 'M', 'X', 'J', 'V', 'S', 'D'], vi: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] }[S.lang] || (long ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S']); },
+    // marks between two texts: Chinese has its own, without a space
+    mark: function (m) { return S.lang === 'zh' ? { '. ': '。', '.': '。', ', ': '，', ': ': '：', ':': '：', ' (': '（', ')': '）', ' ': '' }[m] : m; },
+    // a date that opens a line: Spanish and Vietnamese write days and months small elsewhere
+    big: function (s) { return s.charAt(0).toUpperCase() + s.slice(1); },
+    // a text written in the code as [English, Vietnamese]
+    two: function (x) { return L({ en: x[0], vi: x[1] }); }
+  };
+  window.t = function (k, v) { var w = own(), x = TX[k] || [k, k], s = w && w.ui[k] || x[S.lang === 'vi' ? 1 : 0]; if (v) for (var x in v) s = s.split('{' + x + '}').join(v[x]); return s; };
+  window.L = function (o) { var w; return o == null ? '' : typeof o !== 'object' ? String(o) : o[S.lang] || (w = own()) && (w.text[o.en + '|' + o.vi] || w.text[o.en]) || o.en || ''; };
   window.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   window.md = function (o) { return esc(L(o)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
   // a work's number stays in one line with its letters: K. 545, Op. 100, No. 1
-  window.Whole = function (x) { return x.replace(/(^|[\s(])(K\.|Op\.|No\.|WoO|BWV|số) (?=\d)/g, '$1$2\u00a0'); };
-  // "G" in English, "G (Sol)" in Vietnamese
-  window.noteLabel = function (name) { return S.lang === 'vi' && Music.SOLFA[name[0]] ? name + ' (' + Music.SOLFA[name[0]] + name.slice(1) + ')' : name; };
+  window.Whole = function (x) { return x.replace(/(^|[\s(])(K\.|Op\.|No\.|WoO|BWV|số|n\.º) (?=\d)/g, '$1$2\u00a0'); };
+  // "G" in English and Chinese, "G (Sol)" in Vietnamese, "Sol (G)" in Spanish
+  var DO = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+  window.noteLabel = function (name) { return S.lang === 'vi' && Music.SOLFA[name[0]] ? name + ' (' + Music.SOLFA[name[0]] + name.slice(1) + ')' : S.lang === 'es' && DO[name[0]] ? DO[name[0]] + name.slice(1) + ' (' + name + ')' : name; };
+  // the short name on the sheet: Spanish readers know the notes as Do, Re, Mi
+  window.noteShort = function (name) { return S.lang === 'es' && DO[name[0]] ? DO[name[0]] + name.slice(1) : name; };
 
   // ------------------------------------------------------------------ the practice day
   function sum(o) { var n = 0; for (var k in o || {}) n += o[k]; return n; }
@@ -157,7 +186,7 @@
   };
 
   // pages glide only for those who want movement
-  window.When = function (x) { var d = new Date(x); return S.lang === 'vi' ? d.toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' }) + ', ' + d.toLocaleDateString('vi') : d.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' }); };
+  window.When = function (x) { var d = new Date(x); return S.lang === 'vi' ? d.toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' }) + ', ' + d.toLocaleDateString('vi') : d.toLocaleString(Lang.loc, { dateStyle: 'medium', timeStyle: 'short' }); };
   window.Glide = function () { return matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'; };
   // iPhone and iPad can break off a write when the app is left: it is done again when the app is back
   function again(fn, n) {

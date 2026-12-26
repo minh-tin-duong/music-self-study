@@ -4,9 +4,9 @@
   'use strict';
   function sp(n) { return Music.spell(n).name; }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
-  function join(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ' + t('and') + ' ' + a[a.length - 1]; }
+  function join(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(S.lang === 'zh' ? '、' : ', ') + ' ' + t('and') + ' ' + a[a.length - 1]; }
   // where to find a note on a fretted instrument
-  function place(n) { return n.string == null ? '' : ' (' + t(n.fret ? 'cAt' : 'cOpen', { s: n.string, f: n.fret }) + (n.fret && n.lh ? ', ' + t('cFinger', { n: n.lh }) : '') + ')'; }
+  function place(n) { return n.string == null ? '' : Lang.mark(' (') + t(n.fret ? 'cAt' : 'cOpen', { s: n.string, f: n.fret }) + (n.fret && n.lh ? Lang.mark(', ') + t('cFinger', { n: n.lh }) : '') + Lang.mark(')'); }
   function evs(ex, a, b) { return ex.events.map(function (e, i) { return { e: e, i: i, bar: Music.barOf(ex, e.start) }; }).filter(function (x) { return x.bar >= a && x.bar <= b; }); }
   function barName(ex, a, b) { var g = Music.between(ex, a, b); return !g[1] ? t('cBar0') : g[0] === g[1] ? t('cBar', { n: g[0] }) : t('cBars', { a: g[0], b: g[1] }); }
   // how the printed numbers differ from counting the bars: [[from this bar on, by so much], ...]; kept with a grade, because the sheet isn't at hand later
@@ -23,11 +23,11 @@
     });
     if (swap.length > 2) out.push(t('cMoreS', { n: swap.length - 2 })); swap.slice(0, 2).reverse().forEach(function (s) { out.unshift(t(r.exact ? 'cSwapX' : 'cSwap', { a: noteLabel(Music.nameOf(s[1]).replace('#', '♯')), b: '<b>' + noteLabel(sp(s[0])) + '</b>' + place(s[0]) })); });
     // from the keys of a piano it is certain which notes are missing, and in which hand
-    var both = r.exact && !r.hand && ex.events.some(function (e) { return e.notes.some(function (n) { return n.hand === 'L'; }); }); if (r.exact && miss.length) { ['R', 'L'].forEach(function (h) { var m = both ? miss.filter(function (n) { return (n.hand === 'L') === (h === 'L'); }) : h === 'R' ? miss : [], l = uniq(m.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>'; })); if (l.length) out.push(((both ? t(h === 'L' ? 'dL' : 'dR') + ': ' : '') + t(l.length > 1 ? 'cGoneN' : 'cGone1', { n: join(l.slice(0, 4)) })).replace(/^[a-zà-ỹ]/, function (c) { return c.toUpperCase(); })); }); }
+    var both = r.exact && !r.hand && ex.events.some(function (e) { return e.notes.some(function (n) { return n.hand === 'L'; }); }); if (r.exact && miss.length) { ['R', 'L'].forEach(function (h) { var m = both ? miss.filter(function (n) { return (n.hand === 'L') === (h === 'L'); }) : h === 'R' ? miss : [], l = uniq(m.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>'; })); if (l.length) out.push(((both ? t(h === 'L' ? 'dL' : 'dR') + Lang.mark(': ') : '') + t(l.length > 1 ? 'cGoneN' : 'cGone1', { n: join(l.slice(0, 4)) })).replace(/^[a-zà-ỹ]/, function (c) { return c.toUpperCase(); })); }); }
     else if (miss.length) { var l = uniq(miss.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>' + (miss.length < 3 ? place(n) : ''); })); out.push(t(l.length > 1 ? 'cMissN' : 'cMiss1', { n: join(l.slice(0, 4)) })); }
     if (stop) out.push(t('cStop', { n: '<b>' + noteLabel(sp(stop)) + '</b>' }));
     else if (late.length) out.push(t('cLate', { n: '<b>' + noteLabel(sp(late[0])) + '</b>' })); if (early.length) out.push(t('cEarly', { n: '<b>' + noteLabel(sp(early[0])) + '</b>' }));
-    return { html: out.slice(0, 4).join(' '), kind: swap.length + miss.length > (stop ? 2 : late.length + early.length) ? 'notes' : stop ? 'stop' : late.length + early.length ? 'time' : 'notes' };
+    return { html: out.slice(0, 4).join(Lang.mark(' ')), kind: swap.length + miss.length > (stop ? 2 : late.length + early.length) ? 'notes' : stop ? 'stop' : late.length + early.length ? 'time' : 'notes' };
   }
 
   // the bars to repair: the weakest one, with a neighbour if it is weak too, or if there are too few notes to judge

@@ -181,7 +181,7 @@
           if (!tab) {
             var lo = mine.slice().sort(function (a, b) { return a.midi - b.midi; }), f = lo.map(function (n) { return n.lh; }).filter(Boolean);
             if (f.length) g += text(x, S.finger, f.join(''), 'fg ' + (S.clef === 'bass' ? 'L' : 'R'));
-            if (showNames) g += text(x, S.names, lo.map(function (n) { return spell(n).name; }).join(lo.length > 1 ? ' ' : ''), 'nn');
+            if (showNames) g += text(x, S.names, lo.map(function (n) { return noteShort(spell(n).name); }).join(lo.length > 1 ? ' ' : ''), 'nn');
           }
         });
         if (tab) {
@@ -189,7 +189,7 @@
           e.notes.slice().sort(function (a, b) { return b.string - a.string; }).forEach(function (nt) {
             var ty = tabT + (nt.string - 1) * TS;
             g += '<circle class="tabbg" cx="' + x.toFixed(1) + '" cy="' + ty + '" r="7.5"/>' + text(x, ty + 4.5, nt.fret, 'fr');
-            if (nt.rh) rh.push(nt.rh); nm.push(spell(nt).name);
+            if (nt.rh) rh.push(nt.rh); nm.push(noteShort(spell(nt).name));
           });
           if (rh.length) g += text(x, tabB + 18, rh.join(''), 'rh');
           if (showNames) g += text(x, tabB + 36, nm.join(nm.length > 2 ? '' : ' '), 'nn');
@@ -224,9 +224,9 @@
     for (var i = 0; i < 6; i++) { s += '<line class="fbstr" style="stroke-width:' + (1 + i * .45) + '" x1="' + (x0 - 24) + '" x2="' + W + '" y1="' + (y0 + i * sh) + '" y2="' + (y0 + i * sh) + '"/>' + text(9, y0 + i * sh + 4, i + 1, 'fbn'); }
     dots.forEach(function (d) {
       var x = d.fret ? x0 + (d.fret - .28) * fw : x0 - 20, y = y0 + (d.string - 1) * sh;
-      s += '<g class="fbdot ' + (d.cls || '') + (d.fret ? '' : ' open') + '"><circle cx="' + x + '" cy="' + y + '" r="9.5"/>' + text(x, y + 4.5, d.label, '') + '</g>';
+      s += '<g class="fbdot ' + (d.cls || '') + (d.fret ? '' : ' open') + '">' + (String(d.label).length < 3 ? '<circle cx="' + x + '" cy="' + y + '" r="9.5"/>' : '<rect x="' + (x - 3 - d.label.length * 3.3) + '" y="' + (y - 9.5) + '" width="' + (6 + d.label.length * 6.6) + '" height="19" rx="9.5"/>') + text(x, y + 4.5, d.label, '') + '</g>';
     });
-    return '<svg class="fb" viewBox="0 0 ' + W + ' ' + (y0 + 5 * sh + 32) + '" role="img" aria-label="Fretboard">' + s + '</svg>';
+    return '<svg class="fb" viewBox="0 0 ' + W + ' ' + (y0 + 5 * sh + 32) + '" role="img" aria-label="' + Lang.two(['Fretboard', 'Cần đàn']) + '">' + s + '</svg>';
   }
 
   // ------------------------------------------------------------------ keyboard
@@ -259,7 +259,7 @@
     // it begins at a C or an F and ends at an E or a B, where the groups of black keys begin and end
     if (width) { while (lo > 21 && lo % 12 !== 0 && lo % 12 !== 5) lo--; while (hi < 108 && hi % 12 !== 4 && hi % 12 !== 11) hi++; }
     function whites() { var n = 0; for (var k = lo; k <= hi; k++) if (!BLACK[k % 12]) n++; return n; }
-    var n = whites(), slim = width && !height, kw = slim ? width / n : width ? Math.min(height / 5.4, width / n) : 24, px = width ? kw / 24 : 1, T = slim ? Math.min(118, 52 / px) : width ? Math.max(Math.min(84, height), Math.min(height, kw * 6.6)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8;
+    var n = whites(), slim = width && !height, kw = slim ? width / n : width ? Math.min(height / 5.4, width / n) : 24, px = width ? kw / 24 : 1, T = slim ? Math.min(118, 52 / px) : width ? Math.max(Math.min(84, height), Math.min(height, kw * 6.6)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8, long = noteShort('G').length > 1; if (long) f = Math.min(f, 14);
     // drawn like a real keyboard seen from above: light keys with a front edge in a dark bed, dark keys with a raised face and a shadow, a strip of
     // felt behind them. The first shape of each key carries its color alone; light and shade lie over it, so they suit every color. u: one pixel
     var by = {}, u = width ? 1 / px : .58, id = 'kb' + (++boards), gap = slim ? .7 * u : 1.05 * u, lip = slim ? 1.4 * u : 3.4 * u, r3 = Math.min(3.2, slim ? 1.2 * u : 3 * u), sh = ''; dots.forEach(function (d) { by[d.midi] = d; });
@@ -273,12 +273,12 @@
       if (blk) { r += '<path class="kf" fill="url(#' + id + 'b)" d="' + tongue(cx + 1.9, wd - 3.8, -9, ht + 10 - (slim ? 9 : 6.5), 1.8) + '"/>'; sh += tongue(cx + .4, wd + (slim ? 1 : 2.4 * u), -9, ht + 10 + (slim ? 1 : 2.6 * u), 2.4); }
       else r += '<path class="ks" fill="url(#' + id + 'w)" d="' + tongue(cx, wd, -9, ht + 10, r3) + '"/><path class="kl" d="M' + v(cx) + ' ' + v(ht + 1 - lip) + 'h' + v(wd) + 'v' + v(lip - r3) + 'a' + v(r3) + ' ' + v(r3) + ' 0 0 1 ' + v(-r3) + ' ' + v(r3) + 'h' + v(2 * r3 - wd) + 'a' + v(r3) + ' ' + v(r3) + ' 0 0 1 ' + v(-r3) + ' ' + v(-r3) + 'z"/><path class="kp" d="M' + v(cx) + ' 0h' + v(1.7 * u) + 'v' + v(ht - r3 * .3) + 'h' + v(-1.7 * u) + 'zM' + v(cx + wd) + ' 0h' + v(-1.7 * u) + 'v' + v(ht - r3 * .3) + 'h' + v(1.7 * u) + 'z"/>';
       if (d && d.label) r += '<g class="kd ' + (d.cls || '') + '"><circle cx="' + v(mid) + '" cy="' + v(cy) + '" r="8.5"/>' + text(v(mid), v(cy + 4.5), d.label, '') + '</g>';
-      if (slim) { if (name === 'C') cs += '<text class="kc c" x="' + (m === 108 ? cx + 23 : cx + 12) + '" y="' + (T - 5) + '" style="stroke-width:' + (2.6 / px).toFixed(1) + 'px;font-size:' + (9 / px).toFixed(1) + 'px' + (m === 108 ? ';text-anchor:end' : '') + '">C' + (m / 12 - 1) + '</text>'; } else if (width ? !blk && (24 * px > 13 || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + v(mid) + '" y="' + v(low) + '" style="font-size:' + f.toFixed(1) + 'px">' + name + (name === 'C' && (!width || 24 * px > 17) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
+      if (slim) { if (name === 'C') cs += '<text class="kc c" x="' + (m === 108 ? cx + 23 : cx + 12) + '" y="' + (T - 5) + '" style="stroke-width:' + (2.6 / px).toFixed(1) + 'px;font-size:' + (9 / px).toFixed(1) + 'px' + (m === 108 ? ';text-anchor:end' : '') + '">' + noteShort('C') + (m / 12 - 1) + '</text>'; } else if (width ? !blk && (24 * px > (long ? 14.5 : 13) || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + v(mid) + '" y="' + v(low) + '" style="font-size:' + f.toFixed(1) + 'px">' + noteShort(name) + (name === 'C' && (!width || 24 * px > (long ? 30 : 17)) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
       r += '</g>'; if (blk) b += r; else { w += r; x += 24; }
     }
     function fade(k, l) { return '<linearGradient id="' + id + k + '" x1="0" y1="0" x2="0" y2="1">' + l.map(function (q) { return '<stop offset="' + q[0] + '" stop-color="' + q[1] + '" stop-opacity="' + q[2] + '"/>'; }).join('') + '</linearGradient>'; }
     var defs = '<defs>' + fade('w', [[0, '#1b2330', .13], [.3, '#1b2330', .035], [.62, '#1b2330', 0], [1, '#1b2330', .03]]) + fade('b', [[0, '#fff', .05], [.5, '#fff', .1], [.92, '#fff', .2], [1, '#fff', .34]]) + fade('t', [[0, '#000', .42], [1, '#000', 0]]) + '</defs>', felt = slim ? 1.2 * u : 2.4 * u;
-    return '<svg class="kbd' + (width ? ' full' : '') + (slim ? ' slim" aria-hidden="true' : '') + '" data-z="' + (width && px < .9 ? Math.min(1.35, .9 / px).toFixed(2) : 1) + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + ' style="' + (width ? 'width:' + Math.floor(n * kw) + 'px' : 'max-width:' + Math.max(460, x * 1.7) + 'px') + '"' + ' role="img" aria-label="Keyboard">' + defs +
+    return '<svg class="kbd' + (width ? ' full' : '') + (slim ? ' slim" aria-hidden="true' : '') + '" data-z="' + (width && px < .9 ? Math.min(1.35, .9 / px).toFixed(2) : 1) + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + ' style="' + (width ? 'width:' + Math.floor(n * kw) + 'px' : 'max-width:' + Math.max(460, x * 1.7) + 'px') + '"' + ' role="img" aria-label="' + Lang.two(['Keyboard', 'Bàn phím']) + '">' + defs +
       '<rect class="kbed" x="-1" y="-9" width="' + (x + 2) + '" height="' + v(T + 11.6) + '" rx="' + v(r3 * 1.2) + '"/>' + w + '<path class="ksh" d="' + sh + '"/>' + b + '<g class="ktop"><rect x="-1" y="0" width="' + (x + 2) + '" height="' + v(slim ? 3 * u : 9 * u) + '" fill="url(#' + id + 't)"/><rect class="kfelt" x="-1" y="0" width="' + (x + 2) + '" height="' + v(felt) + '"/></g>' + cs + '</svg>';
   }
 

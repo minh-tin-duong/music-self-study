@@ -18,8 +18,8 @@
     var o = '<g transform="translate(' + x + ' 14)' + (flip ? ' translate(152 0) scale(-1 1)' : '') + '">' + g + '</g>';
     f.forEach(function (q, k) { if (names[k]) o += dot(x + (flip ? 152 - q[0] : q[0]), 14 + q[1], names[k], 'hl'); }); return o;
   }
-  var N = [['E', 'Mi'], ['A', 'La'], ['D', 'Rê'], ['G', 'Sol'], ['B', 'Si'], ['E', 'Mi']];                 // string 6 to 1
-  function nm(k) { return S.lang === 'vi' ? N[k][0] + ' (' + N[k][1] + ')' : N[k][0]; }
+  var N = ['E', 'A', 'D', 'G', 'B', 'E'];                 // string 6 to 1
+  function nm(k) { return noteLabel(N[k]); }
   var D = {
     pegs: function () {
       // the front of the headstock with the neck below: strings 6 5 4 go to the left side, 3 2 1 to the right
@@ -32,11 +32,11 @@
     'left-hand': function () {
       var s = hand(4, ['', '1', '2', '3', '4'], true); s += '<rect class="wood" x="190" y="60" width="170" height="70"/>'; [240, 330].forEach(function (x) { s += '<line class="fret" x1="' + x + '" x2="' + x + '" y1="58" y2="132"/>'; }); s += '<line class="str" x1="190" x2="360" y1="95" y2="95"/>' + dot(314, 95, '✓', 'good') + dot(330, 158, '✗', 'bad') + '<line class="axle" x1="330" y1="134" x2="330" y2="144"/>'; return [370, 215, s];
     },
-    tab: function () { var s = ''; for (var k = 0; k < 6; k++) { var y = 18 + k * 22; s += '<line class="st" x1="70" x2="330" y1="' + y + '" y2="' + y + '"/>' + T(56, y + 5, k + 1, 'fs en'); } s += T(20, 78, S.lang === 'vi' ? 'Dây' : 'String', 'fs mid'); [[120, 1, 0], [190, 2, 1], [260, 3, 2]].forEach(function (q) { s += dot(q[0], 18 + (q[1] - 1) * 22, q[2], 'hl'); }); var w = S.lang === 'vi' ? ['dây 1 buông', 'dây 2, phím 1', 'dây 3, phím 2'] : ['string 1, open', 'string 2, fret 1', 'string 3, fret 2']; w.forEach(function (x, k) { s += T(110 + k * 90, 160, x, 'fs mid'); }); return [340, 172, s]; },
+    tab: function () { var s = ''; for (var k = 0; k < 6; k++) { var y = 18 + k * 22; s += '<line class="st" x1="70" x2="330" y1="' + y + '" y2="' + y + '"/>' + T(56, y + 5, k + 1, 'fs en'); } s += T(20, 78, Lang.two(['String', 'Dây']), 'fs mid'); [[120, 1, 0], [190, 2, 1], [260, 3, 2]].forEach(function (q) { s += dot(q[0], 18 + (q[1] - 1) * 22, q[2], 'hl'); }); [['string 1, open', 'dây 1 buông'], ['string 2, fret 1', 'dây 2, phím 1'], ['string 3, fret 2', 'dây 3, phím 2']].map(Lang.two).forEach(function (x, k) { s += T(110 + k * 90, 160, x, 'fs mid'); }); return [340, 172, s]; },
     staff: function () { return null; }
   };
   window.figure = function (name) {
-    if (!W[name]) return ''; var w = W[name][S.lang === 'vi' ? 1 : 0], cap = '<figcaption class="small muted">' + w + '</figcaption>';
+    if (!W[name]) return ''; var w = Lang.two(W[name]), cap = '<figcaption class="small muted">' + w + '</figcaption>';
     if (name === 'staff') return '<figure class="fig"><div class="figrow">' + [[3, 'G', 55], [2, 'B', 59], [1, 'E', 64]].map(function (q) { return '<div>' + Music.staffNote({ string: q[0], fret: 0, midi: q[2] }) + '<b>' + noteLabel(q[1]) + '</b> · ' + t('string', { n: q[0] }) + '</div>'; }).join('') + '</div>' + cap + '</figure>';
     var d = D[name](); return '<figure class="fig"><svg viewBox="0 0 ' + d[0] + ' ' + d[1] + '" style="max-width:' + Math.round(d[0] * 1.15) + 'px" role="img" aria-label="' + w + '">' + d[2] + '</svg>' + cap + '</figure>';
   };

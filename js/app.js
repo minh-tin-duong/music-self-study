@@ -5,7 +5,8 @@
   var app = document.getElementById('app'), modal = document.getElementById('modal'), V = (document.currentScript.src.match(/v=([^&]+)/) || [0, '1'])[1];
   var SHOWN = INSTRUMENTS.filter(function (i) { return !i.hidden; });
   var cleanup = [], cache = {}, token = 0;
-  function get(url) { return cache[url] || (cache[url] = fetch(url + '?v=' + V).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }).catch(function (e) { delete cache[url]; throw e; })); }
+  function get(url) { return Promise.all([read(url), Lang.need(url)]).then(function (r) { return r[0]; }); }
+  function read(url) { return cache[url] || (cache[url] = fetch(url + '?v=' + V).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }).catch(function (e) { delete cache[url]; throw e; })); }
   // loads for a page: when another page was opened in the meantime, nothing more happens
   function load(l) { var my = token; return Promise.all(l).then(function (r) { return my === token ? r : new Promise(function () {}); }); }
   function indexOf(i) { return get('content/' + i.id + '/index.json').then(function (x) { i.credits = x.credits; return x; }); }
@@ -28,11 +29,11 @@
     if (i) { Clock.course = i; Day.def = i.goal; }
     if (cls === 'stand') app.innerHTML = '<header class="deckbar"><a class="btn ghost bk" href="' + (from1 || href(i.id, tab)) + '" aria-label="' + t(from1 ? 'back' : tab) + '">' + Ic('back') + '</a><div class="dt" id="dt"></div><span id="dx"></span><div class="pstat mini" id="ps" role="status" hidden></div>' + Clock.pill() + '<a class="btn ghost" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a></header><p class="nonet" role="status">' + t('noNet') + '</p><main class="stand">' + body + '</main>';
     else app.innerHTML = '<header class="appbar"><a class="brand" href="#/"><span class="logo">♪</span><span>' + t('app') + '</span></a><span class="grow"></span>' +
-      '<button class="btn ghost chip-me" id="me" aria-haspopup="dialog">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>') + '<span>' + esc(Store.name(S.who)) + '</span><i id="sy"></i></button><label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang"><option value="en">English</option><option value="vi">Vietnamese</option></select></label>' +
+      '<button class="btn ghost chip-me" id="me" aria-haspopup="dialog">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>') + '<span>' + esc(Store.name(S.who)) + '</span><i id="sy"></i></button><label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang">' + Lang.all.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>' +
       '<button class="btn ghost" id="theme" aria-label="' + t(S.theme === 'dark' ? 'light' : 'dark') + '">' + (S.theme === 'dark' ? Ic('sun') + '<span>' + t('light') : Ic('moon') + '<span>' + t('dark')) + '</span></button><a class="btn ghost gear" href="#/settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>' + GEAR + '<span>' + t('settings') + '</span></a></header>' +
-      (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">, ' + esc(L(i.level)).toLowerCase() + '</span><i class="chev"></i></a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].concat(i.events ? [['events', href(i.id, 'events')]] : []).map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '><span class="tabL">' + t(x[0]) + '</span><span class="tabS">' + t(x[0] === 'daily' || x[0] === 'pieces' || x[0] === 'events' ? x[0] + 'S' : x[0]) + '</span></a>'; }).join('') + '<span class="grow"></span><span class="tabr"><a class="gear2" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a>' + Clock.pill() + '</span></nav>' + (i.view === 'keyboard' ? '<div class="pstat" id="ps" role="status" hidden></div>' : '') : '') +
+      (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">, ' + esc(L(i.level)).toLowerCase() + '</span><i class="chev"></i></a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].concat(i.events ? [['events', href(i.id, 'events')]] : []).map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '><span class="tabL">' + t(x[0]) + '</span><span class="tabS">' + t(x[0] + 'S') + '</span></a>'; }).join('') + '<span class="grow"></span><span class="tabr"><a class="gear2" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a>' + Clock.pill() + '</span></nav>' + (i.view === 'keyboard' ? '<div class="pstat" id="ps" role="status" hidden></div>' : '') : '') +
       '<p class="nonet" role="status">' + t('noNet') + '</p><main class="wrap ' + (cls || '') + '">' + body + '</main>' + '<footer class="foot wrap small muted"><details><summary>' + t('footT') + '</summary><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></details></footer>';
-    var l = document.getElementById('lang'); if (l) l.value = S.lang; if (l) l.onchange = function () { S.lang = l.value; Store.settings(); route(true); };
+    var l = document.getElementById('lang'); if (l) l.value = S.lang; if (l) l.onchange = function () { var to = l.value; Lang.load(to).then(function () { S.lang = to; Store.settings(); route(true); }, function (e) { console.warn(e); l.value = S.lang; Note(t('failed')); }); };
     [].forEach.call(document.querySelectorAll('#theme,[data-theme-btn]'), function (b) { b.onclick = function () { S.theme = S.theme === 'dark' ? 'light' : 'dark'; Store.settings(); route(true); }; });
     // the Settings button stays in reach in the tab bar when the top bar is out of view
     if (barSeen) { barSeen.disconnect(); document.body.classList.remove('nobar'); if (l) barSeen.observe(app.querySelector('.appbar')); }
@@ -70,14 +71,14 @@
   }
   // videos in the reader's language first; the first one is in full view, the others one tap away
   function vids(l) {
-    l = l.slice().sort(function (a, b) { return (b.lang === S.lang) - (a.lang === S.lang); });
+    l = l.slice().sort(function (a, b) { var w = l.some(function (x) { return x.lang === S.lang; }) ? S.lang : 'en'; return (b.lang === w) - (a.lang === w); });
     return '<div class="vids one">' + vidHtml(l[0]) + '</div>' + (l.length > 1 ? '<details class="more"><summary>' + t('moreVids', { n: l.length - 1 }) + '</summary><div class="vids">' + l.slice(1).map(vidHtml).join('') + '</div></details>' : '');
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.yt[data-yt] button'); if (!b) return; var d = b.parentNode, x = d.dataset; stopSound();
     if (!navigator.onLine) { d.innerHTML = '<p>' + t('vidOff') + '</p>'; return; }
     var was = d.innerHTML;
-    d.innerHTML = '<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(x.t) + '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.yt) + '?autoplay=1&enablejsapi=1&rel=0&playsinline=1' + (x.s ? '&start=' + x.s : '') + (x.e ? '&end=' + x.e : '') + '&hl=' + S.lang + '"></iframe>';
+    d.innerHTML = '<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(x.t) + '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.yt) + '?autoplay=1&enablejsapi=1&rel=0&playsinline=1' + (x.s ? '&start=' + x.s : '') + (x.e ? '&end=' + x.e : '') + '&hl=' + Lang.loc + '"></iframe>';
     // connected to a network, but the video site cannot be reached: say so in place of an empty dark box. A player that answers is
     // never taken away, even when a content blocker stops the check itself
     var f = d.firstChild, alive = false, late = setTimeout(fail, 12000);
@@ -102,9 +103,9 @@
     });
   }
   function weekDots() {
-    var now = new Date(), off = (now.getDay() + 6) % 7, n = 0, names = S.lang === 'vi' ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    var now = new Date(), off = (now.getDay() + 6) % 7, n = 0, names = Lang.days();
     var h = names.map(function (x, k) { var d = Store.addDays(k - off), st = k > off ? 'none' : Day.state(d); if (Day.secs(d) >= 30) n++; return '<span class="dot' + (st === 'full' ? ' on' : st === 'part' ? ' half' : '') + (k === off ? ' today' : '') + '">' + x + '</span>'; }).join('');
-    return '<div class="card"><h3>' + t('thisweek') + '</h3><div class="dots">' + h + '</div>' + App.dotKey() + '<p class="small muted">' + t('days', { n: n, g: Day.goal().days }) + '. ' + t('goal4') + '</p></div>';
+    return '<div class="card"><h3>' + t('thisweek') + '</h3><div class="dots">' + h + '</div>' + App.dotKey() + '<p class="small muted">' + t('days', { n: n, g: Day.goal().days }) + Lang.mark('. ') + t('goal4') + '</p></div>';
   }
   function due(i) { return Object.keys(P.review).filter(function (k) { return k.indexOf(i.id + '/') === 0 && P.review[k].due <= Store.day(); }).map(function (k) { return k.slice(i.id.length + 1); }); }
   function pInst(i) {
@@ -113,8 +114,8 @@
       var n = nextOf(i, ix), ss = sessions(ix), started = ss.some(function (x) { return P.done[key(i, x.w, x.s)]; }), title = {}; ix.pieces.forEach(function (p) { title[p.id] = p; });
       var last = ss.filter(function (x) { return P.done[key(i, x.w, x.s)]; }).pop(), lastEx = last && (last.d.exercises.slice(-1)[0]);
       var rv = due(i).filter(function (id) { return title[id]; }), quick = rv[0] || lastEx || (ss.filter(function (x) { return x.d.exercises.length; })[0] || { d: { exercises: [] } }).d.exercises[0];
-      var h = '<h1 class="sr">' + t('lessons') + '</h1><div class="grid2 top"><div class="card next">' + (n ? '<h4>' + t('next') + '</h4><h2>' + esc(L(n.d.title)) + '</h2><p class="muted">' + t('week', { n: n.w }) + ' · ' + t('session', { n: n.s }) + ' · ' + t('min', { n: n.d.minutes }) + '</p><a class="btn primary lg" href="' + href(i.id, 'week', n.w, n.s) + '">' + t(started ? 'cont' : 'startS') + '</a>' : '<p>' + t('alldone') + '</p><a class="btn primary" href="' + href(i.id, 'pieces') + '">' + t('pieces') + '</a>') +
-        (quick && started ? '<div class="quick"><b>' + t('short') + '</b> ' + t('shortText') + ' <a href="' + href(i.id, 'play', quick) + '">' + t('shortBtn') + ': ' + esc(L(title[quick].title)) + '</a></div>' : '') + '</div>' + weekDots() + '</div>';
+      var h = '<h1 class="sr">' + t('learn') + '</h1><div class="grid2 top"><div class="card next">' + (n ? '<h4>' + t('next') + '</h4><h2>' + esc(L(n.d.title)) + '</h2><p class="muted">' + t('week', { n: n.w }) + ' · ' + t('session', { n: n.s }) + ' · ' + t('min', { n: n.d.minutes }) + '</p><a class="btn primary lg" href="' + href(i.id, 'week', n.w, n.s) + '">' + t(started ? 'cont' : 'startS') + '</a>' : '<p>' + t('alldone') + '</p><a class="btn primary" href="' + href(i.id, 'pieces') + '">' + t('pieces') + '</a>') +
+        (quick && started ? '<div class="quick"><b>' + t('short') + '</b> ' + t('shortText') + ' <a href="' + href(i.id, 'play', quick) + '">' + t('shortBtn') + Lang.mark(': ') + esc(L(title[quick].title)) + '</a></div>' : '') + '</div>' + weekDots() + '</div>';
       if (rv.length) h += '<div class="card"><h3>' + t('review') + '</h3><div class="chips">' + rv.map(function (id) { return '<a class="chip" href="' + href(i.id, 'play', id) + '">' + esc(L(title[id].title)) + '</a>'; }).join('') + '</div><p class="small muted">' + t('reviewText') + '</p></div>';
       h += '<a class="card pick planl" href="' + href(i.id, 'plan') + '"><span class="pic">' + Ic('cal') + '</span><span><b>' + t('plYear') + '</b><span class="muted">' + t('plYearN', { n: n ? n.w : ready(ix).length }) + '</span></span></a>';
       var ph = null;
@@ -248,7 +249,7 @@
         var pick = (s.exercises || []).slice(-1)[0], gr = toRec && P.grades[i.id + '/' + toRec], sc = gr && Store.day(new Date(gr.t)) === Store.day() ? Math.max.apply(null, gr.h.filter(function (x) { return Store.day(new Date(x[0])) === Store.day(); }).map(function (x) { return x[1]; }).concat(0)) : null, name = toRec && ex[toRec] ? esc(L(ex[toRec].title)) : '';
         if (sc != null && sc < 85) P.review[i.id + '/' + toRec] = { due: Store.addDays(sc < 75 ? 1 : 3), days: sc < 75 ? 1 : 3, t: Date.now() };
         var adv = sc == null ? '' : '<p>' + t(sc < 60 ? 'aRepeat' : sc < 85 ? 'aReview' : 'aOn', { n: name, s: sc }) + '</p>' + (sc < 60 ? '<div class="row center"><button class="btn" data-rep>↻ ' + t('aRepeatB') + '</button></div>' : '');
-        dialog('<h2>' + t(s.steps.some(function (x, q) { return star(q); }) ? 'well' : 'wellSelf') + ' ✓</h2>' + adv + (sc == null && pick ? '<p>' + t('feel') + '</p><div class="row center feel"><button class="btn" data-d="1">' + t('hard') + '</button><button class="btn" data-d="3">' + t('ok') + '</button><button class="btn" data-d="7">' + t('easy') + '</button></div><p class="small muted">' + t('feelNote') + '</p>' : '') + '<div class="row center"><a class="btn primary" href="' + href(i.id) + '">' + t('daily') + '</a>' + (nx ? '<a class="btn" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + '</a>' : '') + '</div>');
+        dialog('<h2>' + t(s.steps.some(function (x, q) { return star(q); }) ? 'well' : 'wellSelf') + ' ✓</h2>' + adv + (sc == null && pick ? '<p>' + t('feelQ') + '</p><div class="row center feel"><button class="btn" data-d="1">' + t('hard') + '</button><button class="btn" data-d="3">' + t('ok') + '</button><button class="btn" data-d="7">' + t('easy') + '</button></div><p class="small muted">' + t('feelNote') + '</p>' : '') + '<div class="row center"><a class="btn primary" href="' + href(i.id) + '">' + t('daily') + '</a>' + (nx ? '<a class="btn" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + '</a>' : '') + '</div>');
         modal.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { var d = +b.dataset.d; P.review[i.id + '/' + pick] = { due: Store.addDays(d), days: d, t: Date.now() }; Store.progress(); modal.querySelectorAll('[data-d]').forEach(function (z) { z.classList.toggle('primary', z === b); }); }; });
         if (modal.querySelector('[data-rep]')) modal.querySelector('[data-rep]').onclick = function () { P.focus[i.id] = { w: n, s: k, t: Date.now() }; Store.progress(); this.classList.add('primary'); this.textContent = '✓ ' + t('aRepeatOk'); };
         $('#fin').textContent = t('again');
@@ -304,23 +305,23 @@
   }
   function tunerBox(host, i) {
     var N = i.strings.length, fix = null, hist = [], quiet = 0, heard1 = false, since = 0, $ = function (q) { return host.querySelector(q); };
-    host.innerHTML = '<div class="tn">–</div><div class="gauge"><i class="mid"></i><i class="needle"></i></div><div class="gends small muted"><span>' + t('tnLow') + '</span><span>' + t('tnHigh') + '</span></div><p class="tmsg" role="status">' + t('tnStart') + '</p><div class="level" hidden><i></i></div><button class="btn primary lg" data-tmic>' + t('micOn') + '</button><div class="strs">' + i.strings.map(function (m, k) { return '<button class="btn" data-m="' + m + '"><b>' + Music.nameOf(m) + '</b><small>' + t('string', { n: N - k }) + '</small></button>'; }).join('') + '</div><p class="small muted">' + t('auto') + ' ' + t('micNote') + '</p>';
+    host.innerHTML = '<div class="tn">–</div><div class="gauge"><i class="mid"></i><i class="needle"></i></div><div class="gends small muted"><span>' + t('tnLow') + '</span><span>' + t('tnHigh') + '</span></div><p class="tmsg" role="status">' + t('tnStart') + '</p><div class="level" hidden><i></i></div><button class="btn primary lg" data-tmic>' + t('micOn') + '</button><div class="strs">' + i.strings.map(function (m, k) { return '<button class="btn" data-m="' + m + '"><b>' + noteShort(Music.nameOf(m)) + '</b><small>' + t('string', { n: N - k }) + '</small></button>'; }).join('') + '</div><p class="small muted">' + t('auto') + ' ' + t('micNote') + '</p>';
     var tn = $('.tn'), nd = $('.needle'), msg = $('.tmsg'), mb = $('[data-tmic]'), lev = $('.level');
-    function idle() { return fix != null ? t('tnOne', { n: Music.nameOf(fix), k: N - i.strings.indexOf(fix) }) : t('pluck'); }
+    function idle() { return fix != null ? t('tnOne', { n: noteShort(Music.nameOf(fix)), k: N - i.strings.indexOf(fix) }) : t('pluck'); }
     var mic = new Music.Mic(function (hz, rms) {
       lev.firstChild.style.width = Math.min(100, Math.sqrt(rms || 0) * 220) + '%';
       if (!hz) { if (++quiet > 20) hist = []; if (quiet === 90 && host.classList.contains('heard')) { host.classList.remove('heard', 'ok'); msg.textContent = idle(); } if (!heard1 && Date.now() - since > 4000) { heard1 = true; msg.textContent = t('tnNone'); } return; }
       quiet = 0; heard1 = true; hist.push(hz); if (hist.length > 7) hist.shift(); if (hist.length < 3) return;
       hz = hist.slice().sort(function (a, b) { return a - b; })[hist.length >> 1];
       var m = 69 + 12 * Math.log2(hz / 440), target = fix != null ? fix : i.strings.reduce(function (a, b) { return Math.abs(b - m) < Math.abs(a - m) ? b : a; }), c = (m - target) * 100;
-      tn.textContent = Music.nameOf(target); nd.style.left = 50 + Math.max(-48, Math.min(48, c * .96)) + '%';
-      var ok = Math.abs(c) <= 6; host.classList.toggle('ok', ok); host.classList.add('heard'); msg.textContent = ok ? t('good') + ' ✓' : (t(c < 0 ? 'low' : 'high') + ' (' + (c > 0 ? '+' : '−') + Math.min(999, Math.abs(Math.round(c))) + ')');
+      tn.textContent = noteShort(Music.nameOf(target)); nd.style.left = 50 + Math.max(-48, Math.min(48, c * .96)) + '%';
+      var ok = Math.abs(c) <= 6; host.classList.toggle('ok', ok); host.classList.add('heard'); msg.textContent = ok ? t('good') + ' ✓' : (t(c < 0 ? 'low' : 'high') + Lang.mark(' (') + (c > 0 ? '+' : '−') + Math.min(999, Math.abs(Math.round(c))) + Lang.mark(')'));
       host.querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('near', +b.dataset.m === target); });
     });
     cleanup.push(mic.stop);
     function off() { mic.stop(); keepAwake(Clock.on); mb.textContent = t('micOn'); mb.classList.add('primary'); lev.hidden = true; host.classList.remove('heard', 'ok'); }
     mb.onclick = function () { if (mic.on) return off(); stopSound(); quiet = 0; heard1 = false; since = Date.now(); mic.start().then(function () { mb.textContent = t('micOff'); mb.classList.remove('primary'); lev.hidden = false; msg.textContent = idle(); keepAwake(true); }).catch(function (e) { MicPick.open(e); msg.textContent = t('micErr'); }); };
-    host.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { var m = +b.dataset.m, off = fix === m; fix = off ? null : m; hist = []; host.classList.remove('heard', 'ok'); host.querySelectorAll('[data-m]').forEach(function (z) { z.classList.toggle('primary', !off && z === b); }); tn.textContent = off ? '–' : Music.nameOf(m); msg.textContent = mic.on || !off ? idle() : t('tnStart'); if (!off) Music.playNote(i.samples, m, 2.8); }; });
+    host.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { var m = +b.dataset.m, off = fix === m; fix = off ? null : m; hist = []; host.classList.remove('heard', 'ok'); host.querySelectorAll('[data-m]').forEach(function (z) { z.classList.toggle('primary', !off && z === b); }); tn.textContent = off ? '–' : noteShort(Music.nameOf(m)); msg.textContent = mic.on || !off ? idle() : t('tnStart'); if (!off) Music.playNote(i.samples, m, 2.8); }; });
   }
   function pMetro(i) {
     var o = { bpm: S.bpm || 60, beats: 4 };
@@ -347,7 +348,7 @@
         $('.ans').innerHTML = Object.keys(opts).sort(function (a, b) { return 'CDEFGAB'.indexOf(a[0]) - 'CDEFGAB'.indexOf(b[0]) || a.length - b.length; }).map(function (o) { return '<button class="btn" data-a="' + o + '">' + noteLabel(o) + '</button>'; }).join(''); $('.tmsg').textContent = '';
         app.querySelectorAll('[data-a]').forEach(function (b) {
           b.onclick = function () {
-            asked++; var ok = b.dataset.a === nm; if (ok) right++; Music.playNote(i.samples, x.midi, 2); $('#sc').textContent = t('score', { a: right, b: asked }) + '.';
+            asked++; var ok = b.dataset.a === nm; if (ok) right++; Music.playNote(i.samples, x.midi, 2); $('#sc').textContent = t('score', { a: right, b: asked }) + Lang.mark('.');
             app.querySelectorAll('[data-a]').forEach(function (z) { z.disabled = true; if (z.dataset.a === nm) z.classList.add('primary'); }); $('.tmsg').innerHTML = (ok ? '<b class="ok-ink">' + t('right') + '</b> ' : t('itIs', { n: '<b>' + noteLabel(nm) + '</b>' }) + ' ') + '<button class="btn sm" id="nq">' + t('nextQ') + ' →</button>'; $('#nq').onclick = ask; $('#nq').focus();
           };
         });
