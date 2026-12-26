@@ -105,7 +105,7 @@
     var zoom = opt.zoom || 1; width /= zoom;
     var tab = ex.view === 'fretboard', showStaff = !tab || opt.staff !== false, showNames = opt.names !== false, i;
     var minDur = Math.min.apply(null, ex.events.map(function (e) { return e.dur; }).concat([1]));
-    var ppb = minDur < 1 ? 46 : 36, head = 62, pad = 16, barMin = ex.bpb * ppb + pad;
+    var ppb = minDur < 1 ? 46 : 36, head = 62, pad = ex.events.some(function (e) { return !(e.start % ex.bpb) && e.notes.some(function (n) { return spell(n).acc; }); }) ? 25 : 16, barMin = ex.bpb * ppb + pad;
     var perLine = Math.max(1, Math.min(ex.bars, Math.floor((width - head - 8) / barMin)));
     if (ex.bars > perLine && perLine > 2 && perLine % 2) perLine--;
     var lines = Math.ceil(ex.bars / perLine), barW = Math.min((width - head - 8) / perLine, 340);
@@ -118,6 +118,8 @@
       y = s.bot + 14 + Math.max(0, c.base - Math.min.apply(null, st.concat([c.base]))) * SP / 2;
       s.names = y + 8; y += !tab && showNames ? 22 : 6; staves.push(s);
     });
+    // stems of the bass voice point down: the tablature stays clear of the longest one
+    if (tab && poly && staves.length) { var S0 = staves[0]; ex.events.forEach(function (e) { e.notes.forEach(function (n) { if (n.low && n.dur < 4) y = Math.max(y, S0.bot - (spell(n).step - S0.base) * SP / 2 + 3.4 * SP); }); }); }
     var tabT = y + 8, tabB = tabT + 5 * TS, h = tab ? tabB + (showNames ? 44 : 26) : y + 6;
     var yTop = staves.length ? staves[0].top : tabT, yBot = tab ? tabB : staves[staves.length - 1].bot;
     function xOf(beat) { var b = Math.min(Math.floor(beat / ex.bpb + 1e-6), ex.bars - 1), c = b % perLine; return head + c * barW + pad + (beat - b * ex.bpb) * (barW - pad) / ex.bpb; }
@@ -150,6 +152,23 @@
           });
         }
       });
+      // two eighth notes inside one beat are joined by a beam
+      var join = {};
+      staves.forEach(function (S, si) {
+        var vk = function (nt) { return poly ? (nt.low ? 'D' : 'U') : 'A'; }, lone = function (e, v) { var q = S.notes(e).filter(function (nt) { return vk(nt) === v; }); return q.length && q.every(function (nt) { return nt.dur === .5; }) && q.map(function (nt) { return spell(nt).step; }).sort(function (a, b) { return a - b; }); };
+        ex.events.forEach(function (e, k) {
+          if (e.start % 1 || e.start < b0 * ex.bpb || e.start >= (b0 + n) * ex.bpb) return;
+          (poly ? ['U', 'D'] : ['A']).forEach(function (v) {
+            var a = lone(e, v), j, z; for (j = k + 1; a && j < ex.events.length && ex.events[j].start < e.start + .5 - 1e-6; j++) if (S.notes(ex.events[j]).some(function (nt) { return vk(nt) === v; })) a = 0;
+            z = a && j < ex.events.length && Math.abs(ex.events[j].start - e.start - .5) < 1e-6 && lone(ex.events[j], v); if (!z) return;
+            var up = v === 'U' || v === 'A' && (a[0] + a[a.length - 1] + z[0] + z[z.length - 1]) / 4 < S.base + 4, m = up ? -1 : 1, W = 295 * K;
+            var tip = function (q) { return S.bot - ((up ? q[q.length - 1] : q[0]) - S.base) * SP / 2 + m * 3.3 * SP; }, y1 = tip(a), y2 = tip(z), sl = Math.max(-SP * .8, Math.min(SP * .8, (y2 - y1) / 2));
+            y1 = m * Math.max(m * y1, m * (y2 - sl)); y2 = y1 + sl; join[k + '|' + si + '|' + v] = [up, y1]; join[j + '|' + si + '|' + v] = [up, y2];
+            var o = up ? W / 2 - .6 : .6 - W / 2, l = xOf(e.start) + o - .6, r = xOf(ex.events[j].start) + o + .6, t = -m * .5 * SP;
+            s += '<path class="ink" d="M' + [l, y1, 'L' + r, y2, 'L' + r, y2 + t, 'L' + l, y1 + t].join(' ') + 'Z"/>';
+          });
+        });
+      });
       var acc = staves.map(function () { return {}; }), curBar = -1;
       ex.events.forEach(function (e, idx) {
         var bar = Math.floor(e.start / ex.bpb + 1e-6); if (bar < b0 || bar >= b0 + n) return;
@@ -174,8 +193,9 @@
             if (base < 4) {
               var up = d[0] === 'U' || (d[0] === 'A' && (gs[0].step + gs[gs.length - 1].step) / 2 < S.base + 4);
               var ya = yOf(gs[0].step), yb = yOf(gs[gs.length - 1].step), sx = up ? x0 + w - .6 : x0 + .6, ye = up ? yb - 3.4 * SP : ya + 3.4 * SP;
+              var jn = join[idx + '|' + si + '|' + d[0]]; if (jn) { up = jn[0]; sx = up ? x0 + w - .6 : x0 + .6; ye = jn[1]; }
               g += line(sx, up ? ya : yb, sx, ye, 'stem');
-              if (base === .5) g += glyph(up ? 'flagU' : 'flagD', sx, ye);
+              if (base === .5 && !jn) g += glyph(up ? 'flagU' : 'flagD', sx, ye);
             }
           });
           if (!tab) {

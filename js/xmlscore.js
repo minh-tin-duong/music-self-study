@@ -23,7 +23,7 @@
           h.pitch = p.querySelector('step').textContent + (num(p, 'alter', 0) > 0 ? '#' : num(p, 'alter', 0) < 0 ? 'b' : '');
           if (f && /^\d/.test(f.textContent)) h.finger = +f.textContent[0]; if (c.querySelector('technical string')) { h.string = num(c, 'technical string'); h.fret = num(c, 'technical fret', 0); }
           var hd = c.querySelector('play > other-play[type=hand]'); if (hd) h.hand = hd.textContent.trim() === 'left' ? 'L' : 'R';
-          out[b + '|' + st.toFixed(2) + '|' + midi] = h;
+          var k = b + '|' + st.toFixed(2) + '|' + midi; if (out[k] && out[k].finger && !h.finger) h.finger = out[k].finger; out[k] = h;   // the finger may stand at the other voice's note of the same pitch
         }
         if (!c.querySelector('chord')) { last = at; at += d; }
       });
@@ -36,7 +36,8 @@
     var doc = new DOMParser().parseFromString(xml, 'application/xml'), part = doc.querySelector('part'), sp = doc.querySelector('score-part'), notes = part ? [].slice.call(part.querySelectorAll('note > pitch')) : [];
     if (!notes.length || doc.querySelectorAll('part').length > 1 || doc.querySelector('staves, clef sign') && /TAB/.test(doc.querySelector('clef sign').textContent) || !notes.every(function (p) { return p.parentNode.querySelector('technical > string'); })) return xml;
     var tab = part.cloneNode(true), sp2 = sp.cloneNode(true), rid = function (root, q) { [].forEach.call(root.querySelectorAll(q), function (x) { x.remove(); }); }; tab.setAttribute('id', 'TAB'); sp2.setAttribute('id', 'TAB'); sp.parentNode.appendChild(sp2);
-    rid(tab, 'direction, harmony, lyric, fingering, tied, tie, slur, articulations, ornaments, fermata, accidental, dynamics, arpeggiate, print, ending, note:has(> grace)');
+    rid(part, 'fingering[print-object=no]');                          // known to the fretboard, not printed again
+    rid(tab, 'key, direction, harmony, lyric, fingering, tied, tie, slur, articulations, ornaments, fermata, accidental, dynamics, arpeggiate, print, ending, note:has(> grace)');
     var clef = tab.querySelector('clef'); clef.innerHTML = '<sign>TAB</sign><line>5</line>'; var sd = doc.createElement('staff-details'); sd.innerHTML = '<staff-lines>6</staff-lines>'; clef.parentNode.insertBefore(sd, clef.nextSibling);
     rid(part, 'technical > string, technical > fret'); part.parentNode.appendChild(tab); return new XMLSerializer().serializeToString(doc);
   }
@@ -143,12 +144,19 @@
       box.querySelectorAll('.vf-stave path').forEach(function (e) { var q = e.getBoundingClientRect(); if (q.width) rows.push({ l: q.left, r: q.right, t: q.top - 1, b: q.bottom + 1 }); });
       box.querySelectorAll('.vf-text:not(.osmd-fingering):not(.osmd-measure-number)').forEach(function (g) { movers.push({ g: [g], q: rect(g), up: g.classList.contains('osmd-tempo') }); });
       var w = [].slice.call(box.querySelectorAll('.osmd-wedge')); for (var k = 0; k + 1 < w.length; k += 2) { var p = rect(w[k]), q = rect(w[k + 1]); if (Math.abs(p.l - q.l) < 3 && Math.abs(p.r - q.r) < 3) movers.push({ g: [w[k], w[k + 1]], q: { l: p.l, r: p.r, t: Math.min(p.t, q.t), b: Math.max(p.b, q.b) } }); }
+      var nums = [].map.call(box.querySelectorAll('.osmd-fingering'), function (e) { var q = e.getBoundingClientRect(); return { l: q.left - 1, r: q.right + 1, t: q.top + .2 * q.height, b: q.bottom - .2 * q.height }; });
       movers.forEach(function (m) {
-        var at1 = function (z) { return z.l < m.q.r && z.r > m.q.l && z.t < m.q.b + 18 && z.b > m.q.t - 18; }, by = solid.filter(at1), ln = rows.filter(at1), best = 0, least = 1e9; if (!by.some(function (z) { return over(m.q, z, 0) > 0; })) return;
+        var at1 = function (z) { return z.l < m.q.r && z.r > m.q.l && z.t < m.q.b + 18 && z.b > m.q.t - 18; }, by = solid.concat(nums).filter(at1), ln = rows.filter(at1), best = 0, least = 1e9; if (!by.some(function (z) { return over(m.q, z, 0) > 0; })) return;
         [0, -2, 2, -4, 4, -6, 6, -9, 9, -12, 12, -15, 15].forEach(function (dy) {
           if (m.up && dy > 0) return; var c = Math.abs(dy) * .4; by.forEach(function (z) { var a = over(m.q, z, dy); if (a > 0) c += z.w ? 3 * z.w * a : 3 * a + 8; }); ln.forEach(function (z) { c += Math.max(0, over(m.q, z, dy) - over(m.q, z, 0)); }); movers.forEach(function (z) { if (z !== m) c += 3 * over(m.q, z.q, dy); }); if (c < least) { least = c; best = dy; }
         });
         if (!best) return; m.q.t += best; m.q.b += best; m.g.forEach(function (g) { var c = g.getScreenCTM(); g.setAttribute('transform', 'translate(0,' + (best / (c ? c.d : 1)).toFixed(2) + ')'); });
+      });
+      // "Fine" and "D.C." keep a small distance from a finger number: a little to the right, or up when there is no room
+      box.querySelectorAll('text.vf-repetition').forEach(function (e) {
+        var q = e.getBoundingClientRect(), c = e.getScreenCTM(), k = c ? c.a : 1, near = nums.filter(function (z) { return z.l < q.right + 3 && z.r > q.left - 4 && z.t < q.bottom - 3 && z.b > q.top + 3; }); if (!near.length) return;
+        var dx = Math.max.apply(null, near.map(function (z) { return z.r + 5 - q.left; })), up = Math.min.apply(null, near.map(function (z) { return z.t - q.bottom; })), side = dx < 14 && q.right + dx < box.getBoundingClientRect().right - 14;
+        e.setAttribute('transform', side ? 'translate(' + (dx / k).toFixed(2) + ',0)' : 'translate(0,' + (up / k).toFixed(2) + ')');
       });
       // a bar line that runs through a word stops around the letters
       var rods = [].map.call(box.querySelectorAll('.vf-connector rect'), function (e) { return { e: e, q: e.getBoundingClientRect() }; }).filter(function (z) { return z.q.width < 5 && z.q.height; });

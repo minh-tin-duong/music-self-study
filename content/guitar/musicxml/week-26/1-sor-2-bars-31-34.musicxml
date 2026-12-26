@@ -16,13 +16,13 @@
 <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><beam number="1">end</beam><notations><technical><string>2</string><fret>1</fret><fingering>1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
 </measure>
 <measure number="32">
-<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>3</fret><fingering print-object="no">4</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>3</fret><fingering>4</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
 <note><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
 </measure>
 <measure number="33">
 <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>a</text></lyric></note>
-<note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret><fingering print-object="no">4</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
-<note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>1</fret><fingering print-object="no">1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret><fingering>4</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>1</fret><fingering>1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
 </measure>
 <measure number="34">
 <note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>

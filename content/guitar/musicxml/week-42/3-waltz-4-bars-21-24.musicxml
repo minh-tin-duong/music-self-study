@@ -35,7 +35,7 @@
 <note><chord /><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><stem>up</stem><notations><technical><string>1</string><fret>0</fret></technical></notations></note>
 <note><rest /><duration>1</duration><voice>1</voice><type>eighth</type></note>
 <backup><duration>3</duration></backup>
-<note><pitch><step>E</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type><stem>down</stem><notations><technical><string>4</string><fret>2</fret><fingering print-object="no">2</fingering></technical></notations></note>
+<note><pitch><step>E</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type><stem>down</stem><notations><technical><string>4</string><fret>2</fret><fingering>2</fingering></technical></notations></note>
 <forward><duration>1</duration></forward>
 <barline location="right"><bar-style>light-heavy</bar-style></barline></measure>
 </part>

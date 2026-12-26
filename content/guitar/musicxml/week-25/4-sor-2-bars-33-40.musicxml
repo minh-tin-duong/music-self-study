@@ -21,10 +21,10 @@
 <measure number="35">
 <note><pitch><step>F</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>1</fret><fingering>1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>a</text></lyric></note>
 <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
-<note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret><fingering print-object="no">4</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret><fingering>4</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
 </measure>
 <measure number="36">
-<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>1</fret><fingering print-object="no">1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>1</fret><fingering>1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>m</text></lyric></note>
 <note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>i</text></lyric></note>
 </measure>
 <measure number="37">
@@ -50,10 +50,10 @@
 <note><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type><stem>down</stem><notations><technical><string>3</string><fret>0</fret></technical></notations></note>
 </measure>
 <measure number="40">
-<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>half</type><stem>up</stem><notations><technical><string>2</string><fret>1</fret><fingering print-object="no">1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>pi</text></lyric></note>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>half</type><stem>up</stem><notations><technical><string>2</string><fret>1</fret><fingering>1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>pi</text></lyric></note>
 <note><rest /><duration>2</duration><voice>1</voice><type>quarter</type></note>
 <backup><duration>6</duration></backup>
-<note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><voice>2</voice><type>half</type><stem>down</stem><notations><technical><string>5</string><fret>3</fret><fingering print-object="no">3</fingering></technical></notations></note>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><voice>2</voice><type>half</type><stem>down</stem><notations><technical><string>5</string><fret>3</fret><fingering>3</fingering></technical></notations></note>
 <forward><duration>2</duration></forward>
 <barline location="right"><bar-style>light-heavy</bar-style></barline></measure>
 </part>

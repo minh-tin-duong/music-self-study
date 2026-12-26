@@ -29,7 +29,7 @@
 <note><chord /><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>
 <note><pitch><step>G</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><beam number="1">continue</beam><notations><technical><string>3</string><fret>0</fret></technical></notations><lyric number="1"><syllabic>single</syllabic><text>im</text></lyric></note>
 <note><chord /><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>
-<note><pitch><step>A</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><beam number="1">end</beam><notations><technical><string>3</string><fret>2</fret><fingering>2</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>im</text></lyric></note>
+<note><pitch><step>A</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><beam number="1">end</beam><notations><technical><string>3</string><fret>2</fret><fingering>3</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>im</text></lyric></note>
 <note><chord /><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>1</fret><fingering>1</fingering></technical></notations></note>
 </measure>
 <measure number="2">
