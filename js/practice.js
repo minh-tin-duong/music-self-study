@@ -443,6 +443,8 @@
     var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { var k = instEl.querySelector('.key[data-m="' + e.midi + '"]'); if (k) k.classList.toggle('dn', e.on); }) : function () {};
     var wide0 = innerWidth, onSize = function () { if (!o.big && innerWidth !== wide0) { wide0 = innerWidth; engrave(); } }, eye = null, sizeT = null;
     addEventListener('resize', onSize);
+    // inside a lesson the keyboard is drawn before the page has a width: draw it to size once it does
+    if (!o.big && inst.view === 'keyboard' && window.ResizeObserver) { eye = new ResizeObserver(function () { if (instEl.clientWidth && instEl.clientWidth !== lastK && !player.playing) showInst([]); }); eye.observe(instEl); }
     if (o.big) {
       host.classList.toggle('nokbd', S.kbd === false); var dt = document.getElementById('dt'); if (dt) dt.innerHTML = '<b>' + esc(L(ex.title)) + '</b>' + (o.by ? '<small>' + esc(o.by) + '</small>' : '');
       // the deck fills the screen below the bar; turning the device or opening a panel sets the music again

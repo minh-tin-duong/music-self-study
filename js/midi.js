@@ -108,7 +108,7 @@
         if (l.length) { box.innerHTML = '<p><b class="ok-ink">✓ ' + esc(l.join(', ')) + '</b></p><p class="mik">' + t('miPress') + '</p><div class="inst"></div><p class="small muted">' + t('miNote') + '</p><div class="row center"><button class="btn primary" data-ok>' + t('micDone') + '</button>' + Midi.offButton('x') + '</div>'; box.querySelector('[data-ok]').onclick = $$('[data-x]').onclick; keys(); }
         else box.innerHTML = '<p>' + (Midi.freed ? '<b>' + t('miFree') + '</b>' + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) : say || (Ble.can || Midi.usb ? t('miStart') : t('miNo'))) + '</p>';
       }
-      function keys() { var b = box.querySelector('.inst'); if (b) b.innerHTML = Music.keyboard(Object.keys(held).map(function (m) { return { midi: +m, label: '', cls: 'R' }; }), [36, 84]); }
+      function keys() { var b = box.querySelector('.inst'); if (b) b.innerHTML = Music.keyboard(Object.keys(held).map(function (m) { return { midi: +m, label: '', cls: 'R' }; }), [36, 84], b.clientWidth, 90); }
       function tell2(x) { say = '<b>' + x + '</b>'; draw(); }
       // nothing in the browser's list: nearly always a phone still holds the piano, so that comes first
       function lostList(x) {

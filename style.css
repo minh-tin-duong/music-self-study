@@ -207,3 +207,4 @@ p, li, dd, .muted { text-wrap:pretty; } h1, h2, h3 { text-wrap:pretty; }
 .plb summary .tag { display:inline-block; border-radius:12px; margin:2px 0; vertical-align:middle; }
 @media (max-width:640px) { .miguide .seg { gap:2px; flex-wrap:nowrap; } .miguide .seg .btn { flex:1 1 auto; padding-inline:4px; white-space:nowrap; } .tabs .who { box-shadow:-10px 0 0 var(--card),6px 0 6px var(--card); } }
 @media (max-width:640px) { .dt b { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; font-size:15px; line-height:1.2; } .dt small { display:none; } .stats b { font-size:18px; white-space:nowrap; } }
+.ev-c dl { margin-top:14px; } .grid2.gap { margin-bottom:14px; } .prow + h3, .prow + h4 { margin-top:16px; } .dlg .row + p, .dlg .row + .small { margin-top:12px; }
