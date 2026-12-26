@@ -27,7 +27,7 @@
     can: !!(window.caches && navigator.serviceWorker), save: save, saved: function (id) { return (have().courses || {})[id]; },
     html: function () {
       if (!A.offline.can) return '<div class="card"><p>' + t('offNo') + '</p></div>';
-      return '<div class="card"><p>' + t('offT') + '</p>' + A.shown.map(function (i) { return '<div class="row between offrow" data-off="' + i.id + '"><span class="grow"><b>' + i.icon + ' ' + esc(L(i.name)) + '</b> <small class="muted"></small><progress max="1" value="0" hidden></progress></span><button class="btn"></button></div>'; }).join('') + '<p role="status" id="offm" class="small"></p><p class="small muted">' + t('offIos') + '</p></div>';
+      return '<div class="card"><p>' + t('offT') + '</p>' + A.shown.map(function (i) { return '<div class="row between offrow" data-off="' + i.id + '"><span class="grow"><b>' + i.icon + ' ' + esc(L(i.name)) + '</b> <small class="muted"></small><progress max="1" value="0" hidden></progress></span><button class="btn"></button></div>'; }).join('') + '<p role="status" id="offm" class="small"></p>' + (window.MusicNative ? '' : '<p class="small muted">' + t('offIos') + '</p>') + '</div>';
     },
     wire: function (root) {
       var rows = [].slice.call(root.querySelectorAll('[data-off]')); if (!rows.length) return; var msg = root.querySelector('#offm');

@@ -49,13 +49,16 @@
     function engrave() {
       if (o.big) { lastW = sheet.clientWidth; lastH = sheet.clientHeight; } var w = sheet.clientWidth || 600, zoom = o.big ? Math.max(1.05, Math.min(1.35, w / 640)) : w > 700 ? 1.1 : 1;
       if (ex.osmd) { var z = (S.sheetSize || 1) * (w < 520 ? o.big ? .78 : .72 : !o.big ? .9 : w < 900 ? 1 : 1.12); XmlScore.draw(ex, sheet, z); if (o.big) snug(z); band = document.createElement('div'); band.className = 'band'; band.hidden = true; ex.box.appendChild(band); index(); curKey = ''; range_(); mark(marks); if (o.big) rows(); wrongs(); return; }
-      draw = Music.score(ex, w - 2, { staff: staff, names: names, zoom: zoom, label: esc(L(ex.title)) }); sheet.innerHTML = draw.html; index(); curKey = ''; range_(); mark(marks); if (o.big) rows(); wrongs();
+      var put = function (k) { draw = Music.score(ex, w - 2, { staff: staff, names: names, zoom: zoom * k, label: esc(L(ex.title)) }); sheet.innerHTML = draw.html; var s = sheet.querySelectorAll('.sys'); return s.length ? s[s.length - 1].getBoundingClientRect().bottom - s[0].getBoundingClientRect().top : Infinity; }, H = sheet.clientHeight - 24;
+      if (put(1) < H * .72 && o.big && w >= 520) { var big = 1.75; while (big > 1.1 && put(big) > H) big -= .15; if (big <= 1.1) put(1); } index(); curKey = ''; range_(); mark(marks); if (o.big) rows(); wrongs();
     }
     // ---- the big view shows whole lines of music only: it comes to rest at the start of a line, and what is left at the bottom stays blank
     var edge = [], under = $('.under'), restT = null, touching = false, goal = null, lastW = 0, lastH = 0, lastK = 0;
     // a slightly larger or smaller print when that fills the page with whole lines
     function snug(z) {
-      if ((S.sheetSize || 1) !== 1) return; var H = sheet.clientHeight - 16, l = ex.lines, p = l.reduce(function (m, x, k) { return Math.max(m, k ? x[1] - l[k - 1][1] : x[1] - x[0]); }, 1), n = Math.max(1, Math.floor(H / p)), f = H / (n * p); if (l.length < 2 || H < 80) return;
+      if ((S.sheetSize || 1) !== 1) return; var H = sheet.clientHeight - 16, l = ex.lines, p = l.reduce(function (m, x, k) { return Math.max(m, k ? x[1] - l[k - 1][1] : x[1] - x[0]); }, 1), n = Math.max(1, Math.floor(H / p)), f = H / (n * p); if (H < 80) return;
+      // a short piece that would leave much of a tablet or computer screen empty: the largest notes that still show all of it
+      var all = function () { var q = ex.lines; return q[q.length - 1][1] - q[0][0]; }; if (sheet.clientWidth >= 520 && l.length && all() < H * .72) { for (var big = 1.6; big > 1.1; big -= .15) { XmlScore.draw(ex, sheet, z * big); if (all() <= H) return; } XmlScore.draw(ex, sheet, z); return; } if (l.length < 2) return;
       if (f > 1.12) { var g = H / ((n + 1) * p); f = g >= .84 ? g : 1.12; } f = Math.max(.72, f) * .985; if (Math.abs(f - 1) > .03) XmlScore.draw(ex, sheet, z * f);
     }
     function rows() {
