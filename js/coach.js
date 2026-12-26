@@ -50,7 +50,7 @@
     // r: result of Grade.compare; a, b: bars played; whole: the whole piece was played
     look: function (r, ex, a, b) {
       var acc = r.right / r.total, probs = [], fix = null, clean = [], good = [], lastE = evs(ex, a, b).pop(), next;
-      if (acc < .35) return { unsure: true, good: [], probs: [], next: 'unsure' };
+      if (acc < .35) return { unsure: true, good: [], probs: [], next: r.exact ? 'keys' : 'unsure' };
       for (var k = a; k <= b; k++) if (r.bars[k + ex.firstBar] && r.bars[k + ex.firstBar].ok >= r.bars[k + ex.firstBar].n) clean.push(k + ex.firstBar);
       if (r.right === r.total) good.push(t('cAll')); else if (clean.length) good.push(t(clean.length > 1 ? 'cCleanN' : 'cClean1', { n: listBars(clean) }));
       if (r.timing >= 88 && r.total > 3) good.push(t('cSteady')); if (!good.length) good.push(t(lastE && r.state[lastE.i] !== 'miss' ? 'cEnd' : 'cTried'));

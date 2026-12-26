@@ -119,7 +119,7 @@
           if (secs < 2 || !ch.length) { msg.textContent = t('recShort'); return; }
           var take = { rid: Store.rid(), who: S.who, name: name, key: key, title: name, at: Date.now(), secs: secs, from: 0, blob: new Blob(ch, { type: mr.mimeType }) }; msg.textContent = end ? t('recLeft') : '✓ ' + t('ownKept'); Day.recorded(key); Takes.share(take); Takes.add(take).catch(function () {}).then(takes);
         };
-        mr.start();
+        mr.start(1000);
       }).catch(function (e) { rec = null; b.disabled = false; Music.setMic(false); msg.textContent = t('micErr'); MicPick.open(e); });
     };
   }

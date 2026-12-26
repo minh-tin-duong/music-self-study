@@ -104,14 +104,22 @@
         });
       });
     },
-    // draw into the page and mark each note's drawing with its event number
-    draw: function (ex, host, zoom) {
-      var R = ex.osmd.EngravingRules; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; ex.osmd.render();
+    // draw into the page and mark each note's drawing with its event number; per: at most so many bars in a line, all lines to the full width
+    // room: more space between the lines, in pixels
+    draw: function (ex, host, zoom, per, room) {
+      var R = ex.osmd.EngravingRules, n, wide = host.clientWidth >= 700; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; if (ex.gap == null) ex.gap = R.MinSkyBottomDistBetweenSystems; R.MinSkyBottomDistBetweenSystems = ex.gap + (room || 0) / (10 * zoom);
+      // notes as far apart as in a printed book where the page is wide enough
+      R.VoiceSpacingMultiplierVexflow = wide ? .9 : .68; R.VoiceSpacingAddendVexflow = wide ? 3 : 2;
+      R.RenderXMeasuresPerLineAkaSystem = per || 0; R.StretchLastSystemLine = !!per; ex.osmd.render();
+      // like a printed page: the last line also reaches the right side, unless it holds only a few bars
+      if (!per) { n = bars(ex); if (n.length === 1 || n[n.length - 1] >= .5 * n[n.length - 2]) { R.StretchLastSystemLine = true; ex.osmd.render(); } }
       // lines whose notes, beams, fingerings and ending brackets reach into the next line's height are set a little further apart, so that each can be shown alone
-      var close = lines(ex, zoom); for (ex.apart = ex.apart || 0; close > 0 && ex.apart < 3; ex.apart++) { R.MinSkyBottomDistBetweenSystems += close / (10 * zoom) + .4; ex.osmd.render(); close = lines(ex, zoom); }
+      var close = lines(ex, zoom); for (ex.apart = ex.apart || 0; close > 0 && ex.apart < 3; ex.apart++) { ex.gap += close / (10 * zoom) + .4; R.MinSkyBottomDistBetweenSystems = ex.gap + (room || 0) / (10 * zoom); ex.osmd.render(); close = lines(ex, zoom); }
       ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { try { var g = R.GNote(n.src), el = g && g.getSVGGElement && g.getSVGGElement(); if (el) { el.classList.add('ev'); el.dataset.i = i; (el.midis = el.midis || []).push(n.midi); } } catch (err) { /* a note without a drawing */ } }); });
     }
   };
+  // the number of bars in each line
+  function bars(ex) { var n = []; ex.osmd.GraphicSheet.MusicPages.forEach(function (p) { p.MusicSystems.forEach(function (s) { n.push(s.GraphicalMeasures.length); }); }); return n; }
   // where each line of music is on the page, in pixels; returns how far neighbors overlap at most
   function lines(ex, zoom) {
     var l = ex.lines = [], y0 = ex.box.getBoundingClientRect().top; ex.osmd.GraphicSheet.MusicPages.forEach(function (p) { p.MusicSystems.forEach(function (s) { var b = s.PositionAndShape, y = b.AbsolutePosition.y; l.push([(y + b.BorderTop) * 10 * zoom, (y + b.BorderBottom) * 10 * zoom]); }); });

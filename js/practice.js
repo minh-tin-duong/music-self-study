@@ -54,19 +54,30 @@
     }
     // ---- the big view shows whole lines of music only: it comes to rest at the start of a line, and what is left at the bottom stays blank
     var edge = [], under = $('.under'), restT = null, touching = false, goal = null, lastW = 0, lastH = 0, lastK = 0;
-    // a slightly larger or smaller print when that fills the page with whole lines
+    // a slightly larger or smaller print when that fills the page with whole lines. Most lines count, not the one that is taller than all others: a page with
+    // such a line shows one line less
     function snug(z) {
-      if ((S.sheetSize || 1) !== 1) return; var H = sheet.clientHeight - 16, l = ex.lines, p = l.reduce(function (m, x, k) { return Math.max(m, k ? x[1] - l[k - 1][1] : x[1] - x[0]); }, 1), n = Math.max(1, Math.floor(H / p)), f = H / (n * p); if (H < 80) return;
-      // a short piece that would leave much of a tablet or computer screen empty: the largest notes that still show all of it
-      var all = function () { var q = ex.lines; return q[q.length - 1][1] - q[0][0]; }; if (sheet.clientWidth >= 520 && l.length && all() < H * .72) { for (var big = 1.6; big > 1.1; big -= .15) { XmlScore.draw(ex, sheet, z * big); if (all() <= H) return; } XmlScore.draw(ex, sheet, z); return; } if (l.length < 2) return;
-      // two lines are worth smaller notes: the next line is then in view
-      if (f > 1.12) { var g = H / ((n + 1) * p); if (g >= (n === 1 ? .66 : .84)) { f = g; n++; } else f = 1.12; } f = Math.max(.66, f) * .985; if (Math.abs(f - 1) <= .03) return;
-      XmlScore.draw(ex, sheet, z * f);
-      // another size can break the lines at other bars: once or twice more, until n lines really fit everywhere
-      for (var q = 0; q < 2 && n > 1; q++) {
-        l = ex.lines; var e = [-8], top = 0, k; for (k = 1; k < l.length; k++) e.push((l[k - 1][1] + l[k][0]) / 2); e.push(l[l.length - 1][1] + 8); for (k = 0; k + n < e.length; k++) top = Math.max(top, e[k + n] - e[k]);
-        if (top <= H + 8 || f < .62) return; f *= Math.max(.88, (H + 6) / top); XmlScore.draw(ex, sheet, z * f);
+      if ((S.sheetSize || 1) !== 1) return; var H = sheet.clientHeight - 16, l = ex.lines, most = function (a) { return a.sort(function (x, y) { return x - y; })[Math.floor((a.length - 1) * .75)]; }, high = l.map(function (x, k) { return k ? x[1] - l[k - 1][1] : x[1] - x[0]; }), p = Math.max(1, most(high)), max = Math.max.apply(null, high), n = Math.max(1, Math.floor(H / p)), f = H / (n * p); if (H < 80) return;
+      // a short piece: all of it on one page, with the bars shared out over the lines so that the notes are as large as possible
+      var all = function () { var q = ex.lines; return q[q.length - 1][1] - q[0][0]; };
+      if (l.length && all() < H * 1.5) {
+        var gaps, room, best = null, m, per, was = 0, k, i, h; for (m = 1; m <= 6 && m <= ex.bars; m++) {
+          per = Math.ceil(ex.bars / m); if (per === was) continue; was = per;
+          for (k = 1.9, i = 0; i < 12 && k > (best ? best.k * 1.02 : .8); i++) { XmlScore.draw(ex, sheet, z * k, per); h = all(); if (ex.lines.length <= Math.ceil(ex.bars / per) && h <= H) { best = { k: k, per: per }; break; } k *= h > H ? Math.max(.7, Math.min(.96, Math.sqrt(H / h))) : .94; }
+        }
+        if (best) {
+          XmlScore.draw(ex, sheet, z * best.k, best.per); gaps = ex.lines.length - 1; room = gaps ? Math.min((H - all()) / gaps, .45 * (ex.lines[0][1] - ex.lines[0][0])) : 0;
+          if (room > 6) { XmlScore.draw(ex, sheet, z * best.k, best.per, room); if (all() > H + 4) XmlScore.draw(ex, sheet, z * best.k, best.per); } return;
+        } XmlScore.draw(ex, sheet, z); l = ex.lines;
       }
+      if (l.length < 2) return;
+      // two lines are worth smaller notes: the next line is then in view
+      if (f > 1.12) { var g = H / ((n + 1) * p); if (g >= (n === 1 ? .66 : .84)) { f = g; n++; } else f = 1.12; } f = Math.max(.66, Math.min(f, H / max)) * .985; if (Math.abs(f - 1) <= .03) f = 1; else XmlScore.draw(ex, sheet, z * f);
+      // another size can break the lines at other bars: once or twice more, until n lines really fit everywhere
+      var top = 0, tall = function () { l = ex.lines; var e = [-8], k; top = 0; for (k = 1; k < l.length; k++) e.push((l[k - 1][1] + l[k][0]) / 2); e.push(l[l.length - 1][1] + 8); var w = []; for (k = 0; k + n < e.length; k++) w.push(e[k + n] - e[k]); top = w.length ? Math.max(w[0], most(w)) : 0; return top; };
+      for (var q = 0; q < 3 && n > 1 && tall() > H + 8 && f >= .62; q++) { f *= Math.max(.88, (H + 6) / top); XmlScore.draw(ex, sheet, z * f); }
+      // what is still left at the bottom goes between the lines
+      if (n > 1 && (gaps = Math.min((H - tall()) / n, .35 * p * f)) > 6) { XmlScore.draw(ex, sheet, z * f, 0, gaps * .96); if (tall() > H + 8) XmlScore.draw(ex, sheet, z * f); }
     }
     // set the music again for another size of the page; the line that was at the top stays there
     function anew() {
@@ -379,7 +390,7 @@
           Day.recorded(key); Takes.share(take);
           Takes.add(take).then(function (id) { take.id = id; }).catch(function () {}).then(function () { takes(); grade(take); });
         };
-        mr.start(); limit = setTimeout(me.stop, 12 * 60000); face(recB, 'stop', 'recStop', 'stop'); recB.classList.add('danger'); playB.disabled = ownB.disabled = true; if (pianoB) pianoB.disabled = true;
+        mr.start(1000); limit = setTimeout(me.stop, 12 * 60000); face(recB, 'stop', 'recStop', 'stop'); recB.classList.add('danger'); playB.disabled = ownB.disabled = true; if (pianoB) pianoB.disabled = true;
       }).catch(function (e) { busy = false; rec = null; if (un) un(); restore(); Music.setMic(false); keepAwake(false); status.textContent = t('micErr'); MicPick.open(e); });
     };
     function grade(take, hear1) {
@@ -431,9 +442,9 @@
       sheet.querySelectorAll('.wr').forEach(function (x) { x.remove(); }); if (!seenR) return; var by = {}, o0 = sheet.getBoundingClientRect(); seenR.r.play.forEach(function (n) { if (n.st === 'bad' && by[n.by] !== 0) (by[n.by] = by[n.by] || []).push(noteLabel(Music.nameOf(n.midi).replace('#', '♯').replace(/\d+$/, ''))); });
       var full = [].map.call(sheet.querySelectorAll('svg text, .vf-notehead, svg .hd'), function (e) { return e.getBoundingClientRect(); }).filter(function (q) { return q.width && q.height; });
       Object.keys(by).forEach(function (i) { var gs = els[i]; if (!gs) return; var x = 1e9, y = 1e9, low = [], d = document.createElement('span'), l = by[i].filter(function (n, k, a) { return a.indexOf(n) === k; }); gs.forEach(function (g) { var q = g.getBoundingClientRect(); x = Math.min(x, q.left); y = Math.min(y, q.top); low.push(q.bottom); }); var mid = y - o0.top + sheet.scrollTop + 4, k0 = 0; while (k0 + 2 < edge.length && edge[k0 + 1] <= mid) k0++; d.className = 'wr'; d.textContent = l.slice(0, 3).join(' ') + (l.length > 3 ? '…' : ''); d.style.left = x - o0.left + sheet.scrollLeft + 'px'; sheet.appendChild(d);
-        var w = d.offsetWidth, h = d.offsetHeight, dy = sheet.scrollTop - o0.top, top = 0, least = 1e9; low.sort(function (p, q) { return p - q; });
-        [Math.max((edge[k0] || 0) - dy, y - h - 3), low[0] + 3, low[low.length - 1] + 3].forEach(function (z, n) { var c = full.reduce(function (s, q) { return s + Math.max(0, Math.min(x + w, q.right) - Math.max(x, q.left)) * Math.max(0, Math.min(z + h, q.bottom) - Math.max(z, q.top)); }, n * 4); if (z + h + dy > (edge[k0 + 1] || 1e9)) c += 200; if (c < least) { least = c; top = z; } });
-        d.style.top = top + dy + 'px'; full.push({ left: x, right: x + w, top: top, bottom: top + h }); });
+        var w = d.offsetWidth, h = d.offsetHeight; x = Math.max(o0.left + 2, Math.min(x, o0.left + sheet.clientWidth - w - 4)); d.style.left = x - o0.left + sheet.scrollLeft + 'px'; var dy = sheet.scrollTop - o0.top, top = 0, least = 1e9; low.sort(function (p, q) { return p - q; });
+        [Math.max((edge[k0] || 0) - dy, y - h - 3), low[0] + 3, low[low.length - 1] + 3, y - 2 * h - 5, low[low.length - 1] + h + 5].forEach(function (z, n) { if (z + dy < 0) return; var c = full.reduce(function (s, q) { return s + (q.own ? 6 : 1) * Math.max(0, Math.min(x + w, q.right) - Math.max(x, q.left)) * Math.max(0, Math.min(z + h, q.bottom) - Math.max(z, q.top)); }, n * 4); if (z + h + dy > (edge[k0 + 1] || 1e9)) c += 200; if (c < least) { least = c; top = z; } });
+        d.style.top = top + dy + 'px'; full.push({ left: x - 2, right: x + w + 2, top: top - 1, bottom: top + h + 1, own: true }); });
     }
     function review(r, take) {
       if (!r.play) return; seenR = { r: r, take: take, sure: r.exact || r.right >= .7 * r.total }; var off = r.play.filter(function (n) { return n.st === 'late' || n.st === 'early'; }).length, can = take ? take.blob : r.exact;
