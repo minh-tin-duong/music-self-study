@@ -192,7 +192,7 @@
     // silences of more than six seconds divide the playing
     var bl = [], s = from, k; for (k = from + 1; k < to; k++) if (c.n[k][0] - c.n[k - 1][0] - Math.min(c.n[k - 1][1], 4000) > REST) { bl.push([s, k]); s = k; } bl.push([s, to]);
     return plan().then(function () { return bl.reduce(function (p, b) { return p.then(function () { return b[1] - b[0] < LEAST ? [] : find(c.n.slice(b[0], b[1]), c.mic); }).then(function (l) {
-      l.forEach(function (r) { var mid = c.at + (r.o + r.d / 2) * 1000; if (rec.some(function (x) { return mid > x[0] && mid < (x[1] || Infinity); })) return; c.runs.push(r); count(c, r); }); loose(c, b, l);
+      l.forEach(function (r) { var mid = c.at + (r.o + r.d / 2) * 1000; if (Review.taped(P, c.at + r.o * 1000, r.d * 1000) || rec.some(function (x) { return mid > x[0] && mid < (x[1] || Infinity); })) return; c.runs.push(r); count(c, r); }); loose(c, b, l);
     }); }, Promise.resolve()); }).catch(function (e) { console.warn(e); }).then(function () { c.seen = to; busy = false; });
   }
   // longer stretches that fit no sheet: kept with their time, so that they can be heard and given a name

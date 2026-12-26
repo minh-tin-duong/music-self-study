@@ -148,7 +148,7 @@
       if (hit[a] != null) return; tr(w.bar).miss++; var p = null, q = null; on.forEach(function (o) { if (o.beat <= w.beat) p = o; else if (!q) q = o; });
       var at = p && q ? p.at + (q.at - p.at) * (w.beat - p.beat) / (q.beat - p.beat) : p ? p.at + (w.beat - p.beat) * beat : q ? q.at - (q.beat - w.beat) * beat : 0, as = null, bd = 9;
       got.forEach(function (g, z) { var d = Math.abs(g.midi - w.midi), far = Math.abs(g.at - at) / beat; if (used[z] || used['s' + z] || g.amp < .38 || d > 7 || far > .35) return; if (!exact && got.some(function (o, y) { var e = g.midi - o.midi; return used[y] && Math.abs(o.at - g.at) < .12 && (e === 12 || e === 19 || e === 24 || e === 28); })) return; if (d + far < bd) { bd = d + far; as = z; } });
-      if (as != null) { used['s' + as] = 1; if (wrong[as]) { swaps++; tr(w.bar).swap++; } } gone.push({ at: at, midi: w.midi, i: w.i }); (lost[w.i] = lost[w.i] || []).push({ midi: w.midi, as: as == null ? null : got[as].midi });
+      if (as != null) { used['s' + as] = 1; if (wrong[as]) { swaps++; tr(w.bar).swap++; } } gone.push({ at: at, midi: w.midi, i: w.i, h: w.h }); (lost[w.i] = lost[w.i] || []).push({ midi: w.midi, as: as == null ? null : got[as].midi });
     });
     var right = hit.filter(function (x) { return x != null; }).length, bars = {}, state = {};
     want.forEach(function (w, a) { var b = bars[w.bar] = bars[w.bar] || { ok: 0, n: 0 }; b.n++; if (hit[a] != null) b.ok++; if (hit[a] == null) state[w.i] = 'miss'; else if (!state[w.i]) state[w.i] = late[w.i] || 'ok'; });
@@ -160,7 +160,7 @@
     play.sort(function (x, y) { return x.at - y.at; }); play.reduce(function (i, x) { if (x.st === 'bad') { x.by = i; return i; } return x.i >= 0 ? x.i : i; }, on.length ? on[0].i : 0);
     var acc = right / N, tim = on.length > 1 ? good / (on.length - 1) : right ? 1 : 0;
     // one of two hands was hardly played, the other one was
-    var side = { L: [0, 0], R: [0, 0] }, one = ''; want.forEach(function (w, a) { var h = side[w.h]; if (h) { h[1]++; if (hit[a] != null) h[0]++; } }); ['L', 'R'].forEach(function (h) { var o = side[h === 'L' ? 'R' : 'L'], m = side[h]; if (m[1] >= Math.max(6, .1 * N) && m[0] < .3 * m[1] && o[0] >= .5 * o[1] && o[1]) one = h; });
+    var side = { L: [0, 0], R: [0, 0] }, one = ''; want.forEach(function (w, a) { var h = side[w.h]; if (h) { h[1]++; if (hit[a] != null) h[0]++; } }); ['L', 'R'].forEach(function (h) { var o = side[h === 'L' ? 'R' : 'L'], m = side[h]; if (m[1] >= Math.max(4, .1 * N) && m[0] < .3 * m[1] && o[0] >= .5 * o[1] && o[1]) one = h; });
     var pts = points(right, N, extra, swaps, tim, stops, slide, one, exact), score = pts.score;
     // how hard each hand played, on average: for a tip only, it costs nothing
     var loud = { L: [0, 0], R: [0, 0] }; want.forEach(function (w, a) { var v = hit[a] != null && got[hit[a]].v, h = loud[w.h]; if (v && h) { h[0] += v; h[1]++; } }); loud = loud.L[1] >= 20 && loud.R[1] >= 20 ? loud.L[0] / loud.L[1] - loud.R[0] / loud.R[1] : 0;
@@ -199,8 +199,13 @@
     function f(k) { var x = r.bars[k + ex.firstBar]; return x ? Math.max(0, x.ok) / x.n : null; } var lo = a, hi = b, k, n, s; while (lo < hi && !(f(lo) >= .5)) lo++; while (hi > lo && !(f(hi) >= .5)) hi--;
     function none(x, y) { n = s = 0; for (k = x; k <= y; k++) if (f(k) != null) { n++; s += f(k); } return n >= few && s / n < .15; }
     if (!none(a, lo - 1)) lo = a; if (!none(hi + 1, b)) hi = b;
-    // the last bar was only begun: everything up to one moment is there and nothing after it
-    if (hi < b && hi > lo) { var t0 = -1, first = Infinity, at = function (i) { var e = ex.events[i]; return Music.barOf(ex, e.start) === hi ? e.start : null; }; r.play.forEach(function (x) { if (x.i >= 0 && at(x.i) != null) t0 = Math.max(t0, at(x.i)); }); r.gone.forEach(function (x) { if (at(x.i) != null) first = Math.min(first, at(x.i)); }); if (first < Infinity && first > t0) hi--; } return lo === a && hi === b || !(f(lo) >= .5 || f(hi) >= .5) ? null : [lo, hi];
+    if (hi < b && hi > lo && begun(r, ex, hi)) hi--; return lo === a && hi === b || !(f(lo) >= .5 || f(hi) >= .5) ? null : [lo, hi];
+  }
+  // was this last bar only begun? Everything up to one moment is there and nothing after it (a hand that is missing everywhere says nothing)
+  function begun(r, ex, bar) {
+    var t0 = -1, first = Infinity, at = function (x) { var e = ex.events[x.i]; return e && Music.barOf(ex, e.start) === bar ? e.start : null; };
+    r.play.forEach(function (x) { if (at(x) != null) t0 = Math.max(t0, at(x)); }); r.gone.forEach(function (x) { if (x.h !== r.one && at(x) != null) first = Math.min(first, at(x)); });
+    return first < Infinity && first > t0;
   }
   // stopped in the middle of a bar: the moment that unfinished bar began. What was played of it is left out, not counted as wrong
   function tail(r, ex, last, hand) {
@@ -212,13 +217,23 @@
   // Only a part was played: that part is graded, with every key that was pressed. again(until, a, b) grades once more.
   // A few right notes from a single bar of a longer piece are no grade ("few"); many wrong keys around them are a low one
   function settle(r, again, ex, a, b, hand, exact) {
+    if (r.heard <= 3 && r.total > 8) return { r: r, a: a, b: b, few: true };
     var cut = r.heard > 3 && part(r, ex, a, b, exact ? 2 : 4), end;
-    if (!cut) { end = r.heard > 3 && b < ex.bars - 1 ? tail(r, ex, b, hand) : Infinity; return { r: end < Infinity ? again(end, a, b) : r, a: a, b: b }; }
-    r = again(cut[1] < b ? tail(r, ex, cut[1], hand) : Infinity, cut[0], cut[1]); return { r: r, a: cut[0], b: cut[1], few: cut[0] === cut[1] && r.right < 8 && r.score >= 50 };
+    // chosen bars, and a little more was played: the bar after them shows where they ended
+    if (!cut) { end = r.heard > 3 && b < ex.bars - 1 ? tail(again(Infinity, a, b + 1), ex, b, hand) : Infinity; return { r: end < Infinity ? again(end, a, b) : r, a: a, b: b }; }
+    var all = r; r = again(cut[1] < b ? tail(all, ex, cut[1], hand) : Infinity, cut[0], cut[1]);
+    if (r.one && cut[1] < b && cut[1] > cut[0] && begun(r, ex, cut[1])) { cut[1]--; r = again(tail(all, ex, cut[1], hand), cut[0], cut[1]); }
+    return { r: r, a: cut[0], b: cut[1], few: cut[0] === cut[1] && r.right < 8 && r.score >= 50 };
   }
   window.Grade = { V: 3, part: part, tail: tail, settle: settle,
     // a whole recording of key presses, as the sheet page grades it; free: a chosen place gives way when much more was played
     recording: function (list, ex, a, b, hand, free) {
+      // one hand is graded and both were played: a key too many that belongs to the other hand is left out, it is not wrong
+      if (hand) {
+        var bad = {}, mate = function (n, h) { return ex.events[n.i].notes.some(function (x) { return x.midi === n.midi && ((x.hand === 'L' ? 'L' : 'R') === hand) === h; }); };
+        Grade.keys(list, ex, a, b, hand).play.forEach(function (n) { if (n.st === 'bad') bad[n.at + '/' + n.midi] = 1; });
+        if (Object.keys(bad).length) { var out = {}; Grade.keys(list, ex, a, b, '').play.forEach(function (n) { var k = n.at + '/' + n.midi; if (n.i >= 0 && bad[k] && mate(n, false) && !mate(n, true)) out[k] = 1; }); list = list.filter(function (n) { return !out[n[0] + '/' + n[2]]; }); }
+      }
       var r = Grade.keys(list, ex, a, b, hand), all; if (free && (a > 0 || b < ex.bars - 1)) { all = Grade.keys(list, ex, 0, ex.bars - 1, hand); if (all.right > r.right * 1.3 + 4) { r = all; a = 0; b = ex.bars - 1; } }
       return settle(r, function (until, x, y) { return Grade.keys(list.filter(function (n) { return n[0] < until; }), ex, x, y, hand); }, ex, a, b, hand, true);
     },

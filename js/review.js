@@ -7,12 +7,15 @@
   'use strict';
   var KEY = 'study.reviews', all = {};
   try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { all = {}; }
+  // was this stretch of playing (start and length in ms) recorded with the button as well?
+  function taped(p, a, len) { return Object.keys(p.takes).reduce(function (n, id) { var m = p.takes[id]; return m.auto || m.score == null ? n : n + Math.max(0, Math.min(a + len, m.at + 2000) - Math.max(a, m.at - (m.secs + 2) * 1000)); }, 0) > .3 * len; }
   // one day, piece by piece: every try is either a recording or a run found in what was played on a connected piano.
   // The grade is that of the best try of the whole piece. Bars or one hand played alone are practice: listed, but without a grade.
+  // The same piece opened from two courses is one piece, and a run that was also recorded with the button counts once.
   function pieces(p, d) {
-    var by = {}, add = function (k, x) { (by[k] = by[k] || []).push(x); };
+    var by = {}, name = {}, add = function (k, x) { var id = k.split('/').slice(1).join('/') || k; k = name[id] = name[id] || k; (by[k] = by[k] || []).push(x); };
     Object.keys(p.takes).forEach(function (id) { var m = p.takes[id], s = m.sum; if (m.score == null || Store.day(new Date(m.at)) !== d) return; add(m.key, { m: m, n: m.score, at: m.at, w: !s || !!s.w, a: s && s.a, b: s && s.b, q: s && s.q, take: true }); });
-    Object.keys(p.plays || {}).forEach(function (id) { var c = p.plays[id]; if (c.del || Store.day(new Date(c.at)) !== d) return; (c.runs || []).forEach(function (r) { add(r.k, { m: { name: r.name, sum: r.sum }, n: r.n, at: c.at + r.o * 1000, w: !!r.w, a: r.a, b: r.b, q: r.q, h: r.h }); }); });
+    Object.keys(p.plays || {}).forEach(function (id) { var c = p.plays[id]; if (c.del || Store.day(new Date(c.at)) !== d) return; (c.runs || []).forEach(function (r) { if (taped(p, c.at + r.o * 1000, r.d * 1000)) return; add(r.k, { m: { name: r.name, sum: r.sum }, n: r.n, at: c.at + r.o * 1000, w: !!r.w, a: r.a, b: r.b, q: r.q, h: r.h }); }); });
     return Object.keys(by).map(function (k) {
       var l = by[k].sort(function (a, b) { return a.at - b.at; }), w = l.filter(function (x) { return x.w; }), top = w.length ? w.reduce(function (a, b) { return b.n >= a.n ? b : a; }) : null, c = change(l);
       return { k: k, m: (top || l[l.length - 1]).m, n: top ? top.n : null, first: top ? w[0].n : null, tries: l.filter(function (x) { return !x.m || !x.m.auto; }).length || 1, whole: w.length, at: l[l.length - 1].at, better: c.better, still: c.still };
@@ -30,7 +33,7 @@
   function para(k, o) { var x = L(o); return x ? '<p><b>' + t(k) + '</b> ' + esc(x) + '</p>' : ''; }
   function nice(d) { return new Date(d + 'T12:00').toLocaleDateString(S.lang === 'vi' ? 'vi' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }); }
   window.Review = {
-    score: score, pieces: pieces, get: get,
+    score: score, pieces: pieces, taped: taped, get: get,
     take: function (o) { if (!o || !o.profiles || JSON.stringify(o) === JSON.stringify(all)) return false; all = o; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { console.warn(e); } return true; },
     clear: function () { all = {}; try { localStorage.removeItem(KEY); } catch (e) { /* nothing kept */ } },
     // the newest review of the last three days

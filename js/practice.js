@@ -453,7 +453,7 @@
         }))
         .then(function (z) {
           var r = z.r; a = z.a; b = z.b;
-          busy = false; var here = host.isConnected; if (S.who !== take.who && !take.view) return; if (!take.view) { take.a = a; take.b = b; }
+          busy = false; var here = host.isConnected; if (S.who !== take.who && !take.view) return; if (!take.view) { if (take.a0 == null) { take.a0 = take.a; take.b0 = take.b; } take.a = a; take.b = b; }
           if (r.heard < 2 || z.few) { take.none = 1; if (take.id && !take.view) Takes.put(take).catch(function () {}); if (here) result.innerHTML = '<div class="grade"><p>' + t(z.few ? 'tooFew' : take.keys ? 'miEmpty' : 'heardNone') + '</p></div>'; if (here) result.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
           var whole = a === 0 && b === ex.bars - 1 && !take.hand; r.hand = take.hand; r.at = take.at;
           var fresh = take.score == null && !take.view; if (fresh) {
@@ -565,7 +565,8 @@
     // one hand was practiced and that was the plan: grade the same recording for that hand, and take the low grade of the whole piece back
     function only() {
       var x = lastT, g = P.grades[key]; if (!x || !lastR || !lastR.one) return; if (g && g.h) { g.h = g.h.filter(function (q) { return q[0] !== x.at; }); g.best = g.h.reduce(function (n, q) { return Math.max(n, q[1]); }, 0); if (g.h.length) g.last = g.h[g.h.length - 1][1]; else delete P.grades[key]; }
-      x.hand = lastR.one === 'L' ? 'R' : 'L'; delete x.score; grade(x);
+      // the whole recording again, not only the bars that the first grade kept
+      x.hand = lastR.one === 'L' ? 'R' : 'L'; delete x.score; if (x.a0 != null) { x.a = x.a0; x.b = x.b0; } grade(x);
     }
     function show(r, a, b, whole, fresh, auto) {
       var stars = r.score >= 90 ? 3 : r.score >= 75 ? 2 : r.score >= 60 ? 1 : 0, g = P.grades[key], c = Coach.look(r, ex, a, b), tried = !whole && fix && fix.a === a && fix.b === b, say2 = '', btn = '';
