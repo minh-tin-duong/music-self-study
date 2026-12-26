@@ -2,7 +2,7 @@
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
 <score-partwise version="3.1">
 <work><work-title>Andante</work-title></work>
-<identification><creator type="composer">Johann Kaspar Mertz</creator><rights>Andante: Johann Kaspar Mertz. Typeset by Louie van Bommel for the Mutopia Project (Mutopia-2009/06/08-1658). Licensed under CC BY 4.0. MusicXML conversion made for Music Self-Study.</rights><encoding><software>Converted from the LilyPond source for Music Self-Study</software></encoding></identification>
+<identification><creator type="composer">Johann Kaspar Mertz</creator><rights>Andante: Johann Kaspar Mertz. Typeset by Louie van Bommel for the Mutopia Project (Mutopia-2009/06/08-1658). Licensed under CC BY 4.0. MusicXML conversion, fingering and corrections by Music Self-Study.</rights><encoding><software>Converted from the LilyPond source for Music Self-Study</software></encoding></identification>
 <part-list>
 <score-part id="P1"><part-name>Guitar</part-name></score-part>
 </part-list>
@@ -125,7 +125,7 @@
 <note><pitch><step>F</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><stem>up</stem><beam number="1">end</beam><beam number="2">backward hook</beam><notations><technical><string>1</string><fret>1</fret><fingering>1</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>a</text></lyric></note>
 <backup><duration>12</duration></backup>
 <note><pitch><step>A</step><octave>2</octave></pitch><duration>8</duration><voice>2</voice><type>half</type><stem>down</stem><notations><technical><string>5</string><fret>0</fret></technical></notations></note>
-<note><pitch><step>A</step><octave>2</octave></pitch><duration>4</duration><voice>2</voice><type>quarter</type><stem>down</stem><notations><technical><string>5</string><fret>0</fret></technical></notations></note>
+<note><pitch><step>D</step><octave>3</octave></pitch><duration>4</duration><voice>2</voice><type>quarter</type><stem>down</stem><notations><technical><string>4</string><fret>0</fret></technical></notations></note>
 </measure>
 <measure number="14">
 <note><pitch><step>A</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><notations><technical><string>3</string><fret>2</fret><fingering>2</fingering></technical></notations><lyric number="1"><syllabic>single</syllabic><text>pima</text></lyric></note>

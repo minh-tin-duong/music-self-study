@@ -2,7 +2,7 @@
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
 <score-partwise version="3.1">
 <work><work-title>Carulli, Waltz No. 1, bars 15 to 18</work-title></work>
-<identification><creator type="composer">Ferdinando Carulli</creator><rights>Waltz, Op. 241 No. 1: Ferdinando Carulli. Typeset by Louie van Bommel for the Mutopia Project (Mutopia-2018/12/04-1656). Licensed under CC BY 4.0. MusicXML conversion made for Music Self-Study.</rights><encoding><software>Converted from the LilyPond source for Music Self-Study</software></encoding></identification>
+<identification><creator type="composer">Ferdinando Carulli</creator><rights>Waltz, Op. 241 No. 1: Ferdinando Carulli. Typeset by Louie van Bommel for the Mutopia Project (Mutopia-2018/12/04-1656). Licensed under CC BY 4.0. MusicXML conversion, fingering and corrections by Music Self-Study.</rights><encoding><software>Converted from the LilyPond source for Music Self-Study</software></encoding></identification>
 <part-list>
 <score-part id="P1"><part-name>Guitar</part-name></score-part>
 </part-list>
