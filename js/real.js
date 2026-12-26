@@ -5,6 +5,7 @@
    w 1 for the whole piece, h "R" or "L" for one hand alone, n the grade, q one digit per bar (0 to 9, "-" for a bar without notes). */
 (function () {
   'use strict';
+  var align = Grade.align, clear = Grade.clear;
   var REST = 6000, END = 45000, LONG = 15 * 60000, LEAST = 8;
   var cur = null, down = {}, lastAt = 0, lastKey = 0, part = 0, busy = false, mine = !navigator.locks, asked = 0, pend = [], awake = false, heardTo = 0, playing = false, rec = [], lib = {}, loading = null, planned = '';
   function course() { var c = P.set.course ? App.course(P.set.course) : Clock.course; return c && c.view === 'keyboard' ? c : null; }
@@ -103,18 +104,6 @@
   function quiet() { return new Promise(function (ok) { (function f() { if (Date.now() - lastKey > 1500) setTimeout(ok, 0); else setTimeout(f, 400); })(); }); }
 
   // ------------------------------------------------------------------ which piece, which bars
-  // the best stretch shared by the played keys p[lo..hi) and the written notes w: right notes count up, wrong, extra and missing ones down
-  // "strict": hardly any slip is let through, to find the few bars that were really played
-  function align(p, lo, hi, w, strict) {
-    var bad = strict ? -2 : -.8, gap = strict ? 1.2 : .5, N = w.length, M = hi - lo, W = M + 1, prev = new Float32Array(W), now = new Float32Array(W), B = new Uint8Array((N + 1) * W), top = 0, ti = 0, tj = 0, k, j;
-    for (k = 1; k <= N; k++) {
-      var m = w[k - 1].midi, row = k * W;
-      for (j = 1; j <= M; j++) { var d = prev[j - 1] + (p[lo + j - 1][2] === m ? 1 : bad), u = prev[j] - gap, l = now[j - 1] - gap, s = 0, b = 0; if (d > s) { s = d; b = 1; } if (u > s) { s = u; b = 2; } if (l > s) { s = l; b = 3; } now[j] = s; B[row + j] = b; if (s > top) { top = s; ti = k; tj = j; } }
-      var z = prev; prev = now; now = z; now[0] = 0;
-    }
-    var pairs = []; k = ti; j = tj; while (k > 0 && j > 0 && B[k * W + j]) { var c = B[k * W + j]; if (c === 1) { if (p[lo + j - 1][2] === w[k - 1].midi) pairs.push([k - 1, lo + j - 1]); k--; j--; } else if (c === 2) k--; else j--; }
-    return { s: top, pairs: pairs.reverse() };
-  }
   // the playing covered with short, nearly exact stretches of the same piece, in any order
   function tiles(p, lo, hi, w) {
     if (hi - lo < LEAST) return []; var q = align(p, lo, hi, w, true).pairs, n = q.length; if (n < LEAST) return []; var f = q[0], z = q[n - 1];
@@ -122,12 +111,6 @@
   }
   function near(p, lo, hi, two) { var n = 0; for (var k = lo + 1; k < hi; k++) if (two[p[k - 1][2] * 128 + p[k][2]]) n++; return n; }
   // notes: [[ms, ms, key, strength]] -> runs, in the order played
-  // heard through the microphone, a note also brings faint overtones and echoes: they are left out while looking for the piece, not while grading
-  function clear(l) {
-    return l.filter(function (n) {
-      return n[3] >= 38 && !l.some(function (m) { if (m === n || m[3] < n[3] || m[0] > n[0] + 90 || m[0] + m[1] < n[0] - 150) return false; var d = n[2] - m[2]; return d === 0 ? m[0] < n[0] && n[0] - m[0] < 90 : d === 12 || d === 19 || d === 24 || d === 28 ? n[3] < .85 * m[3] : d === -12 && n[3] < .7 * m[3]; });
-    });
-  }
   function match(notes, todo, mic, all) {
     var g0 = -999, p = (mic && !all ? clear(notes) : all ? notes.filter(function (n) { return n[3] >= 38; }) : notes).map(function (n) { return n.slice(); }).sort(function (x, y) { return x[0] - y[0]; }); p.forEach(function (n) { if (n[0] - g0 > 45) g0 = n[0]; n[4] = g0; }); p.sort(function (x, y) { return x[4] - y[4] || x[2] - y[2]; });
     var out = [], weak = [], work = [[0, p.length]], wait = todo || quiet;
@@ -252,7 +235,7 @@
     var s = Day.reals(d, p), l = sittings(p, d); if (!s && !l.length) return '';
     return '<div class="rl"><h4>' + Ic('piano') + ' ' + t('rlT') + '</h4><p><b>' + mins(s) + '</b> <span class="muted">' + t('rlOf', { n: Day.goalOn(d, p) }) + '</span></p>' + l.map(function (z) {
       var ks = []; z.runs.forEach(function (x) { var n = names(x.r.k, x.r); if (ks.indexOf(n) < 0) ks.push(n); }); z.free.forEach(function (x) { var n = x.f.name || t('rlFree'); if (ks.indexOf(n) < 0) ks.push(n); });
-      return '<a class="recrow" href="#/family/' + who + '/real/' + z.id + '"><span class="grow"><b>' + hm(z.at) + '–' + hm(z.end) + '</b><small class="muted">' + mins(z.secs) + ' · ' + (ks.length ? esc(ks.slice(0, 4).join(', ')) + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : t('rlFree')) + '</small></span><span class="btn sm">▶ ' + t('hearIt') + '</span></a>';
+      return '<a class="recrow" href="#/family/' + who + '/real/' + z.id + '"><span class="grow"><b>' + hm(z.at) + '–' + hm(z.end) + '</b><small class="muted">' + mins(z.secs) + ' · ' + (ks.length ? esc(ks.slice(0, 4).join(', ')) + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : t('rlFree')) + '</small></span><span class="btn sm">' + Ic('play') + ' ' + t('hearIt') + '</span></a>';
     }).join('') + '<p class="small muted">' + t('rlNote') + '</p></div>';
   }
   // plays saved keys with the app's own piano; long silences are shortened
@@ -261,7 +244,7 @@
     parts.forEach(function (c) { var z = null, map = start[c.id] = []; at += ev.length ? 1.5 : 0; sustain(c.n, c.p).forEach(function (n, q) { if (z) at += Math.min(2500, Math.max(0, n[0] - z)) / 1000; z = n[0]; map.push([n[0] / 1000, at]); ev.push([at, Math.min(n[1] / 1000, 8), n[2], n[3] / 100]); press.push([at, c.n[q][1] / 1000, n[2]]); });
       for (var y = 0; c.p && map.length && y + 1 < c.p.length; y += 2) { var s0 = c.p[y] / 1000, g = 0; while (g + 1 < map.length && map[g + 1][0] <= s0) g++; feet.push([map[g][1] + Math.max(-.5, Math.min(2.5, s0 - map[g][0])), c.p[y + 1]]); } });
     var len = ev.length ? ev[ev.length - 1][0] + 2 : 0; function mm(x) { return Math.floor(x / 60) + ':' + ('0' + Math.floor(x % 60)).slice(-2); }
-    box.innerHTML = '<div class="row nomt rlp"><button class="btn primary" data-p>▶ ' + t('hearIt') + '</button><input type="range" min="0" max="' + Math.ceil(len) + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted" data-t></span><span class="ped" hidden>' + t('rvPed') + '</span></div><div class="inst"></div>';
+    box.innerHTML = '<div class="row nomt rlp"><button class="btn primary" data-p>' + Ic('play') + ' ' + t('hearIt') + '</button><input type="range" min="0" max="' + Math.ceil(len) + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted" data-t></span><span class="ped" hidden>' + t('rvPed') + '</span></div><div class="inst"></div>';
     // the keys and the pedal that were really used, lit in time with the sound
     var ks = box.querySelector('.inst'), pd = box.querySelector('.ped'), all = ev.map(function (e) { return e[2]; }), kw = Math.min(box.clientWidth || 600, 1100), lit = ''; if (ev.length) ks.innerHTML = Music.piano([Math.min.apply(null, all), Math.max.apply(null, all)], kw, 120);
     function lamps(on) {
@@ -271,11 +254,11 @@
     function frame() { if (!iv) return; pos = Math.max(0, ctx.currentTime - t0); lamps(true); requestAnimationFrame(frame); }
     var b = box.querySelector('[data-p]'), sl = box.querySelector('input'), tx = box.querySelector('[data-t]');
     function show() { if (document.activeElement !== sl || iv) sl.value = pos; tx.textContent = mm(pos) + ' / ' + mm(len); }
-    function stop() { clearInterval(iv); iv = null; playing = false; live.forEach(function (s) { try { s.stop(); } catch (e) { /* already over */ } }); live = []; b.textContent = '▶ ' + t('hearIt'); show(); lamps(false); }
+    function stop() { clearInterval(iv); iv = null; playing = false; live.forEach(function (s) { try { s.stop(); } catch (e) { /* already over */ } }); live = []; b.innerHTML = Ic('play') + ' ' + t('hearIt'); show(); lamps(false); }
     function play(from) {
       stop(); stopSound(); if (from != null) pos = from; if (pos >= len - .5) pos = 0; b.textContent = t('loading'); var ps = {}; ev.forEach(function (e) { ps[e[2]] = 1; }); ctx.resume();
       return Promise.all(Object.keys(ps).map(function (m) { return buf[m] || Music.ready('piano', +m).then(function (s) { buf[m] = s; }, function () {}); })).then(function () {
-        if (!box.isConnected || iv) return; t0 = ctx.currentTime + .1 - pos; k = 0; while (k < ev.length && ev[k][0] < pos) k++; b.textContent = '■ ' + t('stop');
+        if (!box.isConnected || iv) return; t0 = ctx.currentTime + .1 - pos; k = 0; while (k < ev.length && ev[k][0] < pos) k++; b.innerHTML = Ic('stop') + ' ' + t('stop');
         playing = true; iv = setInterval(function () {
           if (!box.isConnected) return stop(); pos = Math.max(0, ctx.currentTime - t0); if (pos >= len) { pos = 0; return stop(); }
           while (k < ev.length && ev[k][0] < pos + .4) { var e = ev[k++], s = buf[e[2]]; if (!s) continue; var src = Music.source(ctx, s), g = ctx.createGain(), w = Math.max(ctx.currentTime, t0 + e[0]); g.gain.value = s.g * (.4 + 2.2 * e[3] * e[3]); g.gain.setTargetAtTime(0, w + e[1], .07); src.connect(g); g.connect(out); src.start(w, s.at); src.stop(w + e[1] + .6); live.push(src); } if (live.length > 200) live = live.slice(-100);

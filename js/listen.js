@@ -123,7 +123,7 @@
     html: function () {
       if (state === 'ask') return '<span>' + Ic('mic') + ' ' + t('micAsk') + '</span>'; if (state === 'end') return '<span>' + Ic('mic') + ' ' + t('lsEnd') + '</span>';
       if (state === 'cut') return '<span>' + Ic('mic') + ' ' + t('lsCut') + '</span> <button class="btn sm primary" data-listen="start">' + t('lsGo') + '</button> <button class="btn sm" data-listen="stop">' + t('lsFin') + '</button>';
-      if (state === 'on') return '<span class="on"><i class="dotr"></i>' + t('lsOn') + '</span> <span>' + (Date.now() < deafTo ? t('lsDeaf') : t('lsNote')) + (Day.reals() >= 60 ? ' · <b>' + t('lsMin', { n: Real.mins(Day.reals()) }) + '</b>' : '') + '</span> <button class="btn sm" data-listen="stop">■ ' + t('lsFin') + '</button>';
+      if (state === 'on') return '<span class="on"><i class="dotr"></i>' + t('lsOn') + '</span> <span>' + (Date.now() < deafTo ? t('lsDeaf') : t('lsNote')) + (Day.reals() >= 60 ? ' · <b>' + t('lsMin', { n: Real.mins(Day.reals()) }) + '</b>' : '') + '</span> <button class="btn sm" data-listen="stop">' + Ic('stop') + ' ' + t('lsFin') + '</button>';
       return note && Date.now() - noteT < 20000 ? '<span class="on">' + (Day.reals() >= 60 || note === 'lsPiano' ? t(note, { n: Real.mins(Day.reals()) }) : t(note, { n: '#' }).replace(/ [^.]*#[^.]*\./, '')) + '</span> ' + Listen.button('sm') : '';
     }
   };

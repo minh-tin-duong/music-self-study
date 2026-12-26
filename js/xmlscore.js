@@ -121,10 +121,27 @@
       });
     },
     cells: cells,
+    // after the last drawing: tempo words, loudness marks and hairpins that touch a note, a stem or a beam step aside a little, as an
+    // engraver would set them, and the bar number 1 after an upbeat goes: beside the first notes it looks like a fingering
+    tidy: function (ex) {
+      var box = ex.box, solid = [], movers = [], rect = function (e) { var q = e.getBoundingClientRect(); return { l: q.left - 1.5, r: q.right + 1.5, t: q.top - 1, b: q.bottom + 1 }; }, over = function (q, z, dy) { return Math.max(0, Math.min(q.r, z.r) - Math.max(q.l, z.l)) * Math.max(0, Math.min(q.b + dy, z.b) - Math.max(q.t + dy, z.t)); };
+      if (ex.firstBar === 0) box.querySelectorAll('.osmd-measure-number').forEach(function (g) { if (g.textContent.trim() === '1') g.remove(); });
+      box.querySelectorAll('.vf-notehead, .vf-stem, .vf-flag, .vf-clef path, .vf-timesignature path').forEach(function (e) { solid.push(rect(e)); });
+      box.querySelectorAll('.vf-beam').forEach(function (e) { var m = e.getScreenCTM(), n = e.getTotalLength ? e.getTotalLength() : 0; for (var k = 0; m && n && k < 24; k++) { var p = e.getPointAtLength(n * k / 24).matrixTransform(m); solid.push({ l: p.x - 4, r: p.x + 4, t: p.y - 2, b: p.y + 2 }); } });
+      box.querySelectorAll('.vf-text:not(.osmd-fingering):not(.osmd-measure-number)').forEach(function (g) { movers.push({ g: [g], q: rect(g), up: g.classList.contains('osmd-tempo') }); });
+      var w = [].slice.call(box.querySelectorAll('.osmd-wedge')); for (var k = 0; k + 1 < w.length; k += 2) { var p = rect(w[k]), q = rect(w[k + 1]); if (Math.abs(p.l - q.l) < 3 && Math.abs(p.r - q.r) < 3) movers.push({ g: [w[k], w[k + 1]], q: { l: p.l, r: p.r, t: Math.min(p.t, q.t), b: Math.max(p.b, q.b) } }); }
+      movers.forEach(function (m) {
+        var by = solid.filter(function (z) { return z.l < m.q.r && z.r > m.q.l && z.t < m.q.b + 18 && z.b > m.q.t - 18; }), best = 0, least = 1e9; if (!by.some(function (z) { return over(m.q, z, 0) > 0; })) return;
+        [0, -3, 3, -6, 6, -9, 9, -12, 12, -15, 15].forEach(function (dy) {
+          if (m.up && dy > 0) return; var c = Math.abs(dy) * .4; by.forEach(function (z) { c += 3 * over(m.q, z, dy); }); movers.forEach(function (z) { if (z !== m) c += 3 * over(m.q, z.q, dy); }); if (c < least) { least = c; best = dy; }
+        });
+        if (!best) return; m.q.t += best; m.q.b += best; m.g.forEach(function (g) { var c = g.getScreenCTM(); g.setAttribute('transform', 'translate(0,' + (best / (c ? c.d : 1)).toFixed(2) + ')'); });
+      });
+    },
     // draw into the page and mark each note's drawing with its event number; per: at most so many bars in a line, all lines to the full width
     // room: more space between the lines, in pixels
     draw: function (ex, host, zoom, per, room) {
-      var R = ex.osmd.EngravingRules, n, wide = host.clientWidth >= 700; ex.drawn = [zoom, per || 0]; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; if (ex.gap == null) ex.gap = R.MinSkyBottomDistBetweenSystems; R.MinSkyBottomDistBetweenSystems = ex.gap + (room || 0) / (10 * zoom);
+      var R = ex.osmd.EngravingRules, n, wide = host.clientWidth >= 700; ex.drawn = [zoom, per || 0, room || 0]; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; if (ex.gap == null) ex.gap = R.MinSkyBottomDistBetweenSystems; R.MinSkyBottomDistBetweenSystems = ex.gap + (room || 0) / (10 * zoom);
       // notes as far apart as in a printed book where the page is wide enough
       R.VoiceSpacingMultiplierVexflow = wide ? .9 : .68; R.VoiceSpacingAddendVexflow = wide ? 3 : 2;
       R.TabBeamsRendered = false; R.RenderXMeasuresPerLineAkaSystem = per || 0; R.StretchLastSystemLine = !!per; ex.osmd.render();
