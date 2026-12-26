@@ -26,6 +26,7 @@ window.Ic = (function () {
     back: '<path d="M15 5l-7 7 7 7"/>', pages: '<rect x="4" y="3" width="12" height="16" rx="1.5"/><path d="M8 21.5h10.5a1.5 1.5 0 0 0 1.5-1.5V7M7.5 8h5M7.5 11.5h5M7.5 15h3"/>',
     guitar: '<path d="M14.6 9.4c-1.5-1.5-3.6-1.4-4.8-.2-.7.7-.7 1.5-1.5 1.9-1.1.5-2.6.3-3.9 1.6-2 2-1.9 4.9 0 6.9s4.9 2 6.9 0c1.3-1.3 1.1-2.8 1.6-3.9.4-.8 1.2-.8 1.9-1.5 1.2-1.2 1.3-3.3-.2-4.8z"/><circle cx="10.4" cy="13.6" r="1.6"/><path d="M13.4 10.6 19.6 4.4M18.2 3l2.8 2.8"/>',
     metro: '<path d="M8.8 3.5h6.4L19 20.5H5z"/><path d="M12 16.5l5.6-9.4M6.2 16.5h11.6"/>', cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>',
     gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.8"/>'
   };
   return function (n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; };

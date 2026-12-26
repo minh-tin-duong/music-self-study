@@ -129,7 +129,7 @@
         if (L === 0) s += text(47, S.top + 2 * SP - 1, ex.bpb, 'ts') + text(47, S.bot - 1, 4, 'ts');
       });
       if (staves.length > 1) s += line(6, yTop, 6, yBot, 'bl');
-      if (tab) { for (i = 0; i < 6; i++) s += line(22, tabT + i * TS, xr, tabT + i * TS) + text(12, tabT + i * TS + 4, i + 1, 'sn'); s += text(40, tabT + 2.5 * TS + 5, 'TAB', 'tabw'); }
+      if (tab) { for (i = 0; i < 6; i++) s += line(22, tabT + i * TS, xr, tabT + i * TS) + text(12, tabT + i * TS + 4, i + 1, 'sn'); s += '<rect class="tabg" x="34" y="' + (tabT + .6 * TS) + '" width="12" height="' + 3.8 * TS + '"/>'; ['T', 'A', 'B'].forEach(function (c, k) { s += text(40, tabT + (1.65 + k * 1.2) * TS, c, 'tabw'); }); }
       for (var c = 0; c <= n; c++) {
         var bx = head + c * barW, cls = b0 + c === ex.bars ? 'bl end' : 'bl';
         if (c) { if (tab) { if (staves.length) s += line(bx, yTop, bx, staves[0].bot, cls); s += line(bx, tabT, bx, tabB, cls); } else s += line(bx, yTop, bx, yBot, cls); }
@@ -475,11 +475,12 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
   }
   function Mic(onFrame) {
     var stream, node, an, raf, d, self = this; this.on = false;
-    this.start = function () {
+    // given: a stream that is being recorded already; it is only listened to
+    var lent = false; this.start = function (given) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('unsupported'));
       self.want = true; micOn = true; audio();
-      return window.MicPick.stream().then(function (s) {
-        if (!self.want) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      lent = !!given; return (given ? Promise.resolve(given) : window.MicPick.stream()).then(function (s) {
+        if (!self.want) { if (!lent) s.getTracks().forEach(function (t) { t.stop(); }); return; }
         audio(); stream = s; node = ctx.createMediaStreamSource(s); an = ctx.createAnalyser(); an.fftSize = 4096; node.connect(an); d = new Float32Array(an.fftSize); self.on = true;
         var f = function () {
           if (!self.on) return;
@@ -490,7 +491,7 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
         }; f();
       });
     };
-    this.stop = function () { self.want = false; self.on = false; micOn = false; clearTimeout(raf); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
+    this.stop = function () { self.want = false; self.on = false; if (node) node.disconnect(); node = null; if (!lent) micOn = false; clearTimeout(raf); if (stream && !lent) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
   }
 
   window.Music = { no: no, between: between, warm: warm, pluck: pluck, soundAt: soundAt, passOf: passOf, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, piano: piano, lamps: lamps, late: function () { return ctx ? Math.round((ctx.outputLatency || 0) * 1000) : 0; }, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };

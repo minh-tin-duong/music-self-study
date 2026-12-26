@@ -194,7 +194,7 @@ button.step-h { min-height:44px; } .evt .tag, .tag.warn { white-space:normal; }
 .tabs .who { position:sticky; left:0; z-index:1; background:var(--card); box-shadow:-12px 0 0 var(--card); }
 /* recording, and what was really played */
 .mute .inst, .blind .inst { display:none !important; } .taping .key.dn > :first-child { fill:#4b9fe3 !important; }
-.rvbar { display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; padding:6px 8px; background:var(--card); border:1px solid var(--line); border-radius:12px; } .rvbar[hidden] { display:none; } .rvbar .btn { min-height:40px; display:inline-flex; align-items:center; gap:8px; } .rvbar [data-md] { margin-left:auto; } .rvs { font-size:22px; } .rvs small { font-size:13px; color:var(--muted); font-weight:500; } .rvw { font-size:14px; font-weight:600; color:var(--late); } .rvw::first-letter { text-transform:uppercase; } .rvk { display:flex; flex-wrap:wrap; gap:2px 14px; font-size:15px; } .rvc::before { content:''; display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; background:#2f9e55; } .rvc.bad::before { background:#d6342a; } .rvc.off::before { background:#e39a1d; } .rvc.gone::before { background:none; box-shadow:inset 0 0 0 2px #d6342a; }
+.rvbar { display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; padding:6px 8px; background:var(--card); border:1px solid var(--line); border-radius:12px; } .rvbar[hidden] { display:none; } .rvbar .btn { min-height:40px; display:inline-flex; align-items:center; gap:8px; } .rvbar [data-md] { margin-left:auto; } .rvs { font-size:22px; } .rvs small { font-size:13px; color:var(--muted); font-weight:500; } .rvw { font-size:14px; font-weight:600; color:var(--late); } .rvw::first-letter { text-transform:uppercase; } .rvk { display:flex; flex-wrap:wrap; gap:2px 14px; font-size:15px; } .rvc::before { content:''; display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; background:#2f9e55; } .rvc.bad::before { content:'C'; width:auto; height:auto; padding:0 4px; font:700 10px/13px sans-serif; color:#fff; background:#d6342a; vertical-align:1px; } .rvc.off::before { background:#e39a1d; } .rvc.gone::before { background:#d6342a; border-radius:50%; } .rvc.ok::before, .rvc.off::before { border-radius:50%; }
 .ped { font-size:13px; font-weight:600; padding:3px 10px; border-radius:20px; background:var(--accent); color:#fff; } .ped[hidden] { display:none; }
 .key[data-p=ok] > :first-child { fill:#2f9e55 !important; } .key[data-p=on] > :first-child { fill:#4b9fe3 !important; } .key[data-p=off] > :first-child { fill:#e39a1d !important; } .key[data-p=bad] > :first-child { fill:#d6342a !important; } .key[data-p=gone] > :first-child { fill:#f6c9c5 !important; stroke:#d6342a !important; stroke-width:2.5 !important; stroke-dasharray:4 3; } .key[data-p] .kc { fill:#10151c; }
 .wr { position:absolute; z-index:1; padding:0 5px; border-radius:5px; background:#d6342a; color:#fff; font-size:12px; font-weight:700; line-height:17px; pointer-events:none; white-space:nowrap; }
@@ -251,3 +251,19 @@ p, li, dd, .muted { text-wrap:pretty; } h1, h2, h3 { text-wrap:pretty; }
 @media (max-width:640px) { .px:not(.big) .ctl .own .lg { display:none; } .px:not(.big) .ctl .own .st { display:inline; } }
 .px.big .ctl.t0 .mtb { display:none; }
 .px.big .ctl .btn.again[aria-pressed=true]:not(.primary):not(.danger) { background:var(--accent-soft); }
+
+/* in a lesson, the button that stops stays in sight while something runs; everything else steps aside */
+.px:not(.big) .ctl:has(.stp) { position:fixed; left:50%; transform:translateX(-50%); bottom:max(10px,env(safe-area-inset-bottom)); z-index:5; width:max-content; max-width:calc(100% - 16px); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:8px; box-shadow:0 4px 16px #0003; } .guiding .px:not(.big) .ctl:has(.stp) { bottom:calc(84px + env(safe-area-inset-bottom)); }
+.px:not(.big) .ctl:has(.stp) .btn:not(.stp):not([data-s]), .px:not(.big) .ctl:has(.stp) .barsel, .px:not(.big) .ctl:has(.recb.stp) .spd, .px:not(.big) .ctl:has(.own.stp) .spd, .px:not(.big) .ctl:has(.stp) .tg:not(.spd):not(:has(.stp)) { display:none; }
+.px:not(.big).lis .rvbar { position:sticky; bottom:8px; z-index:5; box-shadow:0 4px 16px #0003; } .guiding .px:not(.big).lis .rvbar { bottom:84px; }
+.hdsel select { max-width:40vw; }
+
+.chev { flex:none; width:9px; height:9px; margin:0 4px 4px; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(45deg); transition:transform .15s; } .step-h[aria-expanded=true] .chev { transform:rotate(-135deg); margin-bottom:-4px; }
+.wkh summary { cursor:pointer; } .wkh summary small { display:block; margin-top:2px; } .shw { margin-top:10px; } .tnb { margin:12px 0; background:var(--soft); }
+.gends { display:flex; justify-content:space-between; max-width:420px; margin:2px auto 0; } .tuner .level { max-width:260px; margin:0 auto 12px; }
+.gin b { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.25; }
+
+.dot.on { background:var(--good); color:var(--card); } .legend .c-half::before { background:none; box-shadow:inset 0 0 0 2px var(--accent); } .clock .i { width:15px; height:15px; vertical-align:-2px; } .clock:not(.run) i { color:var(--muted); }
+@media print { .appbar, .tabs, .foot, .gbar, .btn, .nonet, #modal, .pstat { display:none !important; } body { background:#fff; } .card { break-inside:avoid; } }
+#own { margin-top:28px; } #own details.more { margin:4px 0 12px; }
+.tabg { fill:#fff; } .tnb .gauge { background:var(--card); } .tnb .tn { font-size:52px; }

@@ -42,18 +42,19 @@
     opts.pedal = foot && ((S.pedal || {})[pk] != null ? !!S.pedal[pk] : !!((ex.peds || []).length || (ex.own || ex.lib || ex.libraryId || o.by) && !/bach|petzold|mozart|clementi|kuhlau|haydn|h[aä]ndel|scarlatti|diabelli|anonym|czerny|hanon/i.test(what)));
     host.className = 'px' + (o.big ? ' big' : '');
     // a button: icon, full words, and short words for a narrow toolbar
-    function face(b, ic, full, brief) { b.innerHTML = Ic(ic) + '<span class="lg">' + t(full) + '</span><span class="st">' + t(brief || full) + '</span>'; b.setAttribute('aria-label', t(full)); }
+    function face(b, ic, full, brief) { b.innerHTML = Ic(ic) + '<span class="lg">' + t(full) + '</span><span class="st">' + t(brief || full) + '</span>'; b.setAttribute('aria-label', t(full)); b.classList.toggle('stp', ic === 'stop'); }
     function btn(cls, ic, full, brief) { return '<button class="btn ' + cls + '" aria-label="' + t(full) + '">' + Ic(ic) + '<span class="lg">' + t(full) + '</span><span class="st">' + t(brief || full) + '</span></button>'; }
     function pm(cls) { return '<span class="spd ' + cls + '"><button class="btn icon" data-s="-5" aria-label="' + t('slower') + '">−</button><output></output><button class="btn icon" data-s="5" aria-label="' + t('faster') + '">+</button></span>'; }
+    var handSel = '<label class="barsel hdsel"><span>' + t('hdPick') + '</span> <select data-hand><option value="">' + t('hdBoth') + '</option><option value="R">' + t('hdR') + '</option><option value="L">' + t('hdL') + '</option></select></label>';
     host.classList.toggle('view', !!o.view);
     host.innerHTML = '<div class="deck">' +
       '<div class="px-h"><b>' + esc(L(ex.title)) + '</b>' + (o.big ? '' : '<a class="btn sm" href="#/' + inst.id + '/play/' + encodeURIComponent(ex.id) + '">' + t('big') + '</a>') + '</div>' +
       (ex.sight ? '<p class="sight small"><b>' + t('sight') + '</b> ' + t('sightText') + ' <button class="btn sm ghost unl">' + t('sightDone') + '</button></p>' : '') + '<div class="paper"><div class="sheet" tabindex="0"></div><div class="under"></div><div class="foot2"><div class="picked" hidden></div><div class="status" role="status" aria-live="polite"></div></div></div><div class="rvbar" hidden></div><div class="inst"></div>' +
-      '<div class="ctl"><span class="tg">' + btn('primary play', 'play', 'playBtn') + (inst.view === 'keyboard' && (Midi.can || MicPick.device() === 'ios') ? btn('pianob', 'piano', 'poBtn', 'poS') : '') + (o.big ? '<button class="btn again" aria-pressed="false">' + Ic('loop') + '<span class="st sm1">' + t('loop') + '</span></button><button class="btn again mtb" aria-pressed="false" aria-label="' + t('click') + '" title="' + t('click') + '">' + Ic('metro') + '</button>' : '') + '</span>' +
+      '<div class="ctl"><span class="tg">' + btn('primary play', 'play', 'lisBtn', 'lisS') + (inst.view === 'keyboard' && (Midi.can || MicPick.device() === 'ios') ? btn('pianob', 'piano', 'poBtn', 'poS') : '') + (o.big ? '<button class="btn again" aria-pressed="false">' + Ic('loop') + '<span class="st sm1">' + t('loop') + '</span></button><button class="btn again mtb" aria-pressed="false" aria-label="' + t('click') + '" title="' + t('click') + '">' + Ic('metro') + '</button>' : '') + '</span>' +
       pm('tg') +
       (ex.chords ? '<label class="barsel">' + t('sound') + ' <select data-snd><option value="backing">' + t('sBack') + '</option><option value="all">' + t('sAll') + '</option><option value="none">' + t('sNone') + '</option></select></label>' : '') +
-      '<span class="tg">' + btn('own', 'pace', 'ownPace', 'paceS') + btn('recb', 'rec', 'recGrade', 'recS') + '</span>' + (o.big ? '' : MicPick.button('ghost') + (inst.view === 'keyboard' ? Midi.button('ghost') : '')) + btn('ghost more', 'more', 'options', 'optS') + '</div>' +
-      '<div class="opts" hidden>' + (o.big ? pm('') : '') + opt('loop') + (ex.way ? '<span class="pdl">' + opt('reps', opts.reps) + '<small class="muted">' + t('rpOrder', { o: Music.order(ex) }) + '</small></span>' : '') + opt('trainer') + opt('click') + (two ? '<span class="barsel">' + t('hdPick') + ' <select data-hand><option value="">' + t('hdBoth') + '</option><option value="R">' + t('hdR') + '</option><option value="L">' + t('hdL') + '</option></select></span>' : '') + (foot ? '<span class="pdl">' + opt('pedal', opts.pedal) + '<small class="muted">' + t((ex.peds || []).length ? 'pdPrint' : 'pdAuto') + '</small></span>' : '') + (ex.osmd ? '<span class="pdl">' + opt('feel', opts.feel) + '<small class="muted">' + t('feelS') + '</small></span>' : '') + (ex.osmd ? '<span class="barsel">' + t('size') + ' <button class="btn icon" data-z="-.1" aria-label="' + t('smaller') + '">−</button><button class="btn icon" data-z=".1" aria-label="' + t('larger') + '">+</button></span>' : opt('names', names)) + (o.big && ex.view !== 'none' ? opt(inst.view === 'keyboard' ? 'kbd' : 'fbd', S.kbd !== false) : '') + (!ex.osmd && inst.view === 'fretboard' ? opt('staff', staff) : '') +
+      '<span class="tg">' + btn('own', 'pace', 'ownPace', 'paceS') + btn('recb', 'rec', 'recGrade', 'recS') + '</span>' + (o.big ? '' : (two ? handSel : '') + MicPick.button('ghost') + (inst.view === 'keyboard' ? Midi.button('ghost') : '')) + btn('ghost more', 'more', 'options', 'optS') + '</div>' +
+      '<div class="opts" hidden>' + (o.big ? pm('') : '') + opt('loop') + (ex.way ? '<span class="pdl">' + opt('reps', opts.reps) + '<small class="muted">' + t('rpOrder', { o: Music.order(ex) }) + '</small></span>' : '') + opt('trainer') + opt('click') + (two && o.big ? handSel : '') + (foot ? '<span class="pdl">' + opt('pedal', opts.pedal) + '<small class="muted">' + t((ex.peds || []).length ? 'pdPrint' : 'pdAuto') + '</small></span>' : '') + (ex.osmd ? '<span class="pdl">' + opt('feel', opts.feel) + '<small class="muted">' + t('feelS') + '</small></span>' : '') + (ex.osmd ? '<span class="barsel">' + t('size') + ' <button class="btn icon" data-z="-.1" aria-label="' + t('smaller') + '">−</button><button class="btn icon" data-z=".1" aria-label="' + t('larger') + '">+</button></span>' : opt('names', names)) + (o.big && ex.view !== 'none' ? opt(inst.view === 'keyboard' ? 'kbd' : 'fbd', S.kbd !== false) : '') + (!ex.osmd && inst.view === 'fretboard' ? opt('staff', staff) : '') +
       (ex.bars > 1 ? '<span class="barsel">' + t('bars') + ' <select data-b="from" aria-label="' + t('bars') + '">' + bars + '</select> ' + t('to') + ' <select data-b="to" aria-label="' + t('to') + '">' + bars + '</select></span>' : '') +
       (ex.audio ? '<a class="small" href="content/' + inst.id + '/' + esc(ex.audio) + '" download>' + t('mp3') + '</a>' : '') + (o.big ? '<span class="row nomt">' + MicPick.button('') + '<button class="btn" data-down>' + t('recs') + '</button></span>' : '') + '<p class="muted small">' + t('trainerTip') + '. ' + t('tapNote') + '</p></div></div>' + '<div class="result" aria-live="polite"></div><div class="takes"></div>' + (ex.credit ? '<details class="credit small muted"><summary>' + t('about') + '</summary><p>' + (ex.way ? t('rpOrder', { o: Music.order(ex) }) + ' ' : '') + (ex.where ? esc(ex.where) + ' ' : '') + esc(L(ex.credit)) + (ex.licenseUrl ? ' <a target="_blank" rel="license noopener" href="' + esc(ex.licenseUrl) + '">' + esc(ex.license) + '</a>' : '') + (ex.lib || ex.libraryId ? ' <a href="#/' + inst.id + '/play/' + esc(ex.lib || ex.libraryId) + '">' + t('wholeP') + '</a>' : '') + '</p></details>' : '');
     var $ = function (q) { return host.querySelector(q); }, sheet = $('.sheet'), instEl = $('.inst'), status = $('.status'), playB = $('.play'), pianoB = $('.pianob'), ownB = $('.own'), recB = $('.recb'), outs = host.querySelectorAll('output'), result = $('.result'), marks = null;
@@ -191,7 +192,7 @@
     chip.onclick = function (e) {
       var b = e.target.closest('[data-pk]'); if (!b || rec) return; e.stopPropagation(); var k = b.dataset.pk;
       if (k === 'hands') { var hs = $('[data-hand]'); hs.value = ''; hs.onchange(); } else if (k === 'end') { pickEnd = true; showPick(); } else if (k === 'loop') { opts.loop = !opts.loop; loopUi(); showPick(); if (player.playing) again(); }
-      else if (pickEnd) { pickEnd = false; showPick(); } else { var was = part(); choose(0, ex.bars - 1, null, was ? false : null); if (was && player.playing) player.stop(); }
+      else if (pickEnd) { pickEnd = false; showPick(); } else { var was = part(); choose(0, ex.bars - 1, null, was ? false : null); if (was) usual(); if (was && player.playing) player.stop(); }
     };
     // with one hand chosen the other staff steps back, with its beams, slurs and rests; our own sheets do the same note by note
     function range_() {
@@ -243,7 +244,7 @@
       trail(l, keep, pale, gs);
       if (gs && scroll && !ex.osmd) follow(gs[0].ownerSVGElement);
       if (band) place(gs, scroll);
-      if (!back && !host.classList.contains('taping')) showInst(l.map(function (x) { return x.n; })); // while recording or listening back, the drawn keys show what the learner plays
+      if (!back && (inst.strings || !host.classList.contains('taping'))) showInst(l.map(function (x) { return x.n; })); // while recording or listening back, the drawn keys show what the learner plays
     }
     // from each held note a soft line to the place that is played now, in the color of its key. The first few times also in words
     function trail(l, keep, pale, gs) {
@@ -259,17 +260,19 @@
       if (!trails.length || keepSaid || rec || wait || back || (S.keepSaid || 0) >= 3) return; keepSaid = true; S.keepSaid = (S.keepSaid || 0) + 1; Store.settings(); setTimeout(function () { if (litAt != null && !rec) flash(t(inst.view === 'keyboard' ? 'keepOn' : 'keepOnG'), 3200); }, 60);
     }
     // full scores: a coloured band over the notes that are sounding, and the page follows line by line
+    // in a lesson the page follows the music, but not any more once the learner has scrolled away from it
+    var began1 = 0; function with1(b) { return (App.moved || 0) < began1 || !b || !b.height || b.bottom > 50 && b.top < innerHeight - 120; }
     function place(gs, scroll) {
-      band.hidden = !gs; if (!gs) return;
+      var was1 = band.hidden ? null : band.getBoundingClientRect(); band.hidden = !gs; if (!gs) return;
       var o0 = ex.box.getBoundingClientRect(), l = 1e9, r = 0, y = 0; gs.forEach(function (g) { var b = g.getBoundingClientRect(); l = Math.min(l, b.left); r = Math.max(r, b.right); y = (b.top + b.bottom) / 2 - o0.top; });
       var q = ex.lines.reduce(function (a, b) { var d = function (z) { return Math.max(z[0] - y, y - z[1], 0); }; return d(b) < d(a) ? b : a; });
       band.style.cssText = 'left:' + (l - o0.left - 4) + 'px;width:' + (r - l + 8) + 'px;top:' + (q[0] - 6) + 'px;height:' + (q[1] - q[0] + 12) + 'px';
       if (!scroll || sheet._l === q) return; sheet._l = q;
-      if (o.big) reach(ex.lines.indexOf(q)); else { var b = band.getBoundingClientRect(); if (b.top < 60 || b.bottom > innerHeight - 90) scrollTo({ top: scrollY + b.top - innerHeight / 3, behavior: Glide() }); }
+      if (o.big) reach(ex.lines.indexOf(q)); else if (with1(was1)) { var b = band.getBoundingClientRect(); if (b.top < 60 || b.bottom > innerHeight - 150) scrollTo({ top: scrollY + b.top - innerHeight / 3, behavior: Glide() }); }
     }
     function follow(svg) {
       if (o.big) { if (sheet._l !== svg) { sheet._l = svg; reach([].indexOf.call(sheet.querySelectorAll('.sys'), svg)); } }
-      else { var r = svg.getBoundingClientRect(); if (sheet._l !== svg && (r.top < 60 || r.bottom > innerHeight - 90)) svg.scrollIntoView({ block: 'center', behavior: Glide() }); sheet._l = svg; }
+      else { var r = svg.getBoundingClientRect(); if (sheet._l !== svg && with1(sheet._l && sheet._l.getBoundingClientRect && sheet._l.getBoundingClientRect()) && (r.top < 60 || r.bottom > innerHeight - 150)) svg.scrollIntoView({ block: 'center', behavior: Glide() }); sheet._l = svg; }
     }
     function speed() { outs.forEach(function (out) { out.innerHTML = '<b>' + Math.round(opts.speed * 100) + '%</b><small>' + Math.round(ex.bpm * opts.speed) + ' bpm</small>'; out.title = t('bpm', { n: Math.round(ex.bpm * opts.speed) }); }); }
     var player = new Music.Player(ex, opts, {
@@ -281,14 +284,14 @@
         light(beat, true);
       },
       slow: function (on) { var w = status.querySelector('.wait'); if (on) status.innerHTML = '<span class="wait">' + t('sndLoad') + '</span>'; else if (w) w.remove(); },
-      count: function (n) { status.innerHTML = '<span class="count"><small>' + t('ready') + '</small> ' + n + '</span>'; },
+      count: function (n) { status.innerHTML = '<span class="count"><small>' + t(rec && !rec.cable ? 'readyR' : 'ready') + '</small> ' + n + '</span>'; },
       speed: speed, error: function () { status.textContent = t('sndErr'); },
-      stop: function () { host.classList.remove('going'); told = false; clearTimeout(flashT); face(playB, 'play', 'playBtn'); if (pianoB) { face(pianoB, 'piano', 'poBtn', 'poS'); } if (status.querySelector('.count, .flash, .wait')) status.textContent = ''; light(null); showInst([]); if (!rec) keepAwake(false); if (late) { var l = late; late = null; setTimeout(function () { heard(l); }, 50); } }
+      stop: function () { host.classList.remove('going'); told = false; clearTimeout(flashT); face(playB, 'play', 'lisBtn', 'lisS'); if (pianoB) { face(pianoB, 'piano', 'poBtn', 'poS'); } if (status.querySelector('.count, .flash, .wait')) status.textContent = ''; light(null); showInst([]); if (!rec) keepAwake(false); if (late) { var l = late; late = null; held1 = null; setTimeout(function () { heard(l); }, 50); } unhold(); }
     });
     if (o.big) setTimeout(function () { if (host.isConnected) Music.warm(ex, inst.view === 'keyboard'); }, 300);
     // the count is over (or the learner did not wait for it): from here on nothing follows the app's clock
     function go4() {
-      rec.from = (performance.now() - rec.t0) / 1000; var me = rec; player.stop(); say(t(me.cable ? 'recKeys' : o.big && edge.last ? 'recTap' : 'recOn'));
+      rec.from = (performance.now() - rec.t0) / 1000; var me = rec; player.stop(); say(t(me.cable ? 'recKeys' : !inst.strings && o.big && edge.last ? 'recTap' : 'recOn'));
       me.iv = setInterval(function () { var s = Math.round((performance.now() - me.t0) / 1000 - me.from); if (rec === me && s >= 2) say('<b>' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + '</b>'); }, 1000);
     }
     this.review = function (take) { take.view = true; grade(take); };
@@ -297,8 +300,10 @@
     this.stopAll = function () { player.stop(); endWait(); if (back) back.stop(); if (rec) rec.stop(); };
     this.destroy = function () { self.stopAll(); unKeys(); removeEventListener('realrun', heard); if (current === self) current = null; removeEventListener('resize', onSize); document.removeEventListener('click', shut); if (eye) eye.disconnect(); clearTimeout(restT); clearTimeout(sizeT); clearInterval(lateT); };
     this.play = play;
-    function claim() { if (back) back.stop(); if (current && current !== self) current.stopAll(); current = self; keepAwake(true); }
-    function play() { if (rec || locked) return; if (player.playing) return player.stop(); endWait(); claim(); bare(); sheet._l = null; face(playB, 'stop', 'stop'); atPlace(); host.classList.add('going'); player.start(); }
+    function claim() { if (back) back.stop(); if (current && current !== self) current.stopAll(); current = self; began1 = Date.now(); keepAwake(true); }
+    var held1 = null; function hold() { if (marks && seenA && seenR) held1 = seenA; bare(); }
+    function unhold() { var z = held1; if (!z) return; setTimeout(function () { if (held1 !== z || player.playing || rec || busy || wait || back || marks || !host.isConnected) return; held1 = null; mark(z[0].state); review(z[0], z[1], z[2], z[3], true); var c = result.querySelector('.clr'); if (c) c.textContent = t('clear'); }, 80); }
+    function play() { if (rec || locked) return; if (player.playing) return player.stop(); endWait(); claim(); hold(); sheet._l = null; face(playB, 'stop', 'stop'); atPlace(); host.classList.add('going'); player.start(); }
     // from a chosen note the music starts at once; the count-in stays for playing along with the click
     function atPlace() { if (opts.start != null && !opts.click) opts.now = true; }
     function again() { var p = opts.piano; player.stop(); if (p) pianoB.onclick(); else play(); }
@@ -307,13 +312,13 @@
     // the connected piano plays the sheet; without one, the button leads to the connection panel
     if (pianoB) pianoB.onclick = function () {
       if (rec || locked) return; if (player.playing) return player.stop(); if (!Midi.ready()) return Midi.open(Midi.can ? '' : 'spk'); if (!Midi.sends()) { status.textContent = t('poNo'); return; }
-      endWait(); claim(); bare(); sheet._l = null; opts.hand = hands; opts.piano = true; opts.steady = !!hands; face(pianoB, 'stop', 'stop'); Out.start(function () { player.stop(); status.textContent = t('poLost'); }, !!hands); atPlace(); host.classList.add('going'); player.start();
+      endWait(); claim(); hold(); sheet._l = null; opts.hand = hands; opts.piano = true; opts.steady = !!hands; face(pianoB, 'stop', 'stop'); Out.start(function () { player.stop(); status.textContent = t('poLost'); }, !!hands); atPlace(); host.classList.add('going'); player.start();
     };
     // a few words about what just began; they go by themselves
     function flash(x, ms) { status.innerHTML = '<span class="flash">' + x + '</span>'; clearTimeout(flashT); flashT = setTimeout(function () { var f = status.querySelector('.flash'); if (f) f.remove(); }, ms || 1600); }
     function say(x) { status.innerHTML = '<span class="reco"><i></i>' + x + '</span>'; }
-    host.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { opts.speed = Math.max(.3, Math.min(1.5, Math.round((opts.speed + b.dataset.s / 100) * 100) / 100)); speed(); player.setTempo(); }; });
-    if (o.big) outs.forEach(function (z) { if (z.closest('.ctl')) z.onclick = function () { $('.more').click(); }; }); $('.more').onclick = function () { showOpts = !showOpts; $('.opts').hidden = !showOpts; this.setAttribute('aria-expanded', showOpts); };
+    host.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { sp0 = null; opts.speed = Math.max(.3, Math.min(1.5, Math.round((opts.speed + b.dataset.s / 100) * 100) / 100)); speed(); player.setTempo(); }; });
+    if (o.big) outs.forEach(function (z) { if (z.closest('.ctl')) z.onclick = function (e) { e.stopPropagation(); $('.more').click(); }; }); $('.more').onclick = function () { showOpts = !showOpts; $('.opts').hidden = !showOpts; this.setAttribute('aria-expanded', showOpts); };
     host.querySelectorAll('[data-o]').forEach(function (c) {
       c.onchange = function () {
         var k = c.dataset.o;
@@ -444,9 +449,9 @@
     function firstKeys(from) { var l = []; ex.events.forEach(function (e) { var b = Music.barOf(ex, e.start); if (b >= from && b < from + 8) e.notes.forEach(function (n) { if (l.indexOf(n.midi) < 0) l.push(n.midi); }); }); return l; }
     recB.onclick = function () {
       if (rec) return rec.stop(); if (busy) return; if (!o.big) { var r0 = host.getBoundingClientRect(); if (r0.top < 50 || $('.ctl').getBoundingClientRect().bottom > innerHeight) sheet.scrollIntoView({ block: 'start', behavior: Glide() }); }
-      var cable = inst.view === 'keyboard' && Midi.ready(), atEnd = false, quiet1 = 0, keys = [], feet = [], un = null, me = null, lost = '', down = {}, fol = null, spot = null, foot1 = function (e) { feet.push([e.detail.at, e.detail.down ? 1 : 0]); };
+      var cable = inst.view === 'keyboard' && Midi.ready(), atEnd = false, quiet1 = 0, keys = [], feet = [], un = null, me = null, lost = '', down = {}, ear = null, idle = 0, fol = null, spot = null, foot1 = function (e) { feet.push([e.detail.at, e.detail.down ? 1 : 0]); };
       if (!window.MediaRecorder || !cable && !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
-      player.stop(); endWait(); claim(); if (o.big && Math.abs(sheet.clientHeight - lastH) > 40) anew(); busy = true; result.innerHTML = ''; mark(null); Music.audio(); host.classList.add('taping'); host.classList.toggle('mute', !cable); showInst([]);
+      player.stop(); endWait(); claim(); if (o.big && Math.abs(sheet.clientHeight - lastH) > 40) anew(); busy = true; result.innerHTML = ''; mark(null); Music.audio(); host.classList.add('taping'); host.classList.toggle('mute', !cable && !inst.strings); showInst([]); held1 = null;
       // the count-in clicks, then the app stays silent so that only the player is heard
       var was = { sound: opts.sound, click: opts.click, loop: opts.loop, trainer: opts.trainer, from: opts.from, start: opts.start }; if (opts.start != null) { opts.from = Music.barOf(ex, opts.start); opts.start = null; } var range = [opts.from, opts.to];
       // lost: the text that says why the recording ended by itself. iPhone and iPad stop a page that is left, so a recording would go on with a gap
@@ -475,7 +480,7 @@
         Draft.begin(meta); mr.ondataavailable = function (e) { if (!e.data.size) return; chunks.push(e.data); if (rec === me) Draft.add(e.data, { secs: (performance.now() - me.t0) / 1000, from: me.from, keys: cable ? inTime(keys) : null, p: feet.length ? inTime(feet) : null }); };
         mr.onstart = function () { me.t0 = performance.now(); me.on = true; if (lost) return me.stop(); if (keys.length) return go4(); opts.sound = 'none'; opts.click = opts.loop = opts.trainer = false; sheet._l = null; player.start(); };
         mr.onstop = function () {
-          clearTimeout(limit); clearTimeout(quiet1); clearInterval(me.iv); if (un) un(); [keys, feet].forEach(function (l) { l.forEach(function (n) { n[0] = Math.round(n[0] - me.t0) / 1000; }); }); if (cable && keys.length) me.from = Math.max(0, keys[0][0] - .25); var secs = ((me.end || performance.now()) - me.t0) / 1000;
+          clearTimeout(limit); clearTimeout(quiet1); clearInterval(me.iv); clearInterval(idle); if (ear) ear.stop(); if (un) un(); [keys, feet].forEach(function (l) { l.forEach(function (n) { n[0] = Math.round(n[0] - me.t0) / 1000; }); }); if (cable && keys.length) me.from = Math.max(0, keys[0][0] - .25); var secs = ((me.end || performance.now()) - me.t0) / 1000;
           rec = null; light(null); Real.recording(false); player.stop(); restore(); if (st.end) st.end(); st.getTracks().forEach(function (x) { x.stop(); }); Music.setMic(false);
           face(recB, 'rec', 'recGrade', 'recS'); recB.classList.remove('danger'); playB.disabled = ownB.disabled = locked; if (pianoB) pianoB.disabled = locked; status.textContent = ''; keepAwake(false);
           if (lost) { status.textContent = t(lost); host.addEventListener('pointerdown', function seen1() { host.removeEventListener('pointerdown', seen1); if (status.textContent === t(lost)) { status.textContent = ''; swipe = Date.now(); } }); }
@@ -484,11 +489,31 @@
           Day.recorded(key); Takes.share(take);
           Takes.keep(take).then(function () { Draft.end(); }).catch(function () {}).then(function () { takes(); grade(take); });
         };
+        if (!cable) ear = follow1(st, range, function () { return rec === me && me; }); else idle = setInterval(function () { var k = keys[keys.length - 1]; if (rec === me && k && !Object.keys(down).length && performance.now() - Math.max(k[0], me.t0) > 12000) me.stop(); }, 1000);
         mr.start(1000); limit = setTimeout(me.stop, 12 * 60000); face(recB, 'stop', 'recStop', 'stop'); recB.classList.add('danger'); playB.disabled = ownB.disabled = true; if (pianoB) pianoB.disabled = true;
       }).catch(function (e) { busy = false; rec = null; if (un) un(); restore(); Music.setMic(false); keepAwake(false); status.textContent = t('micErr'); MicPick.open(e); });
     };
+    // recording by microphone: a guitar is followed on the sheet, one pitch at a time. Any instrument: the recording ends by itself after the last note,
+    // or when nothing has been heard for a while
+    function follow1(st, range, now1) {
+      var fol = follower(range[0], range[1]), final = -1, first = {}, all = {}, n = 0, got = 0, atEnd = false, low = 1, base = 1, armed = true, last = 0, cand = 0, hits = 0, loud = 0, note = 0, k = 0;
+      ex.events.forEach(function (e, i) { var b = Music.barOf(ex, e.start), l = b >= range[0] && b <= range[1] ? mineOf(i).filter(function (x) { return !x.tied; }) : []; if (!l.length) return; final = i; l.forEach(function (x) { all[x.midi] = 1; if (n < 2) first[x.midi] = 1; }); n++; });
+      function near(m, set) { return set[m] ? m : set[m + 12] ? m + 12 : set[m - 12] ? m - 12 : 0; }
+      var ear = new Music.Mic(function (hz, rms) {
+        var me = now1(), at = performance.now(); if (!me) return;
+        if (k++ > 5) base = Math.min(base, rms); if (rms > .004 && rms > base * 3) loud = at;
+        if (me.from != null && loud > me.t0 + me.from * 1000 && at - Math.max(loud, note) > 9000) return me.stop();
+        if (!inst.strings) return; if (atEnd && got >= .5 * n && at - note > 3000) return me.stop();
+        if (rms > .012 && rms > low * 1.7) armed = true; low = Math.min(rms, low * 1.06 + 1e-5); if (!hz) { hits = 0; return; }
+        var m = Math.round(69 + 12 * Math.log2(hz / 440)); if (m !== cand) { cand = m; hits = 0; } if (++hits < 2 || m === last && !armed) return;
+        // before the count is over: only a note of the beginning that goes on sounding, never the click
+        if (me.from == null) { if (hits < 5 || !near(m, first)) return; go4(); me.from = Math.max(0, (at - me.t0) / 1000 - .4); }
+        armed = false; low = rms; last = m; note = at; got++; var fi = fol(near(m, all) || m, at); if (fi == null) return; atEnd = fi === final; light(ex.events[fi].start, true);
+      });
+      ear.start(st).catch(function () {}); return ear;
+    }
     function grade(take, hear1) {
-      if (busy || rec) return; busy = true; mark(null);
+      if (busy || rec) return; busy = true; held1 = null; mark(null);
       var a = take.a || 0, b = take.b == null ? ex.bars - 1 : take.b, tick = function (x) { var p = result.querySelector('progress'); if (p) p.value = x; };
       result.innerHTML = '<div class="grade"><p>' + t('grading') + '</p><progress max="1" value="0"></progress></div>'; if (!take.keys) result.scrollIntoView({ block: 'nearest', behavior: Glide() });
       (take.keys ? Promise.resolve().then(function () { return take.keys.length > 1 ? Grade.recording(take.keys, ex, a, b, take.hand, !take.view) : { r: { heard: 0 }, a: a, b: b }; }) : take.blob.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { Music.audio().decodeAudioData(d, ok, no); }); })
@@ -500,6 +525,8 @@
           busy = false; var here = host.isConnected; if (S.who !== take.who && !take.view) return; if (!take.view) { if (take.a0 == null) { take.a0 = take.a; take.b0 = take.b; } take.a = a; take.b = b; }
           if (r.heard < 2 || z.few) { take.none = 1; if (take.id && !take.view) Takes.put(take).catch(function () {}); if (here) result.innerHTML = '<div class="grade"><p>' + t(z.few ? 'tooFew' : take.keys ? 'miEmpty' : 'heardNone') + '</p></div>'; if (here) result.scrollIntoView({ block: 'nearest', behavior: Glide() }); return; }
           var whole = a === 0 && b === ex.bars - 1 && !take.hand; r.hand = take.hand; r.at = take.at;
+          // the microphone recognized too little of the sheet to be fair: nothing is saved as a grade
+          if (!take.keys && r.right < .35 * r.total) { take.none = 1; if (take.id && !take.view) Takes.put(take).then(takes).catch(function () {}); if (!here) return; fix = { a: a, b: Math.min(a + 1, b), kind: 'notes', speed: .6 }; showFix('<p><b>' + t('gUnsure', { a: r.right, b: r.total }) + '</b></p><p>' + t('gUnsureT') + '</p>'); result.scrollIntoView({ block: 'nearest', behavior: Glide() }); return; }
           var fresh = take.score == null && !take.view; if (fresh) {
             take.score = r.score; take.v = Grade.V; r.exact = !!take.keys; var mt = P.takes[take.rid]; if (mt) { mt.score = r.score; mt.a = a; mt.b = b; mt.sum = Coach.facts(r, ex, a, b, whole); mt.v = Grade.V; mt.t = Date.now(); Store.progress(true); Sync.changed(true); } if (take.id) Takes.put(take).then(takes).catch(function () {});
             if (whole) { var g = Grade.book(P.grades[key]); r.up = g.best && r.score > g.best ? r.score - g.best : 0; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; if (ex.own) g.name = L(ex.title); g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
@@ -535,19 +562,19 @@
     // a wrong key has no place in the printed music: its name stands in red beside the note it was played with: above it, or below
     // it where that would cover a chord name, a bar number, words or other notes
     function wrongs() {
-      sheet.querySelectorAll('.wr').forEach(function (x) { x.remove(); }); if (!seenR) return; var by = {}, o0 = sheet.getBoundingClientRect(); seenR.r.play.forEach(function (n) { if (n.st === 'bad' && by[n.by] !== 0) (by[n.by] = by[n.by] || []).push(Music.nameOf(n.midi).replace('#', '♯').replace(/\d+$/, '')); });
+      sheet.querySelectorAll('.wr').forEach(function (x) { x.remove(); }); if (!seenR) return; var by = {}, o0 = sheet.getBoundingClientRect(); seenR.r.play.forEach(function (n) { if (n.st === 'bad') { var w1 = n.by + (n.to == null ? '+' : ''); (by[w1] = by[w1] || []).push(Music.nameOf(n.midi).replace('#', '♯').replace(/\d+$/, '')); } });
       var full = [].map.call(sheet.querySelectorAll('svg text, .vf-notehead, svg .hd'), function (e) { return e.getBoundingClientRect(); }).filter(function (q) { return q.width && q.height; });
-      Object.keys(by).forEach(function (i) { var gs = els[i]; if (!gs) return; var x = 1e9, y = 1e9, low = [], d = document.createElement('span'), l = by[i].filter(function (n, k, a) { return a.indexOf(n) === k; }); gs.forEach(function (g) { var q = g.getBoundingClientRect(); x = Math.min(x, q.left); y = Math.min(y, q.top); low.push(q.bottom); }); var mid = y - o0.top + sheet.scrollTop + 4, k0 = 0; while (k0 + 2 < edge.length && edge[k0 + 1] <= mid) k0++; d.className = 'wr'; d.textContent = l.slice(0, 3).join(' ') + (l.length > 3 ? '…' : ''); d.style.left = x - o0.left + sheet.scrollLeft + 'px'; sheet.appendChild(d);
+      Object.keys(by).forEach(function (i) { var gs = els[parseInt(i, 10)], aft = /\+$/.test(i); if (!gs) return; var x = 1e9, y = 1e9, low = [], d = document.createElement('span'), l = by[i].filter(function (n, k, a) { return a.indexOf(n) === k; }); gs.forEach(function (g) { var q = g.getBoundingClientRect(); x = Math.min(x, aft ? q.right : q.left); y = Math.min(y, q.top); low.push(q.bottom); }); var mid = y - o0.top + sheet.scrollTop + 4, k0 = 0; while (k0 + 2 < edge.length && edge[k0 + 1] <= mid) k0++; d.className = 'wr'; d.textContent = l.slice(0, 3).join(' ') + (l.length > 3 ? '…' : ''); d.style.left = x - o0.left + sheet.scrollLeft + 'px'; sheet.appendChild(d);
         var w = d.offsetWidth, h = d.offsetHeight; x = Math.max(o0.left + 2, Math.min(x, o0.left + sheet.clientWidth - w - 4)); d.style.left = x - o0.left + sheet.scrollLeft + 'px'; var dy = sheet.scrollTop - o0.top, top = 0, least = 1e9; low.sort(function (p, q) { return p - q; });
         [Math.max((edge[k0] || 0) - dy, y - h - 3), low[0] + 3, low[low.length - 1] + 3, y - 2 * h - 5, low[low.length - 1] + h + 5].forEach(function (z, n) { if (z + dy < 0) return; var c = full.reduce(function (s, q) { return s + (q.own ? 6 : 1) * Math.max(0, Math.min(x + w, q.right) - Math.max(x, q.left)) * Math.max(0, Math.min(z + h, q.bottom) - Math.max(z, q.top)); }, n * 4); if (z + h + dy > (edge[k0 + 1] || 1e9)) c += 200; if (c < least) { least = c; top = z; } });
         d.style.top = top + dy + 'px'; full.push({ left: x - 2, right: x + w + 2, top: top - 1, bottom: top + h + 1, own: true }); });
     }
-    function review(r, take, a, b) {
+    function review(r, take, a, b, still) {
       seenA = [r, take, a, b]; if (!r.play) return; var part = a == null || !a && b === ex.bars - 1 && !r.hand ? '' : Coach.part({ a: ex.firstBar + a, b: ex.firstBar + b, nb: Coach.shift(ex), h: r.hand, f: !a && b === ex.bars - 1 }); seenR = { r: r, take: take, sure: r.exact || r.right >= .7 * r.total }; var off = r.play.filter(function (n) { return n.st === 'late' || n.st === 'early'; }).length, can = take ? take.blob : r.exact;
       function n1(c, n, k, of) { return '<span class="rvc ' + c + '"><b>' + n + '</b>' + (of ? '<small>/' + of + '</small>' : '') + ' ' + t(k) + '</span>'; }
-      bar1.innerHTML = (can ? '<button class="btn primary" data-lb>' + Ic('play') + '<span>' + t('rvPlay') + '</span></button>' : '') + '<b class="rvs">' + r.score + '<small>/100</small></b>' + (part ? '<span class="rvw">' + part + '</span>' : '') + '<span class="rvk">' + n1('ok', r.right - off, 'rvOk', r.total) + n1('bad', r.extra, 'rvBad') + n1('gone', r.total - r.right, 'rvGone') + n1('off', off, 'rvOff') + '</span><span class="ped" hidden>' + t('rvPed') + '</span>' + (o.view && r.extra ? '<span class="small muted lbn">' + t('labN') + '</span>' : '') + (o.big ? '<button class="btn" data-md>' + t('rvMore') + '</button>' : '');
+      bar1.innerHTML = (can ? '<button class="btn primary" data-lb>' + Ic('play') + '<span>' + t('rvPlay') + '</span></button>' : '') + '<b class="rvs">' + r.score + '<small>/100</small></b>' + (part ? '<span class="rvw">' + part + '</span>' : '') + '<span class="rvk">' + n1('ok', r.right - off, 'rvOk', r.total) + (off ? n1('off', off, 'rvOff') : '') + n1('gone', r.total - r.right, 'rvGone') + n1('bad', r.extra, inst.strings ? 'rvBadG' : 'rvBad') + '</span><span class="ped" hidden>' + t('rvPed') + '</span>' + (o.view && r.extra ? '<span class="small muted lbn">' + t(inst.strings ? 'labG' : 'labN') + '</span>' : '') + (o.big ? '<button class="btn" data-md>' + t('rvMore') + '</button>' : '');
       bar1.hidden = false; host.classList.add('rev'); if (can) bar1.querySelector('[data-lb]').onclick = listen; if (o.big) bar1.querySelector('[data-md]').onclick = function () { result.scrollIntoView({ block: 'start', behavior: Glide() }); };
-      if (inst.view === 'keyboard') { r.play.forEach(function (n) { if (n.st) range = [Math.min(range[0], n.midi), Math.max(range[1], n.midi)]; }); showInst([]); } wrongs(); if (!o.big || !take) return; scrollTo({ top: 0, behavior: Glide() });
+      if (inst.view === 'keyboard') { r.play.forEach(function (n) { if (n.st) range = [Math.min(range[0], n.midi), Math.max(range[1], n.midi)]; }); showInst([]); } wrongs(); if (!o.big || !take || still) return; scrollTo({ top: 0, behavior: Glide() });
       // back to the line where the playing began
       var fp = r.play.filter(function (n) { return n.i >= 0; })[0]; if (!fp || !els[fp.i] || !edge.length) return; var y = rowOf(els[fp.i]), k = 0; while (k + 1 < edge.length && edge[k + 1] < (y[0] + y[1]) / 2) k++; turn(k);
     }
@@ -570,8 +597,9 @@
     }
     // one button of the short exercise: set the player up, then play or record
     var fix = null, fast = 1;
+    var sp0 = null; function usual() { if (sp0 == null) return; opts.speed = sp0; sp0 = null; speed(); player.setTempo(); }
     function set(a, b, sp, x) {
-      player.stop(); endWait(); opts.from = a; opts.to = b; opts.start = null; pickEnd = false; opts.speed = sp; opts.hand = null; opts.loop = opts.click = opts.trainer = false; opts.sound = ex.chords && !(x && x.sound) ? 'backing' : 'all'; for (var k in x || {}) opts[k] = x[k];
+      var was0 = opts.speed; player.stop(); endWait(); opts.from = a; opts.to = b; opts.start = null; pickEnd = false; opts.speed = sp; if (sp0 == null) sp0 = was0; hands = opts.hand = x && x.hand || null; if ($('[data-hand]')) $('[data-hand]').value = hands || ''; opts.loop = opts.click = opts.trainer = false; opts.sound = ex.chords && !(x && x.sound) ? 'backing' : 'all'; for (var k in x || {}) opts[k] = x[k];
       ['loop', 'click', 'trainer'].forEach(function (k) { $('[data-o=' + k + ']').checked = opts[k]; }); loopUi(); if ($('[data-b=from]')) { $('[data-b=from]').value = a; $('[data-b=to]').value = b; } if ($('[data-snd]')) $('[data-snd]').value = opts.sound; speed(); range_();
     }
     function act(d) {
@@ -601,9 +629,12 @@
       if (whole && r.cost && r.cost.tempo >= 1 && r.pace < 1) h += '<p class="gnote">' + t('gSlow', { p: Math.round(r.pace * 100), n: r.own }) + '</p>'; else if (whole && r.cost && r.cost.tempo >= 1) h += '<p class="gnote">' + t('gFast', { n: ex.bpm }) + '</p>'; return h;
     }
     // where the points went, and the bars that would bring most of them back, each with its own exercise
-    function spent(r) { var c = r.cost || {}, l = ['notes', 'rhythm', 'stops', 'drift', 'tempo', 'hand'].filter(function (k) { return c[k] >= .5; }).map(function (k) { return '<span>' + t('gl_' + k) + ' <b>−' + Math.round(c[k]) + '</b></span>'; }); return l.length ? '<div class="glost"><b>' + t('gLost') + '</b>' + l.join('') + '</div>' : ''; }
+    function spent(r) {
+      var c = r.cost || {}, k1 = ['notes', 'rhythm', 'stops', 'drift', 'tempo', 'hand'].filter(function (k) { return c[k] >= .5; }), n = {}, left = 100 - r.score; k1.forEach(function (k) { left -= n[k] = Math.round(c[k]); });
+      if (k1.length) { var top = k1.reduce(function (p, k) { return n[k] > n[p] ? k : p; }); n[top] = Math.max(1, n[top] + left); }
+      var l = k1.map(function (k) { return '<span>' + t('gl_' + k) + ' <b>−' + n[k] + '</b></span>'; }); return l.length ? '<div class="glost"><b>' + t('gLost') + '</b>' + l.join('') + '</div>' : ''; }
     function worth(r) {
-      var l = r.one || r.right < .35 * r.total ? [] : (r.gain || []).filter(function (x) { return x.up >= 2; }).slice(0, 2); lastR = r; return spent(r) + (l.length ? '<div class="gworth"><b>' + t('gWorth') + '</b><div class="row nomt">' + l.map(function (x) { return '<button class="btn sm" data-do="bar' + (x.n - ex.firstBar) + '">' + t('gWorthB', { n: Music.no(ex, x.n - ex.firstBar) || 1, p: x.up }) + '</button>'; }).join('') + '</div></div>' : '');
+      var l = r.one || r.right < .35 * r.total ? [] : (r.gain || []).filter(function (x) { return x.up >= 2; }).slice(0, 2); return l.length ? '<div class="gworth"><b>' + t('gWorth') + '</b><div class="row nomt">' + l.map(function (x) { return '<button class="btn sm" data-do="bar' + (x.n - ex.firstBar) + '">' + t('gWorthB', { n: Music.no(ex, x.n - ex.firstBar) || 1, p: x.up }) + '</button>'; }).join('') + '</div></div>' : '';
     }
     // loud and soft, beside the printed marks: advice only
     function cap(g) { return t(g[0] === g[1] ? 'cBar1' : 'cBar1s', { n: g[0] === g[1] ? g[1] || 1 : g[0] + '–' + g[1] }); }
@@ -627,18 +658,19 @@
         if (whole && fresh && !c.unsure) { if (c.fix) keep(c.fix); else if (P.focus[key]) { P.focus[key].ok = true; keep(P.focus[key]); } }
         say2 = t('n_' + c.next); fast = r.bpm / ex.bpm + .1; btn = c.next === 'slow' ? b1('slow', '▶ ' + t('nbSlow'), !c.fix) : c.next === 'click' ? b1('click', '▶ ' + t('nbClick')) : c.next === 'faster' ? b1('faster', '▶ ' + t('nbFast')) : c.next === 'on' ? '' : c.next === 'fix' || c.next === 'keys' ? '' : b1('whole', '● ' + t('dWhole'));
       }
-      var drill = fix && (!tried || say2 && !fix.ok && fix.tries < 3);
-      result.innerHTML = '<div class="grade">' + (auto ? '<p class="small muted">' + (r.exact ? Ic('piano') + ' ' + t('rlAuto') : Ic('mic') + ' ' + t('lsAuto')) + '</p>' : '') + '<div class="gtop"><div class="gnum"><b>' + r.score + '</b><small>/100</small></div><div>' + (whole ? '<div class="stars" aria-hidden="true">' + [1, 2, 3].map(function (n) { return '<i' + (n <= stars ? ' class="on"' : '') + '>★</i>'; }).join('') + '</div><b>' + t(r.score < 25 ? 'g00' : 'g' + stars) + '</b>' : '<b class="gpart">' + partText(r, a, b) + '</b><div class="small">' + t('gPartN') + '</div>') + since(r, a, b, whole) + '</div></div>' + remark(r, whole) + worth(r) +
+      var drill = fix && (!tried || say2 && !fix.ok && fix.tries < 3), more = whole ? worth(r) : ''; lastR = r;
+      result.innerHTML = '<div class="grade">' + (auto ? '<p class="small muted">' + (r.exact ? Ic('piano') + ' ' + t('rlAuto') : Ic('mic') + ' ' + t('lsAuto')) + '</p>' : '') + '<div class="gtop"><div class="gnum"><b>' + r.score + '</b><small>/100</small></div><div>' + (whole ? '<div class="stars" aria-hidden="true">' + [1, 2, 3].map(function (n) { return '<i' + (n <= stars ? ' class="on"' : '') + '>★</i>'; }).join('') + '</div><b>' + t(r.score < 25 ? 'g00' : 'g' + stars) + '</b>' : '<b class="gpart">' + partText(r, a, b) + '</b><div class="small">' + t('gPartN') + '</div>') + since(r, a, b, whole) + '</div></div>' + remark(r, whole) + spent(r) +
         (c.good.length ? '<p class="cgood"><b>' + t('cGood') + '</b> ' + c.good.join(' ') + '</p>' : '') + (c.probs.length ? '<div class="cfix"><b>' + t('cFix') + '</b><ul>' + c.probs.map(function (x) { return '<li>' + (x.n != null ? '<b>' + cap(Music.between(ex, x.n - ex.firstBar, x.n - ex.firstBar)) + ':</b> ' : '') + x.html + '</li>'; }).join('') + '</ul></div>' : '') +
-        dyn(r) + '<p class="cnext"><b>' + t('cNext') + '</b> ' + say2 + '</p>' + (btn ? '<div class="row nomt">' + btn + '</div>' : '') + (drill ? Coach.drill(ex, inst, fix) + (whole ? '<p class="small">' + t('dThen') + ' <button class="btn sm" data-do="whole">● ' + t('dWhole') + '</button></p>' : '') : '') +
-        '<details class="more"><summary>' + t('gMore') + '</summary><div class="gbits"><span>' + t('gNotes') + ' <b>' + r.right + '/' + r.total + '</b></span><span>' + t('gTime') + ' <b>' + r.timing + '%</b></span>' + (r.bpm ? '<span>' + t('gTempo') + ' <b>' + r.bpm + '</b> <small class="muted">(' + t('gTarget', { n: ex.bpm }) + ')</small></span>' : '') + (r.extra ? '<span>' + t('gExtra') + ' <b>' + r.extra + '</b></span>' : '') + '</div>' + (r.exact && r.loud > 8 ? '<p class="small">' + t('gLoud') + '</p>' : '') + (r.extra ? '<p class="small">' + t('labN') + '</p>' : '') + '<p class="small"><b>' + t('gWhyT') + ':</b> ' + t('gWhy') + '</p><p class="small muted">' + t(r.exact ? 'miGrade' : 'gradeNote') + '</p></details>' +
+        dyn(r) + '<p class="cnext"><b>' + t('cNext') + '</b> ' + say2 + '</p>' + (drill ? Coach.drill(ex, inst, fix) + more + (whole ? '<p class="small">' + t('dThen') + ' ' + (btn ? btn.replace('btn primary', 'btn') : '') + ' <button class="btn" data-do="whole">● ' + t('dWhole') + '</button></p>' : btn ? '<div class="row nomt">' + btn + '</div>' : '') : more + (btn ? '<div class="row nomt">' + btn + '</div>' : '')) +
+        '<details class="more"><summary>' + t('gMore') + '</summary><div class="gbits"><span>' + t('gNotes') + ' <b>' + r.right + '/' + r.total + '</b></span><span>' + t('gTime') + ' <b>' + r.timing + '%</b></span>' + (r.bpm ? '<span>' + t('gTempo') + ' <b>' + r.bpm + '</b> <small class="muted">(' + t('gTarget', { n: ex.bpm }) + ')</small></span>' : '') + (r.extra ? '<span>' + t(inst.strings ? 'gExtraG' : 'gExtra') + ' <b>' + r.extra + '</b></span>' : '') + '</div>' + (r.exact && r.loud > 8 ? '<p class="small">' + t('gLoud') + '</p>' : '') + (r.extra ? '<p class="small">' + t(inst.strings ? 'labG' : 'labN') + '</p>' : '') + '<p class="small"><b>' + t('gWhyT') + ':</b> ' + t('gWhy') + '</p><p class="small muted">' + t(r.exact ? 'miGrade' : 'gradeNote') + '</p></details>' +
         (r.play ? '' : '<p class="legend small"><span class="l-ok">' + t('lOk') + '</span><span class="l-miss">' + t('lMiss') + '</span><span class="l-late">' + t('lLate') + '</span></p>') + '<div class="row">' + (P.set.ask === false ? '' : '<button class="btn askb">' + t('ask') + '</button>') + '<button class="btn ghost clr">' + t('clear') + '</button></div></div>';
       wire(result); result.querySelector('.clr').onclick = function () { if (marks) return bare(); var z = seenA; if (!z || rec || busy) return; player.stop(); endWait(); mark(z[0].state); review.apply(null, z); this.textContent = t('clear'); };
-      if (P.set.ask !== false) result.querySelector('.askb').onclick = function () { askAI(question(ex, inst, r, a, b)); };
-      if (!auto && !(r.exact && o.big)) result.scrollIntoView({ block: 'nearest', behavior: Glide() });
+      if (P.set.ask !== false) result.querySelector('.askb').onclick = function () { askAI(question(ex, inst, r, a, b, o.view)); };
+      // in a lesson the colored sheet, the grade and the first advice are seen together
+      if (!auto && !o.big) setTimeout(function () { (bar1.hidden ? result : bar1).scrollIntoView({ block: bar1.hidden ? 'nearest' : 'center', behavior: Glide() }); }, 60); else if (!auto && !r.exact) result.scrollIntoView({ block: 'nearest', behavior: Glide() });
     }
     // this piece was played on a connected piano without the record button: its grade appears after a short pause
-    function heard(e) { var x = e.detail, f = x.full; if (x.k !== key || x.h && !hands || o.view || rec || busy || wait || !host.isConnected) return; if (player.playing) { late = e; return; } f.r.hand = x.h; f.r.at = f.at; var had = fix; lastT = null; if (!x.w) fix = had && had.a === f.a && had.b === f.b ? had : null; f.r.up = f.up || 0; mark(f.r.state); show(f.r, f.a, f.b, !!x.w, false, true); review(f.r, null, f.a, f.b); if (locked) lock(false); }
+    function heard(e) { var x = e.detail, f = x.full; if (x.k !== key || x.h && !hands || o.view || rec || busy || wait || !host.isConnected) return; if (player.playing) { late = e; return; } f.r.hand = x.h; f.r.at = f.at; var had = fix; lastT = null; held1 = null; if (!x.w) fix = had && had.a === f.a && had.b === f.b ? had : null; f.r.up = f.up || 0; mark(f.r.state); show(f.r, f.a, f.b, !!x.w, false, true); review(f.r, null, f.a, f.b); if (locked) lock(false); }
     if (inst.view === 'keyboard') { Real.meet(key, ex, host); addEventListener('realrun', heard); }
     // show the keys of a connected piano on the drawn keyboard
     var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { press(e.midi, e.on); }) : function () {};
@@ -661,13 +693,13 @@
   };
 
   // the words sent to the learner's own chat: results only, nothing about the person
-  function question(ex, inst, r, a, b) {
+  function question(ex, inst, r, a, b, other) {
     var bars = {}; Object.keys(r.state).forEach(function (i) {
       if (r.state[i] === 'ok') return; var e = ex.events[i], n = Music.no(ex, Music.barOf(ex, e.start)) || 1;
       (bars[n] = bars[n] || []).push(e.notes.map(function (x) { return Music.spell(x).name; }).join('+') + ' ' + t('q_' + r.state[i]));
     });
     var l = Object.keys(bars).map(function (n) { return t('qBar', { n: n }) + ': ' + bars[n].slice(0, 6).join(', '); }), text = l.slice(0, 12).join('\n');
-    return t('qText', { inst: L(inst.name), title: L(ex.title), a: Music.between(ex, a, b)[0], b: Music.between(ex, a, b)[1], score: r.score, right: r.right, total: r.total, tim: r.timing, extra: r.extra, bpm: r.bpm || '?', want: ex.bpm }) + '\n' + (text ? t('qProblems') + '\n' + text + (l.length > 12 ? '\n…' : '') : t('qNone')) + '\n\n' + t('qAsk');
+    return t(other ? 'qTextF' : 'qText', { inst: L(inst.name), title: L(ex.title), a: Music.between(ex, a, b)[0], b: Music.between(ex, a, b)[1], score: r.score, right: r.right, total: r.total, tim: r.timing, extra: r.extra, bpm: r.bpm || '?', want: ex.bpm }) + '\n' + (text ? t('qProblems') + '\n' + text + (l.length > 12 ? '\n…' : '') : t('qNone')) + '\n\n' + t(other ? 'qAskF' : 'qAsk');
   }
   function copy(area) {
     var old = function () { area.focus(); area.select(); try { return document.execCommand('copy'); } catch (e) { return false; } };

@@ -144,20 +144,20 @@
       return !got.some(function (h, z) { var d = Math.abs(g.midi - h.midi); return used[z] && h.at < g.at + .08 && h.at + h.dur > g.at - .3 && (d % 12 === 0 || d === 19 || d === 28); });
     }), extra = wrong.filter(Boolean).length;
     // for a missing note: was another, unused sound heard where it should have been? Overtones of neighbours do not count
-    var lost = {}, gone = [], swaps = 0; want.forEach(function (w, a) {
+    var lost = {}, gone = [], swaps = 0, stead = {}; want.forEach(function (w, a) {
       if (hit[a] != null) return; tr(w.bar).miss++; var p = null, q = null; on.forEach(function (o) { if (o.beat <= w.beat) p = o; else if (!q) q = o; });
       var at = p && q ? p.at + (q.at - p.at) * (w.beat - p.beat) / (q.beat - p.beat) : p ? p.at + (w.beat - p.beat) * beat : q ? q.at - (q.beat - w.beat) * beat : 0, as = null, bd = 9;
       got.forEach(function (g, z) { var d = Math.abs(g.midi - w.midi), far = Math.abs(g.at - at) / beat; if (used[z] || used['s' + z] || g.amp < .38 || d > 7 || far > .35) return; if (!exact && got.some(function (o, y) { var e = g.midi - o.midi; return used[y] && Math.abs(o.at - g.at) < .12 && (e === 12 || e === 19 || e === 24 || e === 28); })) return; if (d + far < bd) { bd = d + far; as = z; } });
-      if (as != null) { used['s' + as] = 1; if (wrong[as]) { swaps++; tr(w.bar).swap++; } } gone.push({ at: at, midi: w.midi, i: w.i, h: w.h }); (lost[w.i] = lost[w.i] || []).push({ midi: w.midi, as: as == null ? null : got[as].midi });
+      if (as != null) { used['s' + as] = 1; if (wrong[as]) { stead[as] = w.i; swaps++; tr(w.bar).swap++; } } gone.push({ at: at, midi: w.midi, i: w.i, h: w.h }); (lost[w.i] = lost[w.i] || []).push({ midi: w.midi, as: as == null ? null : got[as].midi });
     });
     var right = hit.filter(function (x) { return x != null; }).length, bars = {}, state = {};
     want.forEach(function (w, a) { var b = bars[w.bar] = bars[w.bar] || { ok: 0, n: 0 }; b.n++; if (hit[a] != null) b.ok++; if (hit[a] == null) state[w.i] = 'miss'; else if (!state[w.i]) state[w.i] = late[w.i] || 'ok'; });
     Object.keys(late).forEach(function (i) { var w = want.filter(function (x) { return x.i === +i; })[0]; bars[w.bar].ok -= .4; });
     // what was really played, note by note, for listening back: right, too early or late, or not in the music ("bad"), and what was left out
-    var play = got.map(function (g, q) { return { at: g.at, dur: g.dur, midi: g.midi, i: -1, st: wrong[q] ? 'bad' : '' }; }); want.forEach(function (w, a) { if (hit[a] != null) { play[hit[a]].i = w.i; play[hit[a]].st = late[w.i] || 'ok'; } });
+    var play = got.map(function (g, q) { return { at: g.at, dur: g.dur, midi: g.midi, i: -1, st: wrong[q] ? 'bad' : '', to: stead[q] }; }); want.forEach(function (w, a) { if (hit[a] != null) { play[hit[a]].i = w.i; play[hit[a]].st = late[w.i] || 'ok'; } });
     // the same for each printed note, so that one missed note does not color the whole chord; not listed among the bars' own states
     var heads = {}; want.forEach(function (w, a) { var h = heads[w.i] = heads[w.i] || {}, z = hit[a] == null ? 'miss' : late[w.i] ? 'late' : 'ok'; if (!h[w.midi] || z === 'miss' || h[w.midi] === 'ok') h[w.midi] = z; }); Object.defineProperty(state, 'heads', { value: heads });
-    play.sort(function (x, y) { return x.at - y.at; }); play.reduce(function (i, x) { if (x.st === 'bad') { x.by = i; return i; } return x.i >= 0 ? x.i : i; }, on.length ? on[0].i : 0);
+    play.sort(function (x, y) { return x.at - y.at; }); play.reduce(function (i, x) { if (x.st === 'bad') { x.by = x.to != null ? x.to : i; return i; } return x.i >= 0 ? x.i : i; }, on.length ? on[0].i : 0);
     var acc = right / N, tim = on.length > 1 ? good / (on.length - 1) : right ? 1 : 0;
     // one of two hands was hardly played, the other one was
     var side = { L: [0, 0], R: [0, 0] }, one = ''; want.forEach(function (w, a) { var h = side[w.h]; if (h) { h[1]++; if (hit[a] != null) h[0]++; } }); ['L', 'R'].forEach(function (h) { var o = side[h === 'L' ? 'R' : 'L'], m = side[h]; if (m[1] >= Math.max(4, .1 * N) && m[0] < .3 * m[1] && o[0] >= .5 * o[1] && o[1]) one = h; });

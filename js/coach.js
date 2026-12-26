@@ -21,13 +21,13 @@
       var g = r.gap[x.i]; if (g == null) return; var n0 = x.e.notes[x.e.notes.length - 1];
       if (g > .7 && !stop) stop = n0; else if (g > 0) late.push(n0); else early.push(n0);
     });
-    swap.slice(0, 2).forEach(function (s) { out.push(t(r.exact ? 'cSwapX' : 'cSwap', { a: noteLabel(Music.nameOf(s[1]).replace('#', '♯')), b: '<b>' + noteLabel(sp(s[0])) + '</b>' + place(s[0]) })); });
+    if (swap.length > 2) out.push(t('cMoreS', { n: swap.length - 2 })); swap.slice(0, 2).reverse().forEach(function (s) { out.unshift(t(r.exact ? 'cSwapX' : 'cSwap', { a: noteLabel(Music.nameOf(s[1]).replace('#', '♯')), b: '<b>' + noteLabel(sp(s[0])) + '</b>' + place(s[0]) })); });
     // from the keys of a piano it is certain which notes are missing, and in which hand
     var both = r.exact && !r.hand && ex.events.some(function (e) { return e.notes.some(function (n) { return n.hand === 'L'; }); }); if (r.exact && miss.length) { ['R', 'L'].forEach(function (h) { var m = both ? miss.filter(function (n) { return (n.hand === 'L') === (h === 'L'); }) : h === 'R' ? miss : [], l = uniq(m.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>'; })); if (l.length) out.push(((both ? t(h === 'L' ? 'dL' : 'dR') + ': ' : '') + t(l.length > 1 ? 'cGoneN' : 'cGone1', { n: join(l.slice(0, 4)) })).replace(/^[a-zà-ỹ]/, function (c) { return c.toUpperCase(); })); }); }
     else if (miss.length) { var l = uniq(miss.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>' + (miss.length < 3 ? place(n) : ''); })); out.push(t(l.length > 1 ? 'cMissN' : 'cMiss1', { n: join(l.slice(0, 4)) })); }
     if (stop) out.push(t('cStop', { n: '<b>' + noteLabel(sp(stop)) + '</b>' }));
     else if (late.length) out.push(t('cLate', { n: '<b>' + noteLabel(sp(late[0])) + '</b>' })); if (early.length) out.push(t('cEarly', { n: '<b>' + noteLabel(sp(early[0])) + '</b>' }));
-    return { html: out.slice(0, 3).join(' '), kind: swap.length + miss.length > (stop ? 2 : late.length + early.length) ? 'notes' : stop ? 'stop' : late.length + early.length ? 'time' : 'notes' };
+    return { html: out.slice(0, 4).join(' '), kind: swap.length + miss.length > (stop ? 2 : late.length + early.length) ? 'notes' : stop ? 'stop' : late.length + early.length ? 'time' : 'notes' };
   }
 
   // the bars to repair: the weakest one, with a neighbour if it is weak too, or if there are too few notes to judge
@@ -37,6 +37,8 @@
     function n() { return evs(ex, x, y).length; } if (n() < 4 && y < b) y++; if (n() < 4 && x > a) x--;
     return [x, y];
   }
+  // no word of praise for the beat beside points that were lost for it
+  function steady(r) { return r.timing >= 88 && !(r.cost && r.cost.rhythm >= .5) && !r.stops; }
   function listBars(ex, l) { var g = [], i; for (i = 0; i < l.length; i++) { var z = g[g.length - 1]; if (z && z[1] === l[i] - 1) z[1] = l[i]; else g.push([l[i], l[i]]); } return join(g.slice(0, 4).map(function (x) { var y = Music.between(ex, x[0] - ex.firstBar, x[1] - ex.firstBar); return y[0] === y[1] ? y[0] + '' : y[0] + '–' + y[1]; })); }
 
   window.Coach = {
@@ -58,14 +60,15 @@
     look: function (r, ex, a, b) {
       var acc = r.right / r.total, probs = [], fix = null, clean = [], good = [], lastE = evs(ex, a, b).pop(), next;
       if (acc < .35) return { unsure: true, good: [], probs: [], next: r.exact ? 'keys' : 'unsure' };
-      if (r.one) return { good: r.timing >= 88 ? [t('cSteady')] : [], probs: [], fix: null, next: 'one' };
-      for (var k = a; k <= b; k++) if (r.bars[k + ex.firstBar] && r.bars[k + ex.firstBar].ok >= r.bars[k + ex.firstBar].n) clean.push(k + ex.firstBar);
+      if (r.one) return { good: steady(r) ? [t('cSteady')] : [], probs: [], fix: null, next: 'one' };
+      for (var k = a; k <= b; k++) if (Music.no(ex, k) && r.bars[k + ex.firstBar] && r.bars[k + ex.firstBar].ok >= r.bars[k + ex.firstBar].n) clean.push(k + ex.firstBar);
       if (r.right === r.total) good.push(t('cAll')); else if (clean.length) good.push(t(clean.length > 1 ? 'cCleanN' : 'cClean1', { n: listBars(ex, clean) }));
-      if (r.timing >= 88 && r.total > 3) good.push(t('cSteady')); if (!good.length) good.push(t(lastE && r.state[lastE.i] !== 'miss' ? 'cEnd' : 'cTried'));
+      if (steady(r) && r.total > 3) good.push(t('cSteady')); if (!good.length) good.push(t(lastE && r.state[lastE.i] !== 'miss' ? 'cEnd' : 'cTried'));
       // the bars with the most trouble, in playing order; single slips are named too, even when no exercise is needed
-      var bad = Object.keys(r.bars).map(Number).filter(function (n) { return r.bars[n].ok < r.bars[n].n; }).sort(function (x, y) { return r.bars[x].ok / r.bars[x].n - r.bars[y].ok / r.bars[y].n || x - y; }).slice(0, 4).sort(function (x, y) { return x - y; });
+      var bad = Object.keys(r.bars).map(Number).filter(function (n) { return r.bars[n].ok < r.bars[n].n; }).sort(function (x, y) { return r.bars[x].ok / r.bars[x].n - r.bars[y].ok / r.bars[y].n || x - y; }), rest = Math.max(0, bad.length - 4); bad = bad.slice(0, 4).sort(function (x, y) { return x - y; });
       if (r.drift) probs.push({ html: t(r.drift > 0 ? 'cRush' : 'cDrag') });
       bad.forEach(function (n) { var x = barText(r, ex, n - ex.firstBar); if (x.html && !(r.drift && x.kind === 'time')) probs.push({ n: n, at: barName(ex, n - ex.firstBar, n - ex.firstBar), html: x.html }); });
+      if (rest) probs.push({ html: t(rest > 1 ? 'cMoreB' : 'cMoreB1', { n: rest }) });
       // the exercise is for the bar that would raise the grade most
       var first = r.gain && r.gain[0] && (r.gain[0].up >= 2 || r.weak.length) ? r.gain[0].n : r.weak.length ? r.worst : null;
       if (first != null) fix = Coach.fixFor(r, ex, first - ex.firstBar, a, b);
@@ -80,12 +83,12 @@
     drill: function (ex, inst, f) {
       var pct = Math.round(f.speed * 100), l = evs(ex, f.a, f.b), names = [], both = inst.view === 'keyboard' && l.some(function (x) { return x.e.notes.some(function (n) { return n.hand === 'L'; }); }) && l.some(function (x) { return x.e.notes.some(function (n) { return n.hand !== 'L'; }); });
       l.forEach(function (x) { var n = x.e.notes.slice().sort(function (p, q) { return q.midi - p.midi; })[0]; names.push(noteLabel(sp(n))); });
-      function b(d, x) { return ' <button class="btn sm" data-do="' + d + '">▶ ' + x + '</button>'; }
+      function b(d, x) { return ' <button class="btn sm' + (d === 'hear' ? ' primary' : '') + '" data-do="' + d + '">▶ ' + x + '</button>'; }
       var s = [t('dHear') + b('hear', t('dHearB'))];
       if (f.kind === 'time') s.push(t('dClap') + b('clap', t('dClapB'))); else if (f.kind === 'stop') s.push(t('dCross', { n: Music.no(ex, f.b) })); else s.push(t('dSay') + ' <b>' + esc(names.slice(0, 12).join(' · ')) + (names.length > 12 ? ' …' : '') + '</b>');
       if (both) s.push(t('dHands') + b('R', t('dR')) + b('L', t('dL')));
       s.push(t('dLoop', { n: pct }) + b('loop', t('dLoopB', { n: pct })));
-      s.push(t('dRec', { n: barName(ex, f.a, f.b) }) + ' <button class="btn sm primary" data-do="rec">● ' + t('dRecB') + '</button>');
+      s.push(t('dRec', { n: barName(ex, f.a, f.b) }) + ' <button class="btn sm" data-do="rec">● ' + t('dRecB') + '</button>');
       return '<div class="drill"><h3>' + t('dTitle', { n: barName(ex, f.a, f.b) }) + '</h3><ol class="todo">' + s.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>';
     },
     // after the repaired bars were recorded on their own

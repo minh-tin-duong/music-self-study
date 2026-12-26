@@ -237,7 +237,7 @@
   }
 
   // ------------------------------------------------------------------ what is shown
-  function hm(x) { return new Date(x).toLocaleTimeString(S.lang === 'vi' ? 'vi' : 'en', { hour: 'numeric', minute: '2-digit' }); }
+  function hm(x) { return new Date(x).toLocaleTimeString(S.lang === 'vi' ? 'vi' : 'en', { hour: S.lang === 'vi' ? '2-digit' : 'numeric', minute: '2-digit' }); }
   // parts with less than a quarter of an hour between them are one sitting
   function sittings(p, d) {
     var out = []; Object.keys(p.plays || {}).filter(function (id) { var m = p.plays[id]; return !m.del && Store.day(new Date(m.at)) === d; }).sort(function (a, b) { return p.plays[a].at - p.plays[b].at; }).forEach(function (id) { var m = p.plays[id], z = out[out.length - 1]; if (!z || m.at - z.end > 15 * 60000) out.push(z = { id: id, ids: [], at: m.at, secs: 0, runs: [], free: [] }); z.ids.push(id); z.end = m.at + m.len * 1000; z.secs += m.secs; (m.runs || []).forEach(function (r) { z.runs.push({ r: r, id: id }); }); (m.free || []).forEach(function (f) { z.free.push({ f: f, id: id }); });
@@ -261,7 +261,7 @@
     parts.forEach(function (c) { var z = null, map = start[c.id] = []; at += ev.length ? 1.5 : 0; sustain(c.n, c.p).forEach(function (n, q) { if (z) at += Math.min(2500, Math.max(0, n[0] - z)) / 1000; z = n[0]; map.push([n[0] / 1000, at]); ev.push([at, Math.min(n[1] / 1000, 8), n[2], n[3] / 100]); press.push([at, c.n[q][1] / 1000, n[2]]); });
       for (var y = 0; c.p && map.length && y + 1 < c.p.length; y += 2) { var s0 = c.p[y] / 1000, g = 0; while (g + 1 < map.length && map[g + 1][0] <= s0) g++; feet.push([map[g][1] + Math.max(-.5, Math.min(2.5, s0 - map[g][0])), c.p[y + 1]]); } });
     var len = ev.length ? ev[ev.length - 1][0] + 2 : 0; function mm(x) { return Math.floor(x / 60) + ':' + ('0' + Math.floor(x % 60)).slice(-2); }
-    box.innerHTML = '<div class="row nomt rlp"><button class="btn primary" data-p>▶ ' + t('playBtn') + '</button><input type="range" min="0" max="' + Math.ceil(len) + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted" data-t></span><span class="ped" hidden>' + t('rvPed') + '</span></div><div class="inst"></div>';
+    box.innerHTML = '<div class="row nomt rlp"><button class="btn primary" data-p>▶ ' + t('hearIt') + '</button><input type="range" min="0" max="' + Math.ceil(len) + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted" data-t></span><span class="ped" hidden>' + t('rvPed') + '</span></div><div class="inst"></div>';
     // the keys and the pedal that were really used, lit in time with the sound
     var ks = box.querySelector('.inst'), pd = box.querySelector('.ped'), all = ev.map(function (e) { return e[2]; }), kw = Math.min(box.clientWidth || 600, 1100), lit = ''; if (ev.length) ks.innerHTML = Music.piano([Math.min.apply(null, all), Math.max.apply(null, all)], kw, 120);
     function lamps(on) {
@@ -271,7 +271,7 @@
     function frame() { if (!iv) return; pos = Math.max(0, ctx.currentTime - t0); lamps(true); requestAnimationFrame(frame); }
     var b = box.querySelector('[data-p]'), sl = box.querySelector('input'), tx = box.querySelector('[data-t]');
     function show() { if (document.activeElement !== sl || iv) sl.value = pos; tx.textContent = mm(pos) + ' / ' + mm(len); }
-    function stop() { clearInterval(iv); iv = null; playing = false; live.forEach(function (s) { try { s.stop(); } catch (e) { /* already over */ } }); live = []; b.textContent = '▶ ' + t('playBtn'); show(); lamps(false); }
+    function stop() { clearInterval(iv); iv = null; playing = false; live.forEach(function (s) { try { s.stop(); } catch (e) { /* already over */ } }); live = []; b.textContent = '▶ ' + t('hearIt'); show(); lamps(false); }
     function play(from) {
       stop(); stopSound(); if (from != null) pos = from; if (pos >= len - .5) pos = 0; b.textContent = t('loading'); var ps = {}; ev.forEach(function (e) { ps[e[2]] = 1; }); ctx.resume();
       return Promise.all(Object.keys(ps).map(function (m) { return buf[m] || Music.ready('piano', +m).then(function (s) { buf[m] = s; }, function () {}); })).then(function () {
