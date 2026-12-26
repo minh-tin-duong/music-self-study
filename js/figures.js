@@ -42,9 +42,24 @@
     l.forEach(function (x) { x.cls = left ? 'L' : 'R'; });
     return '<figure class="fig keysfig">' + Music.keyboard(l, [Math.min.apply(0, ms), Math.max.apply(0, ms)]) + '<figcaption class="small muted">' + cap + '</figcaption></figure>';
   }
+  // new notes and left-hand shapes are written in the lesson itself, as string/fret or string/fret/finger: "notes:4/0 4/2 4/3" shows each
+  // note on the staff and on the neck, "hand:5/3/3 2/1/1 1/0" the fingers of the left hand, and "|" puts two pictures under each other
+  function drawn(spec) {
+    return spec.split('|').map(function (part, i, all) {
+      if (part.indexOf(':') < 0) return figure(part);
+      var k = part.split(':'), hand = k[0] === 'hand', w = Lang.two(hand ? ['The number in each circle is the left-hand finger, and 0 is an open string. The frets are numbered below. String 1 is on top, as in TAB.', 'Số trong vòng tròn là ngón tay trái, số 0 là dây buông. Số phím ghi ở dưới. Dây 1 ở trên cùng, giống như tab.'] : ['Each note on the staff, and the same notes on the guitar. String 1 is on top, as in TAB.', 'Mỗi nốt trên khuông nhạc và vị trí của nó trên cần đàn. Dây 1 ở trên cùng, giống như tab.']);
+      var l = k[1].trim().split(/ +/).map(function (x) { var q = x.split('/').map(Number), m = Music.OPEN[q[0]] + q[1]; return { string: q[0], fret: q[1], midi: m, name: Music.nameOf(m), finger: q[2] || 0 }; });
+      // the notes on one staff, or on two when they would get too small: the clef from the first picture, then the piece with the note from each
+      var cut = function (n, x, from, wide) { return Music.staffNote(n).replace(/^<svg[^>]*>/, '<svg x="' + x + '" y="0" width="' + wide + '" height="132" viewBox="' + from + ' 10 ' + wide + ' 132">'); };
+      var deep = l.some(function (n) { return n.midi < 50; }) ? 150 : 116, row = function (l, wide) { return '<svg viewBox="0 0 ' + wide + ' ' + (deep + 6) + '" style="display:block;width:100%;max-width:' + wide * 1.1 + 'px" role="img" aria-label="' + l.map(function (n) { return noteLabel(n.name); }).join(', ') + '">' + cut(l[0], 0, 10, 60) + l.map(function (n, i) { return cut(n, 60 + 72 * i, 97, 72) + '<text x="' + (97 + 72 * i) + '" y="' + deep + '" style="font:600 13px var(--font);text-anchor:middle;fill:var(--ink)">' + noteLabel(n.name) + '</text>'; }).join('') + '</svg>'; };
+      var half = l.length > 5 ? Math.ceil(l.length / 2) : l.length, staff = hand ? '' : row(l.slice(0, half), 60 + 72 * half) + (l.length > half ? row(l.slice(half), 60 + 72 * half) : '');
+      return '<figure style="margin:12px 0">' + staff +
+        Music.fretboard(l.map(function (n) { return { string: n.string, fret: n.fret, label: hand ? String(n.finger) : noteShort(n.name) }; }), Math.max.apply(null, l.map(function (n) { return n.fret; }))) + (all[i + 1] && all[i + 1].indexOf(k[0] + ':') === 0 ? '' : '<figcaption class="small muted">' + w + '</figcaption>') + '</figure>';
+    }).join('');
+  }
   window.figure = function (name) {
     if (/^keys:/.test(name)) return keys(name.slice(5));
-    if (!W[name]) return ''; var w = Lang.two(W[name]), cap = '<figcaption class="small muted">' + w + '</figcaption>';
+    if (/[:|]/.test(name)) return drawn(name); if (!W[name]) return ''; var w = Lang.two(W[name]), cap = '<figcaption class="small muted">' + w + '</figcaption>';
     if (name === 'staff') return '<figure class="fig"><div class="figrow">' + [[3, 'G', 55], [2, 'B', 59], [1, 'E', 64]].map(function (q) { return '<div>' + Music.staffNote({ string: q[0], fret: 0, midi: q[2] }) + '<b>' + noteLabel(q[1]) + '</b> · ' + t('string', { n: q[0] }) + '</div>'; }).join('') + '</div>' + cap + '</figure>';
     var d = D[name](); return '<figure class="fig"><svg viewBox="0 0 ' + d[0] + ' ' + d[1] + '" style="max-width:' + Math.round(d[0] * 1.15) + 'px" role="img" aria-label="' + w + '">' + d[2] + '</svg>' + cap + '</figure>';
   };

@@ -109,8 +109,8 @@
 <note><chord/><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><notations><technical><string>2</string><fret>1</fret></technical></notations></note>
 <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><notations><technical><string>1</string><fret>0</fret></technical></notations></note>
 <note><pitch><step>G</step><alter>1</alter><octave>3</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><accidental>sharp</accidental><stem>up</stem><notations><technical><fingering>1</fingering><string>3</string><fret>1</fret></technical><articulations><accent/></articulations></notations></note>
-<note><chord/><pitch><step>D</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><stem>up</stem><notations><technical><string>2</string><fret>3</fret></technical></notations></note>
-<note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><stem>up</stem><notations><technical><fingering>4</fingering><string>1</string><fret>0</fret></technical></notations></note>
+<note><chord/><pitch><step>D</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><stem>up</stem><notations><technical><fingering>4</fingering><string>2</string><fret>3</fret></technical></notations></note>
+<note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><stem>up</stem><notations><technical><string>1</string><fret>0</fret></technical></notations></note>
 <backup><duration>12</duration></backup>
 <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><voice>2</voice><type>quarter</type><stem>down</stem><notations><technical><string>5</string><fret>3</fret></technical></notations></note>
 <note><pitch><step>E</step><octave>2</octave></pitch><duration>8</duration><voice>2</voice><type>half</type><stem>down</stem><notations><technical><string>6</string><fret>0</fret></technical></notations></note>

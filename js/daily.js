@@ -28,8 +28,8 @@
   }, 1000);
 
   // until a learner has practised for a minute, the goal is the one of the course on screen
-  function goalFor(i) { return P.set.course === i.id || !P.set.course && P.set.min ? Day.goal() : i.goal; }
-  function settle() { var i = Clock.course; if (i && !P.set.course && Day.secs() >= 60) { P.set = Object.assign({}, P.set, { course: i.id, min: i.goal.min, days: i.goal.days, t: Date.now() }); Store.progress(); } }
+  function goalFor(i) { return P.set.course === i.id || !P.set.course && P.set.min ? Day.goal() : i.goal || Day.start; }
+  function settle() { var i = Clock.course; if (i && !P.set.course && Day.secs() >= 60) { P.set = Object.assign({}, P.set, { course: i.id, min: goalFor(i).min, days: Day.suggest(goalFor(i).min), t: Date.now() }); Store.progress(); } }
 
   // ------------------------------------------------------------------ today's plan, fixed once per day so that it does not change while practising
   function plan(i, ix, lib) {
@@ -67,17 +67,47 @@
     return items;
   }
 
+  // The week is the main goal: its total time, whichever days it comes from. Days off are never "missed", and a missed day can be made up on another
+  window.Week = {
+    time: function (m) { m = Math.floor(m); var h = Math.floor(m / 60); return (!h ? t('min', { n: m }) : m % 60 ? t('hm', { h: h, m: m % 60 }) : t('hOnly', { h: h })).replace(/ /g, '\u00a0'); },
+    goal: function (p, n) { var g = Day.goal(p); n = n || g.days; return t('goalIs', { t: '<b>' + Week.time(g.min * n) + '</b>', a: g.min, b: n }); },
+    line: function (p) { var w = Day.week(null, p); return t('wkOf', { a: Week.time(w.secs / 60), b: Week.time(w.total) }); },
+    dots: function (p) {
+      var ns = Lang.days(); return '<div class="dots">' + Day.week(null, p).days.map(function (x, k) {
+        var off = !x.on && x.st === 'none'; return '<span class="dot' + (x.st === 'full' ? ' on' : x.st === 'part' ? ' half' : off ? ' off' : '') + (x.now ? ' today' : '') + '" title="' + t(off ? 'offDay' : x.later ? 'wdPlan' : 'st_' + x.st) + '">' + ns[k] + '</span>';
+      }).join('') + '</div>';
+    },
+    // what is left, in days of the usual length, and how to make up for lost time
+    say: function (p) {
+      var w = Day.week(null, p), g = w.goal, on = 0, free = 0, need, tm = { t: Week.time(w.left) };
+      if (w.done) return t('wkDone'); w.days.forEach(function (x) { if (x.later || x.now && x.secs < g.min * 57) { if (x.on) on++; else free++; } });
+      need = Math.ceil(w.left / g.min - .1); if (need <= 1 && on + free) return t(on ? 'wkLeft1' : 'wkMake', tm);
+      if (need <= on) return t('wkLeft', { t: tm.t, n: need, m: Math.min(g.min, Math.ceil(w.left / need / 5) * 5) });
+      return need <= on + free + 1 ? t('wkMake', tm) : t('wkLate');
+    },
+    bar: function (p) { var w = Day.week(null, p); return '<div class="meter wkm' + (w.done ? ' ok' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + w.total + '" aria-valuenow="' + Math.floor(w.secs / 60) + '" aria-label="' + t('thisweek') + '"><i style="width:' + Math.min(100, w.secs / w.total / .6) + '%"></i></div>'; },
+    html: function (p) { return '<h3>' + Week.line(p) + '</h3>' + Week.bar(p) + Week.dots(p) + '<p class="small muted">' + Week.say(p) + '</p>'; },
+    // seven buttons, one for each day
+    pick: function (p) { var g = Day.goal(p), ns = Lang.days(true); return '<div class="row wdp" role="group" aria-label="' + t('goalDays') + '">' + ns.map(function (x, k) { var on = g.wd.indexOf(k) >= 0; return '<button class="btn sm' + (on ? ' primary' : '') + '" aria-pressed="' + on + '" data-wd="' + k + '" aria-label="' + new Date(2024, 0, 1 + k).toLocaleDateString(Lang.loc, { weekday: 'long' }) + '">' + x + '</button>'; }).join('') + '</div>'; },
+    marked: function (box) { return [].map.call(box.querySelectorAll('[data-wd].primary'), function (b) { return +b.dataset.wd; }); },
+    // turns one day on or off; the last day stays on
+    mark: function (b) {
+      var box = b.parentNode, l = Week.marked(box), on = b.classList.contains('primary'); if (on && l.length < 2) return [];
+      b.classList.toggle('primary', !on); b.setAttribute('aria-pressed', !on); return Week.marked(box);
+    }
+  };
   function dayGrades(p, d) { var r = []; Object.keys(p.grades).forEach(function (k) { (p.grades[k].h || []).forEach(function (h) { if (Store.day(new Date(h[0])) === d) r.push({ k: k, n: h[1], t: h[0] }); }); }); return r.sort(function (a, b) { return a.t - b.t; }); }
+  function offOn(d, p, st) { return st === 'none' && !Day.on(d, p); }
   // one month as a grid; "p" is any learner's data
   function month(p, y, m, pick) {
     var first = new Date(y, m, 1), pad = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate(), names = Lang.days(true), today = Store.day(), h = names.map(function (x) { return '<span class="cn">' + x + '</span>'; }).join('');
     for (var k = 0; k < pad; k++) h += '<span></span>';
-    for (k = 1; k <= n; k++) { var d = Store.day(new Date(y, m, k)), st = d > today ? 'none' : Day.state(d, p); h += '<button class="cd ' + st + (d === today ? ' today' : '') + (d === pick ? ' dsel' : '') + '" data-day="' + d + '"' + (d > today ? ' disabled' : '') + ' aria-label="' + esc(nice(d)) + Lang.mark(': ') + t('st_' + st) + '">' + k + (st === 'full' ? '<i>✓</i>' : '') + '</button>'; }
+    for (k = 1; k <= n; k++) { var d = Store.day(new Date(y, m, k)), st = d > today ? 'none' : Day.state(d, p); h += '<button class="cd ' + st + (d === today ? ' today' : '') + (d === pick ? ' dsel' : '') + '" data-day="' + d + '"' + (d > today ? ' disabled' : '') + ' aria-label="' + esc(nice(d)) + Lang.mark(': ') + t(offOn(d, p, st) ? 'offDay' : 'st_' + st) + '">' + k + (st === 'full' ? '<i>✓</i>' : '') + '</button>'; }
     return h;
   }
   function dayText(p, d, names) {
     var st = Day.state(d, p), l = (p.log[d] || {}).i || {}, g = dayGrades(p, d);
-    return '<b>' + esc(Lang.big(nice(d))) + '</b>' + Lang.mark(': ') + t('st_' + st) + Lang.mark('. ') + t('minOf', { a: mm(Day.secs(d, p)), b: Day.goalOn(d, p) }) + Lang.mark('. ') + (Day.recs(d, p) ? t('recMade') : l.norec ? t('noRecNeeded') : t('recNone')) + (g.length ? '<br>' + g.reduce(function (o, x) { var y = o.filter(function (z) { return z.k === x.k; })[0]; if (y) y.n.push(x.n); else o.push({ k: x.k, n: [x.n] }); return o; }, []).map(function (x) { return esc(names(x.k)) + ' <b>' + x.n.join(', ') + '</b>'; }).join(' · ') : '');
+    return '<b>' + esc(Lang.big(nice(d))) + '</b>' + Lang.mark(': ') + t(offOn(d, p, st) ? 'offDay' : 'st_' + st) + Lang.mark('. ') + t('minOf', { a: mm(Day.secs(d, p)), b: Day.goalOn(d, p) }) + Lang.mark('. ') + (Day.recs(d, p) ? t('recMade') : l.norec ? t('noRecNeeded') : t('recNone')) + (g.length ? '<br>' + g.reduce(function (o, x) { var y = o.filter(function (z) { return z.k === x.k; })[0]; if (y) y.n.push(x.n); else o.push({ k: x.k, n: [x.n] }); return o; }, []).map(function (x) { return esc(names(x.k)) + ' <b>' + x.n.join(', ') + '</b>'; }).join(' · ') : '');
   }
   window.Calendar = {
     text: dayText, grades: dayGrades,
@@ -107,25 +137,34 @@
     return '<p class="note small">' + t('mixN', { who: esc(Store.name(S.who)), a: esc(full(c)), b: esc(full(i)) }) + ' <button class="btn sm" data-mix="' + (o || '') + '">' + (o ? t('mixGo', { who: esc(Store.name(o)) }) : t('mixAdd')) + '</button></p>';
   }
   function unmix(i, id) {
-    Store.now(); if (!id) { id = Store.add(''); Family.profiles[id].data.set = { course: i.id, min: i.goal.min, days: i.goal.days, ask: false, t: Date.now() }; }
+    Store.now(); if (!id) { var m = (i.goal || Day.start).min; id = Store.add(''); Family.profiles[id].data.set = { course: i.id, min: m, days: Day.suggest(m), ask: false, t: Date.now() }; }
     Store.pick(id); Store.progress(); A.route(true);
   }
-  // the goal, picked with one press; asked at the top of the page until a learner has chosen
-  function goalPick(i) { var n = P.set.min || 0; return '<div class="row gpick" role="group" aria-label="' + t('goalT') + '">' + [15, 30, 45, 60].map(function (m) { return '<button class="btn sm' + (m === n ? ' primary' : '') + '" aria-pressed="' + (m === n) + '" data-goal="' + m + '">' + t('min', { n: m }) + '</button>'; }).join('') + '</div>'; }
+  // the goal, picked with one press; asked at the top of the page until a learner has chosen how long and on which days
+  function goalPick(i) { var n = P.set.min || 0; return '<div class="row gpick" role="group" aria-label="' + t('goalAsk') + '">' + [15, 30, 45, 60].map(function (m) { return '<button class="btn sm' + (m === n ? ' primary' : '') + '" aria-pressed="' + (m === n) + '" data-goal="' + m + '">' + t('min', { n: m }) + '</button>'; }).join('') + '</div>'; }
+  function goalAsk(i) {
+    if (P.set.min && P.set.wd) return '';
+    return '<div class="goalq">' + (P.set.min ? '<p><b>' + t('wdAsk') + '</b></p>' + Week.pick(P) + '<p data-wks>' + Week.goal(P) + '</p><p class="small muted">' + t('wdTip') + '</p><button class="btn sm primary" data-wdok>' + t('wdOk') + '</button>'
+      : '<p><b>' + t('goalAsk') + '</b></p>' + goalPick(i) + '<p class="small muted">' + t('goalLess') + '</p>') + '</div>';
+  }
+  function kept() { Store.progress(); Promise.resolve(A.route(true)).then(function () { Note('✓ ' + t('saved') + Lang.mark(': ') + Week.goal(P)); }); }
   app.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-goal]'), i = Clock.course; if (!b || !i) return;
-    Day.keepGoal(); P.set = Object.assign({}, P.set, { course: P.set.course || i.id, min: +b.dataset.goal, days: P.set.days || i.goal.days, t: Date.now() }); Store.progress(); Promise.resolve(A.route(true)).then(function () { Note('✓ ' + t('saved')); });
+    var b = e.target.closest('[data-goal]'), i = Clock.course, w = e.target.closest('#goal [data-wd], .goalq [data-wd]'), ok = e.target.closest('[data-wdok]'); if (!i) return;
+    if (b) { Day.setMin(+b.dataset.goal, P, { course: P.set.course || i.id }); kept(); }
+    // while the question is open, the days are only marked; the button keeps them
+    if (w && w.closest('.goalq')) { var n = Week.mark(w).length; if (n) w.closest('.goalq').querySelector('[data-wks]').innerHTML = Week.goal(P, n); } else if (w) { if (Day.setDays(Week.mark(w), P)) kept(); }
+    if (ok && Day.setDays(Week.marked(ok.closest('.goalq')), P)) kept();
   });
   // ------------------------------------------------------------------ the page
   function page(i) {
     return A.load([A.indexOf(i), A.sheets(i), A.names()]).then(function (r) {
       var ix = r[0], lib = r[1], names = r[2], byId = {}; ix.pieces.concat(lib).forEach(function (p) { byId[p.id] = p; });
-      A.frame(i, 'daily', '<div id="dp"></div><div id="fav"></div><div id="rv"></div><div id="gm"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card"><h3>' + t('goalT') + '</h3><p>' + t('goalIs', { a: Day.goal().min, b: Day.goal().days }) + '</p>' + goalPick(i) + '</div></div></div>'); $('#gm').innerHTML = Game.html(i, ix, lib);
+      A.frame(i, 'daily', '<div id="dp"></div><div id="fav"></div><div id="rv"></div><div id="gm"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card" id="goal"><h3>' + t('goalT') + '</h3><p>' + Week.goal(P) + '</p>' + goalPick(i) + '<h4>' + t('goalDays') + '</h4>' + Week.pick(P) + '<p class="small muted">' + t('wdTip') + '</p></div></div></div>'); $('#gm').innerHTML = Game.html(i, ix, lib);
       function favs() { var b = $('#fav'); if (b) A.own.mine(i).then(function (l) { b.innerHTML = l.length ? '<div class="card"><h3>' + t('ownT') + '</h3><p class="small muted">' + t('ownFav') + '</p><div data-fav></div></div>' : ''; if (l.length) A.own.picks(b.querySelector('[data-fav]'), i); }); }
       favs(); addEventListener('sheetsnew', favs); A.cleanup.push(function () { removeEventListener('sheetsnew', favs); });
       var redraw = Calendar.mount($('#cal'), P, names);
       function draw() {
-        var items = plan(i, ix, lib), day = Store.day(), secs = Day.secs(), goal = Day.goal().min, rec = Day.recs(), st = Day.state(day), l = (P.log[day] || {}).i || {}, first = true;
+        var items = plan(i, ix, lib), day = Store.day(), secs = Day.secs(), goal = Day.goal().min, rec = Day.recs(), st = Day.state(day), l = (P.log[day] || {}).i || {}, first = true, rest = !Day.on(day) && secs < 60 && !rec;
         function done(x) { return x.w ? x.re ? (P.done[A.key(i, x.w, x.s)] || {}).d === day : !!P.done[A.key(i, x.w, x.s)] : Day.has(i.id + '/' + x.id); }
         var rows = items.map(function (x) {
           var d = done(x), go = !d && first; if (go) first = false; var u, title, sub, stars = '';
@@ -135,8 +174,8 @@
         }).join('');
         var recKey = null; items.slice().reverse().forEach(function (x) { if (recKey) return; if (!x.w) recKey = x.id; else { var s = ix.weeks.filter(function (w) { return w.week === x.w; })[0]; recKey = s && (s.sessions[x.s - 1] || { exercises: [] }).exercises.slice(-1)[0]; } });
         var recOk = rec || l.norec, all = items.length && items.every(done), nx = all && A.nextOf(i, ix);
-        $('#dp').innerHTML = '<div class="hero"><h4>' + esc(Lang.big(nice(day))) + '</h4><h1>' + (st === 'full' ? t('dayDone') : t('daily')) + '</h1></div><div class="card today' + (st === 'full' ? ' full' : '') + '"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + mm(secs) + '"><i style="width:' + Math.min(100, secs / goal / .6) + '%"></i></div><ul class="need"><li class="' + (secs >= goal * 57 ? 'ok' : '') + '">' + t('minOf', { a: mm(secs), b: goal }) + '</li><li class="' + (recOk ? 'ok' : '') + '">' + (rec ? t('recMade') : l.norec ? t('noRecNeeded') : t('recTodo')) + '</li></ul>' +
-          mixed(i) + (P.set.min ? '' : '<div class="goalq"><p><b>' + t('goalAsk') + '</b></p>' + goalPick(i) + '<p class="small muted">' + t('goalLess') + '</p></div>') + (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">' + Ic('rec') + ' ' + t('goRecord') + '</a> ' : '') + (i.view === 'keyboard' && Listen.can && !Midi.ready() && !Listen.busy() ? '<div class="row lsrow">' + Listen.button('primary') + '<span class="small muted">' + t('lsWhy') + '</span></div>' : '') + (i.view === 'keyboard' && Midi.ready() ? '' : '<div class="row">' + MicPick.button('x') + (i.view === 'keyboard' ? Midi.button('x') : '') + '</div>') + '</div>' +
+        $('#dp').innerHTML = '<div class="hero"><h4>' + esc(Lang.big(nice(day))) + '</h4><h1>' + (st === 'full' ? t('dayDone') : rest ? t('offDay') : t('daily')) + '</h1>' + (rest ? '<p class="muted">' + t('offText') + '</p>' : '') + '</div><div class="card today' + (st === 'full' ? ' full' : '') + '"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + mm(secs) + '"><i style="width:' + Math.min(100, secs / goal / .6) + '%"></i></div><ul class="need"><li class="' + (secs >= goal * 57 ? 'ok' : '') + '">' + t('minOf', { a: mm(secs), b: goal }) + '</li><li class="' + (recOk ? 'ok' : '') + '">' + (rec ? t('recMade') : l.norec ? t('noRecNeeded') : t('recTodo')) + '</li></ul>' +
+          mixed(i) + '<div class="wk7">' + Week.html(P) + '</div>' + goalAsk(i) + (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">' + Ic('rec') + ' ' + t('goRecord') + '</a> ' : '') + (i.view === 'keyboard' && Listen.can && !Midi.ready() && !Listen.busy() ? '<div class="row lsrow">' + Listen.button('primary') + '<span class="small muted">' + t('lsWhy') + '</span></div>' : '') + (i.view === 'keyboard' && Midi.ready() ? '' : '<div class="row">' + MicPick.button('x') + (i.view === 'keyboard' ? Midi.button('x') : '') + '</div>') + '</div>' +
           posture(i) + '<h2>' + t('todayPlan') + '</h2>' + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + Lang.mark(': ') + esc(L(nx.d.title)) + '</a></p>' : '') +
           (A.known() ? '' : '<div class="card jnl"><p class="small muted nomt">' + t('jnCard') + '</p><div class="row nomt"><button class="btn sm" data-join>' + t('jnJoin') + '</button> <button class="btn sm ghost" data-solo>' + t('jnSolo') + '</button></div></div>');
         var pb = $('#post'); if (pb) pb.ontoggle = function () { postOpen = pb.open; };
@@ -145,10 +184,10 @@
       }
       draw(); var iv = setInterval(function () { if (!document.hidden && $('#dp') && (Clock.on || isPractising() || Real.active())) draw(); }, 10000), fresh = function () { if ($('#dp')) draw(); }, unM = Midi.change(fresh); addEventListener('realrun', fresh); A.cleanup.push(function () { unM(); removeEventListener('realrun', fresh);  clearInterval(iv); });
       $('#ics').onclick = function () {
-        var v = $('#rt').value || '21:00', d = Store.day().replace(/-/g, ''), z = function (x) { return x.replace(/([,;\\])/g, '\\$1'); }; S.remind = v; Store.settings();
+        var v = $('#rt').value || '21:00', wd = Day.goal().wd, k = 0; while (!Day.on(Store.addDays(k))) k++; var d = Store.addDays(k).replace(/-/g, ''), z = function (x) { return x.replace(/([,;\\])/g, '\\$1'); }; S.remind = v; Store.settings();
         var goal = Day.goal(), end = new Date(2000, 0, 1, +v.slice(0, 2), +v.slice(3) + goal.min), hh = function (n) { return ('0' + n).slice(-2); }, dayRoll = end.getDate() > 1;
         var e = (dayRoll ? '2359' : hh(end.getHours()) + hh(end.getMinutes())) + '00';
-        var x = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Music Self-Study//EN', 'BEGIN:VEVENT', 'UID:' + S.device + '-' + S.who + '@music-self-study', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + d + 'T' + v.replace(':', '') + '00', 'DTEND:' + d + 'T' + e, 'RRULE:FREQ=DAILY', 'SUMMARY:' + z(t('remindTitle')), 'DESCRIPTION:' + z(location.origin + location.pathname + '#/' + i.id), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + z(t('remindTitle')), 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+        var x = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Music Self-Study//EN', 'BEGIN:VEVENT', 'UID:' + S.device + '-' + S.who + '@music-self-study', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + d + 'T' + v.replace(':', '') + '00', 'DTEND:' + d + 'T' + e, 'RRULE:FREQ=WEEKLY;BYDAY=' + wd.map(function (k) { return ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'][k]; }).join(','), 'SUMMARY:' + z(t('remindTitle')), 'DESCRIPTION:' + z(location.origin + location.pathname + '#/' + i.id), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + z(t('remindTitle')), 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
         A.download(new Blob([x], { type: 'text/calendar' }), 'music-practice.ics');
       };
     });
