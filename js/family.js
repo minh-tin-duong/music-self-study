@@ -87,7 +87,10 @@
       $('#syf').onsubmit = function (e) { e.preventDefault(); var m = $('#sym'), b = this.querySelector('button'); m.textContent = t('loading'); b.disabled = true; Sync.connect($('#tk').value.trim(), $('#rp').value).then(function () { A.route(true); }, function (x) { b.disabled = false; m.innerHTML = '<span class="bad-ink">' + why(x) + '</span>'; }); };
     }
     $('#sv').onclick = function () { A.download(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' }), 'music-self-study-progress.json'); Note('✓ ' + t('savedFile')); };
-    $('#ld').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (x) { var o = JSON.parse(x); if (o.app !== 'music-self-study' || !o.profiles) throw 0; Store.absorb({ profiles: o.profiles }); Store.progress(); return A.route(true); }).then(function () { $('#lm').textContent = t('loaded'); }).catch(function () { $('#lm').textContent = t('loadBad'); }); };
+    $('#ld').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (x) { var o = JSON.parse(x); if (o.app !== 'music-self-study' || !o.profiles) throw 0; 
+      // on a new device the loaded learner takes the place of the empty one
+      Store.absorb({ profiles: o.profiles }); var me = S.who, from = Store.live().filter(function (id) { return id !== me && o.profiles[id] && !o.profiles[id].del; })[0], pr = Family.profiles[me]; if (from && !o.profiles[me] && !pr.name && Store.idle(pr.data)) { Store.pick(from); Store.remove(me); }
+      Store.progress(); return A.route(true); }).then(function () { Note('✓ ' + t('loaded')); }).catch(function () { $('#lm').textContent = t('loadBad'); }); };
     if (A.goto) { var g = document.getElementById(A.goto); A.goto = ''; if (g) { g.open = true; setTimeout(function () { g.scrollIntoView(); }, 60); } }
   };
   function why(x) { return t(!x ? 'syErr_net' : x.classic ? 'syClassic' : x.bad ? 'syBad' : x.open ? 'syOpen' : x.perm ? 'syPerm' : x.gone ? 'syNoRepo' : x.auth ? 'syErr_auth' : x.limit ? 'syErr_wait' : 'syErr_net'); }

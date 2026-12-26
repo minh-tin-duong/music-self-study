@@ -117,7 +117,7 @@
     share: function () { try { return state === 'on' && st ? st.clone() : null; } catch (e) { return null; } },
     button: function (cls) { return '<button class="btn ' + (cls || 'sm primary') + '" data-listen="start">' + Ic('mic') + ' ' + t('lsStart') + '</button>'; },
     small: function () {
-      if (state === 'on') return '<button class="btn sm pcon" data-listen="stop" title="' + t('lsFin') + '"><i class="dotr"></i>' + (Day.reals() >= 60 ? '<b>' + t('lsMin', { n: Real.mins(Day.reals()) }) + '</b>' : '') + Ic('stop') + '<span class="lg">' + t('lsFin') + '</span></button>';
+      if (state === 'on') return '<button class="btn sm pcon" data-listen="stop" title="' + t('lsFin') + '"><i class="dotr"></i>' + Ic('stop') + '<span class="lg">' + t('lsFin') + '</span></button>';
       if (state === 'cut') return '<button class="btn sm primary" data-listen="start">' + Ic('mic') + t('lsGo') + '</button><button class="btn sm" data-listen="stop">' + Ic('stop') + '<span class="lg">' + t('lsFin') + '</span></button>'; return '<span class="small">' + Ic('mic') + '…</span>';
     },
     html: function () {

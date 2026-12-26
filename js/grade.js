@@ -110,6 +110,11 @@
     if (mt.length > 8) {
       // the notes found so far tell the tempo better: look again from there
       if (Math.abs(own / best.spb - 1) > .01) { best.n = -1; [own, own * .99, own * 1.01].forEach(fit); straight(); even(); }
+      // chords that repeat all the time fit almost as well one chord too early or too late: in a long piece the tempo has to be right to a fraction of a percent
+      if (al.n < Math.min(N, M)) {
+        var fine = .3 / Math.max(30, want[N - 1].beat - want[0].beat), o0 = own, was0 = { n: 0, spb: best.spb, t0: best.t0 }, had = al.n; best.n = -1; fit(was0.spb); for (k = -8; k <= 8; k++) fit(o0 * (1 + k * fine));
+        straight(); even(); if (al.n <= had) { best.spb = was0.spb; best.t0 = was0.t0; even(); }
+      }
       // and once more with the player's real course through the piece: pauses and changes of speed then no longer mix up neighbors
       var z0 = 0, mid = mt, u = own; again(want.map(function (w) { while (z0 < mid.length - 1 && mid[z0].b < w.beat) z0++; return w.beat * u + median(mid.slice(Math.max(0, z0 - 5), z0 + 6).map(function (x) { return x.t - x.b * u; })); }), u);
     }
@@ -328,7 +333,9 @@
       });
       // from which bar to which: a bar at the edge in which hardly a note fits was not played
       var all1 = {}; w.forEach(function (x) { all1[x.bar - ex.firstBar] = (all1[x.bar - ex.firstBar] || 0) + 1; });
-      out.forEach(function (c) { var l = Object.keys(c.at).map(Number).sort(function (x, y) { return x - y; }), n = 0; l.forEach(function (x) { n += all1[x]; }); while (l.length > 1 && c.at[l[0]] / all1[l[0]] < .5 * c.n / n) l.shift(); while (l.length > 1 && c.at[l[l.length - 1]] / all1[l[l.length - 1]] < .5 * c.n / n) l.pop(); c.lo = l[0]; c.hi = l[l.length - 1]; c.l = c.l.filter(function (x) { return x[0] >= c.lo && x[0] <= c.hi; }); });
+      out.forEach(function (c) { var l = Object.keys(c.at).map(Number).sort(function (x, y) { return x - y; }), n = 0; l.forEach(function (x) { n += all1[x]; }); while (l.length > 1 && c.at[l[0]] / all1[l[0]] < .5 * c.n / n) l.shift(); while (l.length > 1 && c.at[l[l.length - 1]] / all1[l[l.length - 1]] < .5 * c.n / n) l.pop(); c.lo = l[0]; c.hi = l[l.length - 1]; c.l = c.l.filter(function (x) { return x[0] >= c.lo && x[0] <= c.hi; }); 
+        // bars in which this hand only rests belong to it
+        var bars1 = Object.keys(all1).map(Number); if (c.lo === Math.min.apply(null, bars1)) c.lo = a; if (c.hi === Math.max.apply(null, bars1)) c.hi = b; });
       // a few notes that fit by chance, with other keys all around them, are no try
       for (k = out.length - 1; k > 0; k--) if (out[k].n < .6 * ((k + 1 < out.length ? out[k + 1].i : M) - out[k].i) && out[k].n < top(out).n) out.splice(k, 1);
       return out;

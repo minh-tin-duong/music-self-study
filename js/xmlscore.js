@@ -187,11 +187,18 @@
         }); });
         if (best[0] || best[1]) z.forEach(function (d) { var c = d.g.getScreenCTM(), k = c ? c.d : 1; d.t += best[1]; d.b += best[1]; d.l += best[0]; d.r += best[0]; d.g.setAttribute('transform', 'translate(' + (best[0] / k).toFixed(2) + ',' + (best[1] / k).toFixed(2) + ')'); });
       });
+      // the letters of the right hand under two chords that stand close together: a small gap between them, so that they do not read as one word
+      box.querySelectorAll('.osmd-staffline').forEach(function (l) {
+        var w = [].map.call(l.querySelectorAll('.osmd-lyrics'), function (g) { var q = g.getBoundingClientRect(); return { g: g, l: q.left, r: q.right, t: q.top, h: q.height, x: 0 }; }).sort(function (x, y) { return x.l - y.l; }), gap = function (i) { return w[i] && w[i + 1] ? Math.abs(w[i].t - w[i + 1].t) > 4 ? 99 : w[i + 1].l + w[i + 1].x - w[i].r - w[i].x : 9; };
+        w.forEach(function (o, i) { var want = .28 * o.h, need = want - gap(i), d; if (need <= 0 || i + 1 >= w.length) return; d = Math.max(0, Math.min(need, 6, gap(i + 1) - want)); w[i + 1].x += d; if (need > d) o.x -= Math.max(0, Math.min(need - d, 6, gap(i - 1) - want)); });
+        w.forEach(function (o) { if (!o.x) return; var c = o.g.getScreenCTM(); o.g.setAttribute('transform', 'translate(' + (o.x / (c ? c.a : 1)).toFixed(2) + ',0)'); });
+      });
       // a word such as "Fine" that would lie on finger numbers in a narrow line goes above them
+      var marks1 = [].map.call(box.querySelectorAll('.osmd-fingering'), digit), firm = marks1.concat([].map.call(box.querySelectorAll('.vf-notehead, .vf-stem, .vf-flag'), rect));
       movers.forEach(function (m) {
-        var g = m.g[0], h = m.q.b - m.q.t, all = fg.concat(solid), d; if (m.g.length > 1 || !/[a-z]{3}/i.test(g.textContent) || !fg.some(function (z) { return over(m.q, z, 0) > 4; })) return;
-        for (d = 2; d <= 3 * h; d += 2) if (!all.some(function (z) { return over(m.q, z, -d) > 0; })) break; if (d > 3 * h) return;
-        var c = g.getScreenCTM(), was = /translate\(0,(-?[\d.]+)/.exec(g.getAttribute('transform') || ''); m.q.t -= d; m.q.b -= d; g.setAttribute('transform', 'translate(0,' + ((was ? +was[1] : 0) - d / (c ? c.d : 1)).toFixed(2) + ')');
+        var g = m.g[0], q = rect(g), h = q.b - q.t, d; if (m.g.length > 1 || !/[a-z]{3}/i.test(g.textContent) || !marks1.some(function (z) { return over(q, z, 0) > 4; })) return;
+        for (d = 2; d <= 3 * h; d += 2) if (!firm.some(function (z) { return over(q, z, -d) > 0; })) break; if (d > 3 * h) return;
+        var c = g.getScreenCTM(), was = /translate\((-?[\d.]+)[ ,]+(-?[\d.]+)/.exec(g.getAttribute('transform') || '') || [0, 0, 0]; g.setAttribute('transform', 'translate(' + was[1] + ',' + (+was[2] - d / (c ? c.d : 1)).toFixed(2) + ')');
       });
     },
     // draw into the page and mark each note's drawing with its event number; per: at most so many bars in a line, all lines to the full width

@@ -6,7 +6,7 @@
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function save(k, v) { try { var s = JSON.stringify(v); localStorage.setItem(k, s); return s; } catch (e) { console.warn('save failed', e); } }
   function rid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
-  var S = window.S = load('study.settings', {});
+  var S = window.S = load('study.settings', {}); delete S.sheetSize; // a size chosen before the print filled the page by itself
   if (!S.lang) S.lang = document.documentElement.lang.slice(0, 2);
   if (!S.device) S.device = rid(); else if (S.goals == null) S.goals = 0;
   if (S.goals == null) S.goals = 1; if (!S.goals) (window.INSTRUMENTS || []).forEach(function (i) { if (i.was) i.goal = { min: i.was }; });

@@ -312,7 +312,7 @@
       function flat(x) { return x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase(); }
       f.oninput = function () {
         var q = flat(f.value.trim()), n = 0; app.querySelectorAll('.plist:not([data-now])').forEach(function (l) { var on = 0; [].forEach.call(l.children, function (c) { var ok = flat(c.textContent).indexOf(q) >= 0; c.hidden = !ok; if (ok) on++; }); n += on; l.hidden = !on; if (l.previousElementSibling) l.previousElementSibling.hidden = !on; });
-        $('#own').hidden = !!q; app.querySelectorAll('h2.phase,[data-now]').forEach(function (h) { h.hidden = !!q; }); if (more) { more.open = q ? true : !!openMore[i.id]; more.hidden = !!q && !more.querySelector('.plist:not([hidden])'); }
+        $('#own').classList.toggle('seek', !!q); app.querySelectorAll('h2.phase,[data-now]').forEach(function (h) { h.hidden = !!q; }); if (more) { more.open = q ? true : !!openMore[i.id]; more.hidden = !!q && !more.querySelector('.plist:not([hidden])'); }
         // the parts with a hit open while something is searched, and go back to how they were
         app.querySelectorAll('[data-ph]').forEach(function (d) { if (q) { d.dataset.find = 1; d.open = !!d.querySelector('.plist:not([hidden])'); d.hidden = !d.open; } else if (d.dataset.find) { d.hidden = false; d.open = !!openPh[d.dataset.ph]; setTimeout(function () { delete d.dataset.find; }, 50); } }); $('#fno').hidden = !q || n > 0;
       };
