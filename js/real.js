@@ -40,7 +40,7 @@
   }
   function flat(n) { var o = [], z = 0; n.forEach(function (x) { o.push(x[0] - z, x[1], x[2], x[3]); z = x[0]; }); return o; }
   function unflat(f) { var o = [], z = 0; for (var k = 0; k + 3 < f.length; k += 4) o.push([z += f[k], f[k + 1], f[k + 2], f[k + 3]]); return o; }
-  function keep(c, done) { c.saved = c.n.length; c.kept = Date.now(); return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), p: c.p, ms: c.ms, seen: c.seen, runs: c.runs, free: c.free, counted: c.counted, mic: c.mic, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
+  function keep(c, done) { c.saved = c.n.length; c.kept = Date.now(); return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), p: c.p, l: c.l = Midi.lag() || c.l, ms: c.ms, seen: c.seen, runs: c.runs, free: c.free, counted: c.counted, mic: c.mic, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
   // the short account the family sees; full detail only for the best whole run of a piece, or the last one if there is none
   function tell(c) {
     var D = (Family.profiles[c.who] || {}).data; if (!D) return; var l = c.n[c.n.length - 1], best = {}; if (!l) return;
@@ -259,7 +259,7 @@
     var len = ev.length ? ev[ev.length - 1][0] + 2 : 0; function mm(x) { return Math.floor(x / 60) + ':' + ('0' + Math.floor(x % 60)).slice(-2); }
     box.innerHTML = '<div class="row nomt rlp"><button class="btn primary" data-p>▶ ' + t('playBtn') + '</button><input type="range" min="0" max="' + Math.ceil(len) + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted" data-t></span><span class="ped" hidden>' + t('rvPed') + '</span></div><div class="inst"></div>';
     // the keys and the pedal that were really used, lit in time with the sound
-    var ks = box.querySelector('.inst'), pd = box.querySelector('.ped'), all = ev.map(function (e) { return e[2]; }), kw = Math.min(box.clientWidth || 600, 1100), lit = ''; if (ev.length) ks.innerHTML = Music.keyboard([], [Math.min.apply(null, all), Math.max.apply(null, all)], kw, 120);
+    var ks = box.querySelector('.inst'), pd = box.querySelector('.ped'), all = ev.map(function (e) { return e[2]; }), kw = Math.min(box.clientWidth || 600, 1100), lit = ''; if (ev.length) ks.innerHTML = Music.piano([Math.min.apply(null, all), Math.max.apply(null, all)], kw, 120);
     function lamps(on) {
       var now = {}; if (on) press.forEach(function (e) { if (e[0] <= pos && pos < e[0] + Math.max(.14, e[1])) now[e[2]] = 1; }); var s = Object.keys(now).join(); if (s !== lit) { lit = s; ks.querySelectorAll('.key').forEach(function (g) { if (now[g.dataset.m]) g.dataset.p = 'on'; else delete g.dataset.p; }); }
       var d = 0; if (on) feet.forEach(function (f) { if (f[0] <= pos) d = f[1]; }); pd.hidden = !d;
@@ -337,7 +337,7 @@
   function mend() {
     var now = Date.now(); return Plays.all().then(function (l) {
       var real = {}; return l.reduce(function (p, x) {
-        var D = (Family.profiles[x.who] || {}).data, m = D && D.plays && D.plays[x.rid], c = { rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), p: x.p, ms: x.ms, seen: x.seen, runs: x.runs || [], free: x.free, counted: x.counted, mic: x.mic }; if (!D || Family.profiles[x.who].del) return p;
+        var D = (Family.profiles[x.who] || {}).data, m = D && D.plays && D.plays[x.rid], c = { rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), p: x.p, l: x.l, ms: x.ms, seen: x.seen, runs: x.runs || [], free: x.free, counted: x.counted, mic: x.mic }; if (!D || Family.profiles[x.who].del) return p;
         var k = x.who + ' ' + Store.day(new Date(x.at)); if (!m || !m.del) real[k] = (real[k] || 0) + x.ms;
         if (x.done) { if (x.at < now - 30 * 864e5 && m && (m.up || m.del)) Plays.del(x.id); else if (!m) tell(c); return p; }
         return cur && cur.rid === x.rid || x.t > now - 90000 ? p : p.then(function () { return finish(c); });

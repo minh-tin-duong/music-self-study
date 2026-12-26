@@ -126,12 +126,22 @@
       else if (pickEnd) { pickEnd = false; showPick(); } else { var was = part(); choose(0, ex.bars - 1, null, was ? false : null); if (was && player.playing) player.stop(); }
     };
     function range_() { showPick(); sheet.querySelectorAll('.ev').forEach(function (g) { var b = Music.barOf(ex, ex.events[+g.dataset.i].start); g.classList.toggle('dim', b < opts.from || b > opts.to); }); }
+    // a key of the connected piano, down or up. A very short note stays lit for a moment, else it could fall between two pictures of the screen
+    var lit = {};
+    function press(m, on) {
+      function set(v) { instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) { k.classList.toggle('dn', v); }); }
+      var now = performance.now(), rest = (lit[m] || 0) + 110 - now; if (on) { lit[m] = now; return set(true); } if (rest <= 0) return set(false);
+      setTimeout(function () { if (!Midi.held()[m]) set(false); }, rest);
+    }
     function showInst(idx) {
       var ns = []; idx.forEach(function (i) { ns = ns.concat(ex.events[i].notes); });
       if (ex.view === 'none') return;
       if (inst.view === 'keyboard') {
-        var kw = lastK = instEl.clientWidth || 0; instEl.innerHTML = Music.keyboard(ns.map(function (n) { return { midi: n.midi, label: n.lh || '', cls: n.hand === 'L' ? 'L' : 'R' }; }), range, kw, o.big ? Math.max(96, Math.min(176, innerHeight * .19)) : 120);
-        if (inst.view === 'keyboard') Object.keys(Midi.held()).forEach(function (m) { var k = instEl.querySelector('.key[data-m="' + m + '"]'); if (k) k.classList.add('dn'); });
+        // drawn once for this width; after that only the keys that change
+        var kw = instEl.clientWidth || 0, tall = o.big ? Math.max(96, Math.min(176, innerHeight * .19)) : 120, form = [kw, Math.round(tall), range].join(); lastK = kw;
+        if (form !== instEl._f || !instEl.firstChild) { instEl._f = form; instEl.innerHTML = kw ? Music.piano(range, kw, tall) : Music.keyboard([], range, 0, tall); Object.keys(Midi.held()).forEach(function (m) { press(+m, true); }); }
+        instEl.querySelectorAll('.key[data-p]').forEach(function (k) { delete k.dataset.p; });
+        Music.lamps(instEl, ns.map(function (n) { return { midi: n.midi, label: n.lh || '', cls: n.hand === 'L' ? 'L' : 'R' }; }));
         if (back) back.k = null;
       }
       else {
@@ -308,7 +318,7 @@
     function catchUp() { if (o.view) return; Takes.mine().then(function (l) { var x = l.filter(function (z) { return z.key === key; }).pop(); if (x && x.score == null && !x.none && x.from != null && Store.day(new Date(x.at)) === Store.day() && host.isConnected && !busy && !rec && P.takes[x.rid]) grade(x); }).catch(function () {}); }
     recB.onclick = function () {
       if (rec) return rec.stop(); if (busy) return; if (!App.known()) return App.ready(recB.onclick);
-      var cable = inst.view === 'keyboard' && Midi.ready(), keys = [], feet = [], un = null, me = null, lost = false, down = {}, fol = null, foot1 = function (e) { feet.push([e.detail.at, e.detail.down ? 1 : 0]); };
+      var cable = inst.view === 'keyboard' && Midi.ready(), keys = [], feet = [], un = null, me = null, lost = false, down = {}, fol = null, spot = null, foot1 = function (e) { feet.push([e.detail.at, e.detail.down ? 1 : 0]); };
       if (!window.MediaRecorder || !cable && !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
       player.stop(); endWait(); claim(); busy = true; result.innerHTML = ''; mark(null); Music.audio(); host.classList.add('taping'); host.classList.toggle('mute', !cable); showInst([]);
       // the count-in clicks, then the app stays silent so that only the player is heard
@@ -319,7 +329,7 @@
       if (cable) {
         fol = follower(range[0], range[1]); var un1 = Midi.listen(function (e) {
           if (!e.on) { if (down[e.midi]) { down[e.midi][1] = Math.round(e.at - down[e.midi][0]) / 1000; delete down[e.midi]; } return; }
-          keys.push(down[e.midi] = [e.at, .1, e.midi, Math.round(e.vel * 100)]); if (me && me.on && me.from == null) go4(); var fi = fol(e.midi, e.at); if (fi != null) light([fi], true);
+          keys.push(down[e.midi] = [e.at, .1, e.midi, Math.round(e.vel * 100)]); if (me && me.on && me.from == null) go4(); var fi = fol(e.midi, e.at); if (fi != null && spot == null) requestAnimationFrame(function () { var x = spot; spot = null; if (un) light([x], true); }); if (fi != null) spot = fi;
         });
         // the piano went away: nothing more can be heard, so the recording ends here and what was played is graded
         var un2 = Midi.change(function () { if (!lost && !Midi.ready()) { lost = true; if (me && me.on) me.stop(); } });
@@ -458,7 +468,7 @@
     function heard(e) { var x = e.detail, f = x.full; if (x.k !== key || x.h && !hands || o.view || rec || busy || wait || !host.isConnected) return; if (player.playing) { late = e; return; } f.r.hand = x.h; var had = fix; if (!x.w) fix = had && had.a === f.a && had.b === f.b ? had : null; f.r.up = f.up || 0; mark(f.r.state); show(f.r, f.a, f.b, !!x.w, false, true); review(f.r, null); if (locked) lock(false); }
     if (inst.view === 'keyboard') { Real.meet(key, ex, host); addEventListener('realrun', heard); }
     // show the keys of a connected piano on the drawn keyboard
-    var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { var k = instEl.querySelector('.key[data-m="' + e.midi + '"]'); if (k) k.classList.toggle('dn', e.on); }) : function () {};
+    var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { press(e.midi, e.on); }) : function () {};
     var wide0 = innerWidth, onSize = function () { if (!o.big && innerWidth !== wide0) { wide0 = innerWidth; engrave(); } }, eye = null, sizeT = null;
     addEventListener('resize', onSize);
     // inside a lesson the keyboard is drawn before the page has a width: draw it to size once it does

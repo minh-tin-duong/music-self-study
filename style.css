@@ -213,3 +213,6 @@ p, li, dd, .muted { text-wrap:pretty; } h1, h2, h3 { text-wrap:pretty; }
 @media (max-width:340px) { .nobar .tabs .gear2 { display:none; } }
 @media (max-width:389px) { .chip-me span { font-size:14px; max-width:13ch; } .appbar .gear { font-size:14px; } .langsel #lang { width:102px; font-size:13px; padding:4px 0 4px 3px; } }
 @media (max-width:340px) { .appbar { gap:0; padding-inline:6px; } .appbar .btn { padding-inline:5px; } .langsel #lang { width:98px; } }
+/* all 88 keys: a slim strip above the larger keys on a narrow screen; the keyboard is painted on its own, so that a light never waits for the sheet */
+.kbd.full .key.dn .kc { fill:#fff; } .taping .kbd.full .key.dn .kc { fill:#10151c; }
+.kbd.slim { margin:4px auto 3px; pointer-events:none; } .kbd.slim .kw { stroke-width:1.2; } .px .inst { contain:content; } .px.big .inst .kbd { will-change:transform; }

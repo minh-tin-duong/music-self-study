@@ -15,11 +15,17 @@
   function outputs() { var r = []; if (acc && acc.outputs) acc.outputs.forEach(function (o) { if (o.state !== 'disconnected' && !/through|network session|iac driver/i.test(o.name || '')) r.push(o); }); return r; }
   // the piano that was heard last, else the first one
   function port() { var l = outputs(); return l.filter(function (o) { return from && o.name === from.name; })[0] || l[0]; }
+  // how late a pressed key arrives (Bluetooth) and how long until it is on the screen: kept with the playing, to find out why lights lag
+  var lags = [];
+  function lagged(at) {
+    var now = performance.now(), x = [Ble.on() ? Ble.late : now - at, 0]; if (document.hidden) return; lags.push(x); if (lags.length > 400) lags.shift();
+    requestAnimationFrame(function () { var c = new MessageChannel(); c.port1.onmessage = function () { x[1] = performance.now() - now; c.port1.close(); }; c.port2.postMessage(0); });
+  }
   function take(d, at) {
     if (window.Out && Out.deaf() && !((d[0] & 0xe0) === 0x80 && (held[d[1]] || Out.duet(d[1])))) return;                        // the app itself is playing the piano
     if ((d[0] & 0xef) === 0x89) return;                          // channel 10 is the rhythm box, not the keys
     var c = d[0] & 0xf0, on = c === 0x90 && d[2] > 0, off = c === 0x80 || c === 0x90 && !d[2];
-    if (on) { held[d[1]] = 1; sound(d[1], d[2]); dispatchEvent(new Event('midikey')); tell({ on: true, midi: d[1], vel: d[2] / 127, at: at }); }
+    if (on) { held[d[1]] = 1; lagged(at); sound(d[1], d[2]); dispatchEvent(new Event('midikey')); tell({ on: true, midi: d[1], vel: d[2] / 127, at: at }); }
     else if (off) { delete held[d[1]]; release(d[1]); tell({ on: false, midi: d[1], at: at }); }
     else if (c === 0xb0 && d[1] === 64) { if (pedal !== d[2] >= 64) { if (Midi.onpedal) Midi.onpedal(d[2] >= 64, at); dispatchEvent(new CustomEvent('pianopedal', { detail: { down: d[2] >= 64, at: at } })); } pedal = d[2] >= 64; if (!pedal) Object.keys(voices).forEach(function (k) { if (!held[k]) release(k); }); }
   }
@@ -51,7 +57,9 @@
     listen: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; },
     // f() after every change of the connection
     change: function (f) { state.push(f); return function () { state = state.filter(function (x) { return x !== f; }); }; },
-    held: function () { return held; }, clear: drop,
+    held: function () { return held; },
+    // [median, 95 of 100, longest] in ms: on the way, and until painted
+    lag: function () { if (lags.length < 8) return null; function s(i) { var l = lags.map(function (x) { return x[i]; }).sort(function (a, b) { return a - b; }); return [l[l.length >> 1], l[Math.floor(l.length * .95)], l[l.length - 1]].map(Math.round); } return { by: Ble.on() ? 'ble' : 'sys', way: s(0), scr: s(1), out: Music.late() }; }, clear: drop,
     // to the piano: Bluetooth first, as for the keys
     sends: function () { return Ble.on() ? Ble.sends() : outputs().length > 0; },
     send: function (d, at) { if (Ble.on()) return Ble.send(d); var o = port(); if (!o) return false; try { if (at) o.send(d, at); else o.send(d); return true; } catch (e) { return false; } },
@@ -111,7 +119,7 @@
         if (l.length) { box.innerHTML = '<p><b class="ok-ink">✓ ' + esc(l.join(', ')) + '</b></p><p class="mik">' + t('miPress') + '</p><div class="inst"></div><p class="small muted">' + t('miNote') + '</p><div class="row center"><button class="btn primary" data-ok>' + t('micDone') + '</button>' + Midi.offButton('x') + '</div>'; box.querySelector('[data-ok]').onclick = $$('[data-x]').onclick; keys(); }
         else box.innerHTML = '<p>' + (Midi.freed ? '<b>' + t('miFree') + '</b>' + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) : say || (Ble.can || Midi.usb ? t('miStart') : t('miNo'))) + '</p>';
       }
-      function keys() { var b = box.querySelector('.inst'); if (b) b.innerHTML = Music.keyboard(Object.keys(held).map(function (m) { return { midi: +m, label: '', cls: 'R' }; }), [36, 84], b.clientWidth, 90); }
+      function keys() { var b = box.querySelector('.inst'); if (!b) return; if (!b.firstChild) b.innerHTML = Music.piano([48, 83], b.clientWidth || 300, 100); Music.lamps(b, Object.keys(held).map(function (m) { return { midi: +m, label: '', cls: 'R' }; })); }
       function tell2(x) { say = '<b>' + x + '</b>'; draw(); }
       // nothing in the browser's list: nearly always a phone still holds the piano, so that comes first
       function lostList(x) {

@@ -80,7 +80,7 @@
         var m = ps[id], mine = l.filter(function (x) { return x.rid === id && x.done; })[0]; function ok(up) { m.up = up; m.t = Date.now(); dirty = true; Store.progress(true); }
         if (!m.del && m.at < old) { m.del = true; delete m.runs; m.t = Date.now(); dirty = true; }
         if (m.del && m.up) jobs.push(function () { return call(at(kpath(who, id))).then(function (f) { return call(at(kpath(who, id)), { method: 'DELETE', body: { message: 'remove', sha: f.sha } }); }).catch(function (e) { if (!e.gone) throw e; }).then(function () { ok(0); }); });
-        else if (!m.del && !m.up && mine) jobs.push(function () { return call(at(kpath(who, id)), { method: 'PUT', slow: 1, body: { message: 'keys', content: b64(new TextEncoder().encode(JSON.stringify({ v: 1, at: mine.at, n: mine.n, p: mine.p }))) } }).catch(function (e) { if (!e.clash) throw e; }).then(function () { ok(1); }); });
+        else if (!m.del && !m.up && mine) jobs.push(function () { return call(at(kpath(who, id)), { method: 'PUT', slow: 1, body: { message: 'keys', content: b64(new TextEncoder().encode(JSON.stringify({ v: 1, at: mine.at, n: mine.n, p: mine.p, l: mine.l }))) } }).catch(function (e) { if (!e.clash) throw e; }).then(function () { ok(1); }); });
       });
     });
   }

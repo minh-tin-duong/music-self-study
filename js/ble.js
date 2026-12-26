@@ -17,11 +17,11 @@
     }
     return out;
   }
-  // the piano's own clock (13 bits of ms) evens out the uneven delivery of Bluetooth; never more than 60 ms before arrival
+  // the piano's own clock (13 bits of ms) evens out the uneven delivery of Bluetooth; never more than 250 ms before arrival
   function clock(ts, now) {
     if (off0 === null || now - last > 4000) { off0 = now - ts; } last = now;
     var at = ts + off0, d; while (at < now - 4096) { at += 8192; off0 += 8192; } while (at > now + 4096) { at -= 8192; off0 -= 8192; }
-    d = at - now; if (d > 0) { off0 -= d; at = now; } else if (d < -60) { off0 += -60 - d; at = now - 60; } else off0 += .02; return at;
+    d = at - now; Ble.late = Math.max(0, -d); if (d > 0) { off0 -= d; at = now; } else if (d < -250) { off0 += -250 - d; at = now - 250; } else off0 += .02; return at;
   }
   function data(e) { var v = e.target.value, now = performance.now(); parse(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), now).forEach(function (m) { Ble.onmidi(m[0], m[1]); }); }
   // to the piano: up to four messages in one packet of at most 20 bytes, one packet after the other
@@ -49,7 +49,7 @@
   // a piano talks to one place at a time: when another tab of the app wants it, this one lets go
   var tabs = window.BroadcastChannel ? new BroadcastChannel('music-piano') : null; if (tabs) tabs.onmessage = function () { if (dev) Ble.close(); };
   var Ble = window.Ble = {
-    can: !!(navigator.bluetooth && navigator.bluetooth.requestDevice), parse: parse, onmidi: function () {}, onchange: function () {},
+    can: !!(navigator.bluetooth && navigator.bluetooth.requestDevice), parse: parse, onmidi: function () {}, onchange: function () {}, late: 0,                 // late: how much longer than the quickest one the last packet was on its way, in ms
     name: function () { return on && dev ? dev.name || 'Bluetooth' : ''; }, on: function () { return on; }, sends: function () { return !!(on && chr && chr.properties && (chr.properties.writeWithoutResponse || chr.properties.write)); }, send: function (d) { if (!on || !chr) return false; queue.push(d); write(); return true; }, drain: function () { queue = []; }, idle: function () { return !queue.length && !writing; }, known: known, since: function () { return gone; }, waiting: function () { return !!dev && !on && wait > 0; },
     connect: function (all) {
       if (tabs) tabs.postMessage('free');

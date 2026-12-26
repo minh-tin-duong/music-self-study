@@ -200,6 +200,21 @@
   // width: how wide it will be drawn, in pixels; a narrow keyboard gets longer keys, so that it can be read and touched
   // the drawn keyboard. With a width (the room there is) and a height (the most it may take) the keys keep the shape of real piano keys:
   // only the part of the piano that the piece needs, in the middle, and smaller when that part does not fit. A name on every white key
+  // the keys that sound now, on a keyboard that is already drawn: only what changed is touched, so all 88 keys cost no more than a few
+  function lamps(el, dots) {
+    var by = {}; dots.forEach(function (d) { by[d.midi] = d; });
+    el.querySelectorAll('.key').forEach(function (g) {
+      var d = by[g.dataset.m], r = g.firstChild, c = r.classList[0] + (d ? ' on ' + (d.cls || '') : ''), was = g.querySelector('.kd'), k = g.querySelector('.kc'), l = d && d.label || '', cy = +g.dataset.c;
+      if (r.getAttribute('class') !== c) { r.setAttribute('class', c); if (k) k.classList.toggle('lit', !!d); } if ((was ? was.textContent + was.classList[1] : '') === (l ? l + (d.cls || '') : '')) return;
+      if (was) was.remove(); if (!l || !cy) return; var cx = +r.getAttribute('x') + r.getAttribute('width') / 2, z = +g.parentNode.dataset.z || 1; g.insertAdjacentHTML('beforeend', '<g class="kd ' + (d.cls || '') + '"' + (z > 1 ? ' transform="translate(' + cx + ' ' + cy + ') scale(' + z + ') translate(' + -cx + ' ' + -cy + ')"' : '') + '><circle cx="' + cx + '" cy="' + cy + '" r="8.5"/>' + text(cx, cy + 4.5, l, '') + '</g>');
+    });
+  }
+  // the whole piano, A0 to C8. Where 88 keys would be too narrow to read (a phone held upright), all of them stand in a slim strip
+  // above the larger keys of this piece, so that every key that is pressed still lights up
+  function piano(range, width, height) {
+    if (width / 52 >= 12.5) return keyboard([], [21, 108], width, height);
+    return keyboard([], [21, 108], width, 0) + keyboard([], range, width, height);
+  }
   function keyboard(dots, range, width, height) {
     var lo = Math.min(range[0], range[1] - 12), hi = Math.max(range[1], range[0] + 12), m, x = 0, w = '', b = '';
     while (BLACK[lo % 12]) lo--; while (BLACK[hi % 12]) hi++;
@@ -207,16 +222,16 @@
     // it begins at a C or an F and ends at an E or a B, where the groups of black keys begin and end
     if (width) { while (lo > 21 && lo % 12 !== 0 && lo % 12 !== 5) lo--; while (hi < 108 && hi % 12 !== 4 && hi % 12 !== 11) hi++; }
     function whites() { var n = 0; for (var k = lo; k <= hi; k++) if (!BLACK[k % 12]) n++; return n; }
-    var n = whites(), kw = width ? Math.min(height / 5.4, width / n) : 24, px = width ? kw / 24 : 1, T = width ? Math.max(Math.min(84, height), Math.min(height, kw * 6.6)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8;
+    var n = whites(), slim = width && !height, kw = slim ? width / n : width ? Math.min(height / 5.4, width / n) : 24, px = width ? kw / 24 : 1, T = slim ? 110 : width ? Math.max(Math.min(84, height), Math.min(height, kw * 6.6)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8;
     var by = {}; dots.forEach(function (d) { by[d.midi] = d; });
     for (m = lo; m <= hi; m++) {
       var d = by[m], blk = BLACK[m % 12], cx = blk ? x - 7.5 : x, wd = blk ? 15 : 24, cl = (blk ? 'kb' : 'kw') + (d ? ' on ' + (d.cls || '') : ''), ht = blk ? KH : T, name = 'C D EF G A B'[m % 12];
-      var r = '<g class="key" data-m="' + m + '"><rect class="' + cl + '" x="' + cx + '" y="1" width="' + wd + '" height="' + ht + '" rx="2"/>', low = T - f * .55;
-      if (d && d.label) r += '<g class="kd ' + (d.cls || '') + '"><circle cx="' + (cx + wd / 2) + '" cy="' + (blk || !width ? ht - 14 : low - f * 1.1 - 10) + '" r="8.5"/>' + text(cx + wd / 2, (blk || !width ? ht - 14 : low - f * 1.1 - 10) + 4.5, d.label, '') + '</g>';
-      if (width ? !blk && (24 * px > 13 || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + (cx + wd / 2) + '" y="' + low + '" style="font-size:' + f.toFixed(1) + 'px">' + name + (name === 'C' && (!width || 24 * px > 17) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
+      var r = '<g class="key" data-m="' + m + '"><rect class="' + cl + '" x="' + cx + '" y="1" width="' + wd + '" height="' + ht + '" rx="2"/>', low = T - f * .55, cy = slim ? 0 : blk || !width ? ht - 14 : low - f * 1.1 - 10; r = r.replace('<g ', '<g data-c="' + cy.toFixed(1) + '" ');
+      if (d && d.label) r += '<g class="kd ' + (d.cls || '') + '"><circle cx="' + (cx + wd / 2) + '" cy="' + cy + '" r="8.5"/>' + text(cx + wd / 2, cy + 4.5, d.label, '') + '</g>';
+      if (slim) { /* no names: too small to read */ } else if (width ? !blk && (24 * px > 13 || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + (cx + wd / 2) + '" y="' + low + '" style="font-size:' + f.toFixed(1) + 'px">' + name + (name === 'C' && (!width || 24 * px > 17) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
       r += '</g>'; if (blk) b += r; else { w += r; x += 24; }
     }
-    return '<svg class="kbd' + (width ? ' full' : '') + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + ' style="' + (width ? 'width:' + Math.floor(n * kw) + 'px' : 'max-width:' + Math.max(460, x * 1.7) + 'px') + '"' + ' role="img" aria-label="Keyboard">' + w + b + '</svg>';
+    return '<svg class="kbd' + (width ? ' full' : '') + (slim ? ' slim" aria-hidden="true' : '') + '" data-z="' + (width && px < .9 ? Math.min(1.35, .9 / px).toFixed(2) : 1) + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + ' style="' + (width ? 'width:' + Math.floor(n * kw) + 'px' : 'max-width:' + Math.max(460, x * 1.7) + 'px') + '"' + ' role="img" aria-label="Keyboard">' + w + b + '</svg>';
   }
 
   // ------------------------------------------------------------------ sound
@@ -375,7 +390,9 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
         tick(); timer = setInterval(tick, 60);
         var paint = function () {
           if (!self.playing) return;
-          var g = now(), rel = g - ci;
+          // the screen needs about 25 ms to show a change, and the notes for a real piano leave a little early: the lights start that much
+          // sooner, and later when the sound itself comes late (Bluetooth headphones)
+          var g = now() + (piano ? .045 : Math.max(-.4, .025 - (ctx.outputLatency || .025))) * run.bpm / 60, rel = g - ci;
           if (rel < 0) cb.count && cb.count(Math.max(1, Math.ceil(-rel / unit - 1e-6)));
           else { var p = (rel + lead) % len, cur = []; evs.forEach(function (o) { if (p >= o.at && p < o.at + Math.max(.2, o.e.dur)) cur.push(o.i); }); cb.at && cb.at(rel < total - ci ? cur : [], segs.filter(function (s) { return p >= s.at - 1e-6; }).pop() || segs[0]); }
           raf = requestAnimationFrame(paint);
@@ -424,5 +441,5 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
     this.stop = function () { self.want = false; self.on = false; micOn = false; clearTimeout(raf); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
   }
 
-  window.Music = { warm: warm, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
+  window.Music = { warm: warm, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, piano: piano, lamps: lamps, late: function () { return ctx ? Math.round((ctx.outputLatency || 0) * 1000) : 0; }, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
 })();
