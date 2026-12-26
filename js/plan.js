@@ -8,7 +8,7 @@
   function links(l) { return '<ul>' + l.map(function (x) { return '<li><a target="_blank" rel="noopener" href="' + esc(x.url) + '">' + esc(L(x.title)) + ' ↗</a></li>'; }).join('') + '</ul>'; }
   function span(a, b, one, two) { return a === b ? t(one, { n: a }) : t(two, { a: a, b: b }); }
   A.pages.plan = function (i) {
-    return Promise.all([A.get('content/' + i.id + '/plan.json'), A.indexOf(i), A.sheets(i)]).then(function (r) {
+    return A.load([A.get('content/' + i.id + '/plan.json'), A.indexOf(i), A.sheets(i)]).then(function (r) {
       var p = r[0], ix = r[1], lib = {}, y = p.yearOne || p; r[2].forEach(function (x) { lib[x.id] = x; });
       var ss = A.sessions(ix), n = A.nextOf(i, ix), done = ss.filter(function (x) { return P.done[A.key(i, x.w, x.s)]; }).length, total = y.weeks.length || y.weeks, now = n ? n.w : ss.length ? ss[ss.length - 1].w + 1 : 1;
       function pieces(l, ids) {

@@ -148,6 +148,31 @@
   }
   window.Takes = store('takes'); window.Sheets = store('sheets'); window.Plays = store('plays');
   Takes.mine = function () { return Takes.all().then(function (l) { return l.filter(function (x) { return !x.who || x.who === S.who; }); }); };
+  // The recording that is being made, saved second by second in a database of its own. When the app is closed or crashes in the middle, the
+  // next start of the app turns it into an ordinary recording.
+  var dr = null, nowRec = false;
+  function draft(mode, fn) {
+    dr = dr || new Promise(function (ok, no) { var r = indexedDB.open('music-draft', 1); r.onupgradeneeded = function () { r.result.createObjectStore('d', { autoIncrement: true }); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; });
+    return dr.then(function (d) { return req(d, 'd', mode, fn); });
+  }
+  window.Draft = {
+    begin: function (meta) { nowRec = true; draft('readwrite', function (s) { s.clear(); return s.put(Object.assign({ beat: Date.now() }, meta), 'meta'); }).catch(function () {}); },
+    add: function (blob, now) { if (nowRec) draft('readwrite', function (s) { s.put(Object.assign({ beat: Date.now() }, now), 'now'); return s.add(blob); }).catch(function () {}); },
+    end: function () { nowRec = false; draft('readwrite', function (s) { return s.clear(); }).catch(function () {}); },
+    // another tab may be recording right now: only what has been silent for ten seconds is taken over
+    rescue: function () {
+      if (nowRec) return Promise.resolve(null); var meta, now, l, keys;
+      return draft('readonly', function (s) { return s.getAllKeys(); }).then(function (k) { keys = k; return k.length ? draft('readonly', function (s) { return s.getAll(); }) : null; }).then(function (all) {
+        // closed in the last moment: the recording was saved, but not yet written down among the learner's recordings
+        if (!all) return Takes.mine().then(function (l) { var x = l.pop(); if (!x || !x.rid || x.score != null || x.none || P.takes[x.rid] || Date.now() - x.at > 864e5) return null; Takes.share(x); return x; });
+        meta = all[keys.indexOf('meta')]; now = all[keys.indexOf('now')]; l = all.filter(function (x, k) { return typeof keys[k] === 'number'; });
+        if (Date.now() - Math.max(meta ? meta.beat : 0, now ? now.beat : 0) < 10000) return new Promise(function (ok) { setTimeout(function () { ok(Draft.rescue()); }, 11000); });
+        Draft.end(); if (!meta || !now || now.from == null || now.secs - now.from < 3 || !l.length) return null;
+        var from = now.keys && now.keys.length ? Math.max(0, now.keys[0][0] - .25) : now.from, x = { rid: Store.rid(), who: live().indexOf(meta.who) >= 0 ? meta.who : S.who, name: meta.name, key: meta.key, title: meta.title, at: meta.at, secs: Math.round(now.secs - from), from: Math.max(0, from - .25), a: meta.a, b: meta.b, blob: new Blob(l, { type: meta.type }) };
+        if (meta.hand) x.hand = meta.hand; if (now.keys) x.keys = now.keys; if (now.p) x.p = now.p; if (S.who === x.who) Takes.share(x); return Takes.add(x).then(function () { return x; });
+      });
+    }
+  };
   // what the family sees of a recording: one per piece and day, the newest replaces the earlier one
   Takes.share = function (x) {
     var day = Store.day(new Date(x.at)); Object.keys(P.takes).forEach(function (id) { var m = P.takes[id]; if (m.sum && m.at < Date.now() - 30 * 864e5) { delete m.sum; m.t = Date.now(); } if (!m.del && m.key === x.key && Store.day(new Date(m.at)) === day) { m.del = true; m.t = Date.now(); } });

@@ -231,3 +231,4 @@ p, li, dd, .muted { text-wrap:pretty; } h1, h2, h3 { text-wrap:pretty; }
 @media (max-width:700px) { .appbar #theme span { display:none; } .tabs a { padding-inline:8px; } }
 @media (max-width:640px) { .tabs a { padding-inline:2px; } .tabs .who, .tabs .gear2 { padding-inline:8px; } .pstat { padding-inline:12px; gap:4px 8px; } .pstat [data-letgo] { margin-left:auto; } }
 .goalq { border:1px solid var(--accent); background:var(--accent-soft); border-radius:10px; padding:10px 14px; margin:12px 0; } .goalq p { margin:0 0 8px; } .goalq p:last-child { margin:8px 0 0; } .gpick { gap:6px; } .incas { margin-top:8px; }
+.note1 { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:21; max-width:min(92vw, 520px); font-weight:600; padding:12px 20px; border-radius:14px; background:var(--ink); color:var(--bg); box-shadow:0 4px 16px #0005; cursor:pointer; text-decoration:none; }

@@ -10,7 +10,20 @@
     if (!on && lock) { lock.release(); lock = null; }
   };
   window.stopSound = function () { if (current) current.stopAll(); };
-  window.isPractising = function (recording) { return !!(current && (recording ? current.taking() : current.busy())); };
+  // what: true, only while recording; 'grade', while a recording is being graded
+  window.isPractising = function (what) { return !!(current && (what === 'grade' ? current.grading() : what ? current.taking() : current.busy())); };
+  // larger letters set on an iPhone or iPad (17 is Apple's normal size): the text of the app follows, up to a quarter larger
+  function letters() {
+    if (!window.CSS || !CSS.supports('font', '-apple-system-body') || !CSS.supports('-webkit-touch-callout', 'none')) return; var e = document.createElement('span'); e.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden'; document.body.appendChild(e);
+    var k = parseFloat(getComputedStyle(e).fontSize) / 17; e.remove(); document.documentElement.style.webkitTextSizeAdjust = k > 1.03 ? Math.round(Math.min(1.25, k) * 100) + '%' : '';
+  }
+  addEventListener('DOMContentLoaded', letters); document.addEventListener('visibilitychange', function () { if (!document.hidden) letters(); });
+  // a short message at the bottom of any page, with a link if there is something to open
+  var note = null, noteT;
+  window.Note = function (html, href) {
+    if (note) note.remove(); clearTimeout(noteT); note = document.createElement(href ? 'a' : 'div'); note.className = 'note1'; note.setAttribute('role', 'status'); if (href) note.href = href; note.innerHTML = html;
+    var me = note, off = function () { if (note === me) note = null; me.remove(); }; me.onclick = off; document.body.appendChild(me); noteT = setTimeout(off, href ? 9000 : 3500);
+  };
 
   window.Practice = function (host, ex, inst, o) {
     o = o || {};
@@ -48,9 +61,9 @@
     host.querySelectorAll('[data-z]').forEach(function (b) { b.onclick = function () { S.sheetSize = Math.max(.5, Math.min(1.8, (S.sheetSize || 1) + +b.dataset.z)); Store.settings(); engrave(); }; });
     function engrave() {
       if (o.big) { lastW = sheet.clientWidth; lastH = sheet.clientHeight; } var w = sheet.clientWidth || 600, zoom = o.big ? Math.max(1.05, Math.min(1.35, w / 640)) : w > 700 ? 1.1 : 1;
-      if (ex.osmd) { var z = (S.sheetSize || 1) * (w < 520 ? o.big ? .78 : .72 : !o.big ? .9 : w < 900 ? 1 : 1.12); XmlScore.draw(ex, sheet, z); if (o.big) snug(z); middle(); band = document.createElement('div'); band.className = 'band'; band.hidden = true; ex.box.appendChild(band); index(); curKey = ''; range_(); mark(marks); if (o.big) rows(); wrongs(); return; }
+      if (ex.osmd) { var z = (S.sheetSize || 1) * (w < 520 ? o.big ? .78 : .72 : !o.big ? .9 : w < 900 ? 1 : 1.12); XmlScore.draw(ex, sheet, z); if (o.big) snug(z); middle(); if (band) band.remove(); band = document.createElement('div'); band.className = 'band'; band.hidden = true; ex.box.appendChild(band); index(); curKey = ''; range_(); mark(marks); if (o.big) rows(); wrongs(); if (litAt != null) light(litAt); return; }
       var put = function (k) { draw = Music.score(ex, w - 2, { staff: staff, names: names, zoom: zoom * k, label: esc(L(ex.title)) }); sheet.innerHTML = draw.html; var s = sheet.querySelectorAll('.sys'); return s.length ? s[s.length - 1].getBoundingClientRect().bottom - s[0].getBoundingClientRect().top : Infinity; }, H = sheet.clientHeight - 24;
-      if (put(1) < H * .72 && o.big && w >= 520) { var big = 1.75; while (big > 1.1 && put(big) > H) big -= .15; if (big <= 1.1) put(1); } middle(); index(); curKey = ''; range_(); mark(marks); if (o.big) rows(); wrongs();
+      if (put(1) < H * .72 && o.big && w >= 520) { var big = 1.75; while (big > 1.1 && put(big) > H) big -= .15; if (big <= 1.1) put(1); } middle(); index(); curKey = ''; range_(); mark(marks); if (o.big) rows(); wrongs(); if (litAt != null) light(litAt);
     }
     // music that leaves much of the page empty stands near its middle, not at the top edge
     function middle() {
@@ -124,7 +137,7 @@
       tails.forEach(function (x) { var i = evAt(x.at), h = state && state.heads && i >= 0 && Math.abs(ex.events[i].start - x.at) < .01 && state.heads[i]; x.g.classList.toggle('g-ok', !!h && x.g.midis.every(function (m) { return h[m] === 'ok'; })); });
     }
     // els: the drawings of each event; tails: the printed ends of ties, with the beat where they stand
-    var els = [], tails = [], band = null;
+    var els = [], tails = [], band = null, litAt = null;
     function index() { els = []; sheet.querySelectorAll('.ev').forEach(function (g) { (els[+g.dataset.i] = els[+g.dataset.i] || []).push(g); }); tails = [].map.call(sheet.querySelectorAll('.tl'), function (g) { return { at: +g.dataset.at, g: g }; }); }
     // what is printed at a beat: the notes that begin there, or the ends of ties if nothing begins
     function drawn(beat) {
@@ -191,7 +204,7 @@
     }
     // the sheet and the keys at one moment of the music: every note that sounds there, also the held ones; null: nothing
     function light(beat, scroll) {
-      var l = beat == null ? [] : Music.soundAt(ex, beat), i = l.length ? evAt(beat) : -1, gs = i >= 0 ? els[i] : null, from = i >= 0 ? ex.events[i].start : -1, on = [];
+      litAt = beat; var l = beat == null ? [] : Music.soundAt(ex, beat), i = l.length ? evAt(beat) : -1, gs = i >= 0 ? els[i] : null, from = i >= 0 ? ex.events[i].start : -1, on = [];
       if (l.length) tails.forEach(function (x) { if (x.at <= beat + 1e-6 && x.at > from + .01) { if (gs === els[i] || x.at > from) { gs = [x.g]; from = x.at; } else gs.push(x.g); } });
       l.forEach(function (x) {
         var at = null; (x.n.on || []).forEach(function (z) { if (z.at <= beat + 1e-6) at = z.at; });
@@ -238,9 +251,9 @@
     }
     this.review = function (take) { take.view = true; grade(take); };
     this.busy = function () { return player.playing || !!wait || !!rec || !!back; };
-    this.taking = function () { return !!rec; };
+    this.taking = function () { return !!rec; }; this.grading = function () { return busy; };
     this.stopAll = function () { player.stop(); endWait(); if (back) back.stop(); if (rec) rec.stop(); };
-    this.destroy = function () { self.stopAll(); unKeys(); removeEventListener('realrun', heard); if (current === self) current = null; removeEventListener('resize', onSize); document.removeEventListener('click', shut); if (eye) eye.disconnect(); clearTimeout(restT); clearTimeout(sizeT); };
+    this.destroy = function () { self.stopAll(); unKeys(); removeEventListener('realrun', heard); if (current === self) current = null; removeEventListener('resize', onSize); document.removeEventListener('click', shut); if (eye) eye.disconnect(); clearTimeout(restT); clearTimeout(sizeT); clearInterval(lateT); };
     this.play = play;
     function claim() { if (back) back.stop(); if (current && current !== self) current.stopAll(); current = self; keepAwake(true); }
     function play() { if (rec || locked) return; if (player.playing) return player.stop(); endWait(); claim(); sheet._l = null; face(playB, 'stop', 'stop'); atPlace(); host.classList.add('going'); player.start(); }
@@ -391,7 +404,7 @@
       if (rec) return rec.stop(); if (busy) return; if (!App.known()) return App.ready(recB.onclick);
       var cable = inst.view === 'keyboard' && Midi.ready(), keys = [], feet = [], un = null, me = null, lost = '', down = {}, fol = null, spot = null, foot1 = function (e) { feet.push([e.detail.at, e.detail.down ? 1 : 0]); };
       if (!window.MediaRecorder || !cable && !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
-      player.stop(); endWait(); claim(); busy = true; result.innerHTML = ''; mark(null); Music.audio(); host.classList.add('taping'); host.classList.toggle('mute', !cable); showInst([]);
+      player.stop(); endWait(); claim(); if (o.big && Math.abs(sheet.clientHeight - lastH) > 40) anew(); busy = true; result.innerHTML = ''; mark(null); Music.audio(); host.classList.add('taping'); host.classList.toggle('mute', !cable); showInst([]);
       // the count-in clicks, then the app stays silent so that only the player is heard
       var was = { sound: opts.sound, click: opts.click, loop: opts.loop, trainer: opts.trainer, from: opts.from, start: opts.start }; if (opts.start != null) { opts.from = Music.barOf(ex, opts.start); opts.start = null; } var range = [opts.from, opts.to];
       // lost: the text that says why the recording ended by itself. iPhone and iPad stop a page that is left, so a recording would go on with a gap
@@ -414,17 +427,18 @@
         var chunks = [], mr = new MediaRecorder(st, { audioBitsPerSecond: 64000 }), limit; me = rec = { t0: performance.now(), from: null, cable: cable, stop: function () { if (mr.state !== 'inactive') { me.end = performance.now(); mr.stop(); } } };
         if (!host.isConnected) { busy = false; if (un) un(); restore(); if (st.end) st.end(); st.getTracks().forEach(function (x) { x.stop(); }); return; }
         busy = false; if (cable || Listen.on()) Real.recording(true);
-        mr.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+        var meta = { who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), a: range[0], b: range[1], hand: hands || undefined, type: mr.mimeType }, inTime = function (l) { return l.map(function (n) { var z = n.slice(); z[0] = Math.round(z[0] - me.t0) / 1000; return z; }); };
+        Draft.begin(meta); mr.ondataavailable = function (e) { if (!e.data.size) return; chunks.push(e.data); if (rec === me) Draft.add(e.data, { secs: (performance.now() - me.t0) / 1000, from: me.from, keys: cable ? inTime(keys) : null, p: feet.length ? inTime(feet) : null }); };
         mr.onstart = function () { me.t0 = performance.now(); me.on = true; if (lost) return me.stop(); if (keys.length) return go4(); opts.sound = 'none'; opts.click = opts.loop = opts.trainer = false; sheet._l = null; player.start(); };
         mr.onstop = function () {
           clearTimeout(limit); clearInterval(me.iv); if (un) un(); [keys, feet].forEach(function (l) { l.forEach(function (n) { n[0] = Math.round(n[0] - me.t0) / 1000; }); }); if (cable && keys.length) me.from = Math.max(0, keys[0][0] - .25); var secs = ((me.end || performance.now()) - me.t0) / 1000;
           rec = null; light(null); Real.recording(false); player.stop(); restore(); if (st.end) st.end(); st.getTracks().forEach(function (x) { x.stop(); }); Music.setMic(false);
           face(recB, 'rec', 'recGrade', 'recS'); recB.classList.remove('danger'); playB.disabled = ownB.disabled = locked; if (pianoB) pianoB.disabled = locked; status.textContent = ''; keepAwake(false);
           if (lost) { status.textContent = t(lost); host.addEventListener('pointerdown', function seen1() { host.removeEventListener('pointerdown', seen1); if (status.textContent === t(lost)) { status.textContent = ''; swipe = Date.now(); } }); }
-          if (me.from == null || secs - me.from < 1 || !chunks.length) { if (!lost) status.textContent = t('recShort'); return; }
+          if (me.from == null || secs - me.from < 1 || !chunks.length) { Draft.end(); if (!lost) status.textContent = t('recShort'); return; }
           var take = { rid: Store.rid(), who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) }; if (hands) take.hand = hands; if (cable) { take.keys = keys; if (feet.length) take.p = feet; }
           Day.recorded(key); Takes.share(take);
-          Takes.add(take).then(function (id) { take.id = id; }).catch(function () {}).then(function () { takes(); grade(take); });
+          Takes.add(take).then(function (id) { take.id = id; Draft.end(); }).catch(function () {}).then(function () { takes(); grade(take); });
         };
         mr.start(1000); limit = setTimeout(me.stop, 12 * 60000); face(recB, 'stop', 'recStop', 'stop'); recB.classList.add('danger'); playB.disabled = ownB.disabled = true; if (pianoB) pianoB.disabled = true;
       }).catch(function (e) { busy = false; rec = null; if (un) un(); restore(); Music.setMic(false); keepAwake(false); status.textContent = t('micErr'); MicPick.open(e); });
@@ -446,7 +460,7 @@
             take.score = r.score; take.v = Grade.V; r.exact = !!take.keys; var mt = P.takes[take.rid]; if (mt) { mt.score = r.score; mt.a = a; mt.b = b; mt.sum = Coach.facts(r, ex, a, b, whole); mt.v = Grade.V; mt.t = Date.now(); Store.progress(true); Sync.changed(true); } if (take.id) Takes.put(take).then(takes).catch(function () {});
             if (whole) { var g = Grade.book(P.grades[key]); r.up = g.best && r.score > g.best ? r.score - g.best : 0; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; if (ex.own) g.name = L(ex.title); g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
           }
-          if (!here) return; r.exact = !!take.keys; mark(r.state); lastT = take.view ? null : take; show(r, a, b, whole, fresh); review(r, take, a, b); if (hear1) listen();
+          if (!here) { if (fresh) Note('✓ ' + t('recKept', { n: r.score }), '#/' + key.replace('/', '/play/')); return; } r.exact = !!take.keys; mark(r.state); lastT = take.view ? null : take; show(r, a, b, whole, fresh); review(r, take, a, b); if (hear1) listen();
         }).catch(function (e) { console.warn(e); busy = false; if (host.isConnected) result.innerHTML = '<div class="grade"><p>' + t(navigator.onLine ? 'gradeErr' : 'gradeOff') + '</p></div>'; });
     }
     // ---- the sheet follows the learner: after each key, the place in the music that explains the latest keys best. Wrong notes, pauses,
@@ -577,7 +591,7 @@
     if (inst.view === 'keyboard') { Real.meet(key, ex, host); addEventListener('realrun', heard); }
     // show the keys of a connected piano on the drawn keyboard
     var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { press(e.midi, e.on); }) : function () {};
-    var wide0 = innerWidth, onSize = function () { if (!o.big && innerWidth !== wide0) { wide0 = innerWidth; engrave(); } }, eye = null, sizeT = null;
+    var wide0 = innerWidth, onSize = function () { if (!o.big && innerWidth !== wide0) { wide0 = innerWidth; engrave(); } }, eye = null, sizeT = null, lateT = null;
     addEventListener('resize', onSize);
     // inside a lesson the keyboard is drawn before the page has a width: draw it to size once it does
     if (!o.big && inst.view === 'keyboard' && window.ResizeObserver) { eye = new ResizeObserver(function () { if (instEl.clientWidth && instEl.clientWidth !== lastK && !player.playing) showInst([]); }); eye.observe(instEl); }
@@ -585,7 +599,7 @@
       host.classList.toggle('nokbd', S.kbd === false); var dt = document.getElementById('dt'); if (dt) dt.innerHTML = '<b>' + esc(L(ex.title)) + '</b>' + (o.by ? '<small>' + esc(o.by) + '</small>' : '');
       // the deck fills the screen below the bar; turning the device or opening a panel sets the music again
       var bar = document.querySelector('.deckbar'), fit = function () { document.documentElement.style.setProperty('--deck', (host.getBoundingClientRect().top + scrollY) + 'px'); };
-      if (window.ResizeObserver) { eye = new ResizeObserver(function () { fit(); clearTimeout(sizeT); sizeT = setTimeout(function () { if (!sheet.clientWidth) return; if (instEl.clientWidth !== lastK && !player.playing) showInst([]); if (Math.abs(sheet.clientWidth - lastW) > 4 || Math.abs(sheet.clientHeight - lastH) > 40 && !self.busy()) anew(); else rows(); }, 120); }); eye.observe(sheet); if (bar) eye.observe(bar); } fit();
+      if (window.ResizeObserver) { eye = new ResizeObserver(function () { fit(); clearTimeout(sizeT); sizeT = setTimeout(function () { if (!sheet.clientWidth) return; if (instEl.clientWidth !== lastK && !player.playing) showInst([]); if (Math.abs(sheet.clientWidth - lastW) > 4 || Math.abs(sheet.clientHeight - lastH) > 40 && !self.busy()) anew(); else { rows(); if (Math.abs(sheet.clientHeight - lastH) > 40) { clearInterval(lateT); lateT = setInterval(function () { if (self.busy()) return; clearInterval(lateT); if (host.isConnected && Math.abs(sheet.clientHeight - lastH) > 40) anew(); }, 1000); } } }, 120); }); eye.observe(sheet); if (bar) eye.observe(bar); } fit();
       host.querySelector('[data-down]').onclick = function () { $('.takes').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
       document.addEventListener('click', shut);
     }

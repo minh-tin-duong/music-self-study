@@ -59,7 +59,7 @@
     },
     // one of the learner's own sheets
     play: function (i, id) {
-      return Sheets.get(id).catch(function () {}).then(function (x) {
+      return A.load([Sheets.get(id).catch(function () {})]).then(function (r) { var x = r[0];
         var xml = x && x.type === 'xml';
         A.frame(i, 'pieces', (xml ? '' : '<a class="back" href="' + A.href(i.id, 'pieces') + '">← ' + t('pieces') + '</a>') + (x ? '<div id="stand"></div>' + (x.conv ? '<p class="note small">' + t('ownConv') + '</p>' : '') + '<div class="row ownb"><button class="btn sm ghost" id="rn">' + t('ownName') + '</button><button class="btn sm ghost" id="rm">' + t('ownDel') + '</button></div>' : '<div class="card"><p>' + t('ownGone') + '</p></div>'), xml ? 'stand' : '');
         if (!x) return;

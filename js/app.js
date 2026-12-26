@@ -6,6 +6,8 @@
   var SHOWN = INSTRUMENTS.filter(function (i) { return !i.hidden; });
   var cleanup = [], cache = {}, token = 0;
   function get(url) { return cache[url] || (cache[url] = fetch(url + '?v=' + V).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }).catch(function (e) { delete cache[url]; throw e; })); }
+  // loads for a page: when another page was opened in the meantime, nothing more happens
+  function load(l) { var my = token; return Promise.all(l).then(function (r) { return my === token ? r : new Promise(function () {}); }); }
   function indexOf(i) { return get('content/' + i.id + '/index.json').then(function (x) { i.credits = x.credits; return x; }); }
   function pieces(i) { return get('content/' + i.id + '/exercises.json').then(function (l) { var m = {}; l.forEach(function (e) { m[e.id] = e; if (e.musicxml) e.xml = 'content/' + i.id + '/' + e.musicxml; var lb = e.libraryBars; if (lb) e.where = t('fromBars', { a: lb.from || lb[0], b: lb.to || lb[1] }); }); return m; }); }
   function week(i, n) { return get('content/' + i.id + '/week-' + ('0' + n).slice(-2) + '.json'); }
@@ -54,7 +56,7 @@
   }
   function mount(host, ex, i, o) {
     var dead = false, p; cleanup.push(function () { dead = true; if (p) p.destroy(); }); host.innerHTML = '<p class="muted">' + t('loading') + '</p>';
-    return openEx(ex, i).then(function (e) { if (!dead && host.isConnected) p = new Practice(host, e, i, o); return p; }).catch(function (e) { console.warn(e); host.innerHTML = '<p>' + t('failed') + '</p>'; });
+    return openEx(ex, i).then(function (e) { if (!dead && host.isConnected) p = new Practice(host, e, i, o); return p; }).catch(function (e) { console.warn(e); host.innerHTML = '<div class="card"><p>' + t('exOff') + '</p><button class="btn primary">' + t('tryAg') + '</button></div>'; host.querySelector('button').onclick = function () { mount(host, ex, i, o); }; });
   }
   function sheets(i) { return get('content/sheets/index.json').then(function (l) { return l.filter(function (x) { return x.instrument === i.family; }).map(function (x) { x.xml = 'content/sheets/' + x.file; return x; }); }).catch(function () { return []; }); }
 
@@ -75,7 +77,7 @@
 
   // ------------------------------------------------------------------ pages
   function pHome() {
-    return Promise.all(SHOWN.map(function (i) { return indexOf(i).catch(function () { return { weeks: [], pieces: [] }; }); })).then(function (ixs) {
+    return load(SHOWN.map(function (i) { return indexOf(i).catch(function () { return { weeks: [], pieces: [] }; }); })).then(function (ixs) {
       var me = P.set.course && App.course(P.set.course), goal = Day.goal().min, sec = Day.secs();
       frame(null, '', (me ? '<div class="card today' + (Day.state(Store.day()) === 'full' ? ' full' : '') + '"><h4>' + t('today') + '</h4><h1>' + t(Day.state(Store.day()) === 'full' ? 'dayDone' : 'daily') + '</h1><div class="meter"><i style="width:' + Math.min(100, sec / goal / .6) + '%"></i></div><p class="muted">' + t('minOf', { a: Math.floor(sec / 60), b: goal }) + ' · ' + esc(L(me.name)) + '</p><a class="btn primary lg" href="' + href(me.id) + '">' + t(sec ? 'cont' : 'startS') + '</a></div><h2>' + t('courses') + '</h2>' : '<div class="hero"><h1>' + t('tagline') + '</h1><p class="muted">' + t('hero') + '</p></div><h2>' + t('choose') + '</h2>') + '<div class="grid2">' + SHOWN.map(function (i, k) {
         var ss = sessions(ixs[k]), d = ss.filter(function (x) { return P.done[key(i, x.w, x.s)]; }).length;
@@ -90,7 +92,7 @@
   }
   function due(i) { return Object.keys(P.review).filter(function (k) { return k.indexOf(i.id + '/') === 0 && P.review[k].due <= Store.day(); }).map(function (k) { return k.slice(i.id.length + 1); }); }
   function pInst(i) {
-    return indexOf(i).catch(function (e) { return { weeks: [], pieces: [] }; }).then(function (ix) {
+    return load([indexOf(i).catch(function () { return { weeks: [], pieces: [] }; })]).then(function (r) { var ix = r[0];
       if (!ix.weeks.length) return frame(i, 'learn', '<div class="hero"><h1>' + esc(L(i.name)) + '</h1></div><div class="card"><p>' + t('soonAll') + '</p></div>');
       var n = nextOf(i, ix), ss = sessions(ix), started = ss.some(function (x) { return P.done[key(i, x.w, x.s)]; }), title = {}; ix.pieces.forEach(function (p) { title[p.id] = p; });
       var last = ss.filter(function (x) { return P.done[key(i, x.w, x.s)]; }).pop(), lastEx = last && (last.d.exercises.slice(-1)[0]);
@@ -111,7 +113,7 @@
     });
   }
   function pWeek(i, n) {
-    return week(i, n).then(function (w) {
+    return load([week(i, n)]).then(function (r) { var w = r[0];
       var h = '<a class="back" href="' + href(i.id, 'lessons') + '">← ' + t('learn') + '</a><div class="hero"><h4>' + t('week', { n: n }) + '</h4><h1>' + esc(L(w.title)) + '</h1><p>' + md(w.goal) + '</p></div>';
       if ((w.before || []).length) h += '<div class="card"><h3>' + t('before') + '</h3>' + list(w.before) + '</div>';
       h += '<div class="weeks">' + w.sessions.map(function (s, k) { var d = P.done[key(i, n, k + 1)]; return '<a class="card wkc" href="' + href(i.id, 'week', n, k + 1) + '"><span class="wk">' + t('session', { n: k + 1 }) + ' · ' + t('min', { n: s.minutes }) + (d ? ' <span class="tag ok">✓ ' + t('done') + '</span>' : '') + '</span><b>' + esc(L(s.title)) + '</b><span class="muted small">' + esc(L(s.doneWhen)) + '</span></a>'; }).join('') + '</div>';
@@ -125,7 +127,7 @@
   function clock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
 
   function pSession(i, n, k) {
-    return Promise.all([week(i, n), pieces(i), indexOf(i)]).then(function (r) {
+    return load([week(i, n), pieces(i), indexOf(i)]).then(function (r) {
       var w = r[0], ex = r[1], s = w.sessions[k - 1]; if (!s) return pMissing();
       var used = {}, all = sessions(r[2]), at = all.findIndex(function (x) { return x.w === n && x.s === k; }), nx = all[at + 1], pv = all[at - 1];
       var h = '<a class="back" href="' + href(i.id, 'week', n) + '">← ' + t('week', { n: n }) + '</a><div class="hero"><h4>' + t('session', { n: k }) + ' · ' + t('min', { n: s.minutes }) + '</h4><h1>' + esc(L(s.title)) + '</h1></div>';
@@ -213,7 +215,7 @@
   addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.innerHTML = ''; });
 
   function pPieces(i) {
-    return Promise.all([indexOf(i), sheets(i)]).then(function (r) {
+    return load([indexOf(i), sheets(i)]).then(function (r) {
       var ix = r[0], lib = r[1], by = {}, lv = {}; ix.pieces.forEach(function (p) { (by[p.week] = by[p.week] || []).push(p); });
       lib.forEach(function (p) { (lv[p.level] = lv[p.level] || []).push(p); });
       function best(id) { var g = P.grades[i.id + '/' + id]; return g ? '<span class="tag ok">' + g.best + '/100</span>' : ''; }
@@ -227,7 +229,7 @@
   }
   function pPlay(i, id, fx) {
     if (/^mine-/.test(id)) return App.own.play(i, id);
-    return Promise.all([pieces(i).catch(function () { return {}; }), sheets(i)]).then(function (r) {
+    return load([pieces(i).catch(function () { return {}; }), sheets(i)]).then(function (r) {
       var m = r[0]; r[1].forEach(function (x) { m[x.id] = x; });
       if (!m[id]) return pMissing();
       frame(i, 'pieces', '<div id="stand"></div>', 'stand');
@@ -269,7 +271,7 @@
     $('#mg').onclick = function () { m.toggle(); keepAwake(m.on); this.textContent = m.on ? '■ ' + t('stop') : '▶ ' + t('playBtn'); }; cleanup.push(m.stop); p();
   }
   function pNotes(i) {
-    return Promise.all([pieces(i), indexOf(i)]).then(function (r) {
+    return load([pieces(i), indexOf(i)]).then(function (r) {
       var n = nextOf(i, r[1]), upto = n ? n.w : 99, pool = {}, right = 0, asked = 0, mode = 'inst', cur;
       Object.keys(r[0]).forEach(function (id) { var e = r[0][id]; if (e.events && e.week <= Math.max(2, upto)) Music.normalize(id, e, i).events.forEach(function (ev) { ev.notes.forEach(function (x) { pool[x.string ? x.string + ':' + x.fret : x.midi] = x; }); }); });
       if (i.strings) i.strings.forEach(function (m, k) { var s = i.strings.length - k; pool[s + ':0'] = { string: s, fret: 0, midi: m }; });
@@ -294,7 +296,7 @@
   }
 
   function pProgress(i) {
-    return Promise.all([indexOf(i)]).then(function (r) {
+    return load([indexOf(i)]).then(function (r) {
       var tot = 0, dn = 0; Object.keys(P.log).forEach(function (d) { var x = Day.secs(d); tot += x; if (x >= 30) dn++; });
       var ds = [], mx = 10; for (var k = 13; k >= 0; k--) { var d = Store.addDays(-k), m = mins(Day.secs(d)); mx = Math.max(mx, m); ds.push([d, m]); }
       var done = Object.keys(P.done).filter(function (x) { return x.indexOf(i.id + '/') === 0; }).length;
@@ -320,10 +322,10 @@
       return pMissing();
     };
     try { p = Promise.resolve(run()); } catch (e) { p = Promise.reject(e); }
-    return p.catch(function (e) { console.error(e); if (my === token) frame(i, '', '<div class="card"><p>' + t('failed') + '</p><a class="btn" href="' + (i ? href(i.id) : '#/') + '">' + t('home') + '</a></div>'); }).then(function () { if (my === token) scrollTo(0, keep === true ? y : 0); });
+    return p.catch(function (e) { console.error(e); if (my === token) frame(i, '', '<div class="card"><p>' + t('failed') + '</p><div class="row nomt"><button class="btn primary" id="tryag">' + t('tryAg') + '</button><a class="btn" href="' + (i ? href(i.id) : '#/') + '">' + t('home') + '</a></div></div>'); if (my === token) $('#tryag').onclick = function () { route(); }; }).then(function () { if (my === token) scrollTo(0, keep === true ? y : 0); });
   }
   // what the other page files use
-  window.App = { pages: {}, pieces: pieces, openEx: openEx, frame: frame, indexOf: indexOf, sheets: sheets, nextOf: nextOf, sessions: sessions, key: key, href: href, mount: mount, cleanup: cleanup, shown: SHOWN, get: get, version: V, route: route,
+  window.App = { pages: {}, load: load, pieces: pieces, openEx: openEx, frame: frame, indexOf: indexOf, sheets: sheets, nextOf: nextOf, sessions: sessions, key: key, href: href, mount: mount, cleanup: cleanup, shown: SHOWN, get: get, version: V, route: route,
     course: function (id) { return INSTRUMENTS.filter(function (x) { return x.id === id; })[0] || SHOWN[0]; },
     download: function (blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); },
     // [[course, index, library]] -> function(progress key) -> title
@@ -331,6 +333,7 @@
     namer: function (l) { var m = {}; l.forEach(function (x) { x[1].pieces.concat(x[2]).forEach(function (p) { m[x[0].id + '/' + p.id] = L(p.title); }); }); return function (k) { return m[k] || (P.grades[k] || {}).name || k.split('/').pop(); }; }
   };
   addEventListener('hashchange', route); addEventListener('DOMContentLoaded', route);
+  addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + x.key.replace('/', '/play/')); }).catch(function () {}); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hash === '#sw')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   // a newer release is out: load it as soon as nobody is playing, typing or practising here
   var newer = false, tried = ''; try { tried = sessionStorage.getItem('study.release'); } catch (e) { /* private window */ }

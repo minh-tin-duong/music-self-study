@@ -6,7 +6,8 @@
   var APP = window.MusicNative || null, acc = null, subs = [], held = {}, pedal = false, voices = {}, sink = null, state = [];
   function inputs() { var r = []; if (acc) acc.inputs.forEach(function (i) { if (i.state !== 'disconnected' && !/through|network session|iac driver/i.test(i.name || '')) r.push(i); }); return r; }
   function tell(e) { subs.slice().forEach(function (f) { f(e); }); }
-  function names() { return Ble.on() ? [Ble.name()] : inputs().map(function (i) { return i.name || 'MIDI'; }); }
+  // a piano with two ports appears once
+  function names() { return Ble.on() ? [Ble.name()] : inputs().map(function (i) { return (i.name || 'MIDI').replace(/\s*(?:midi\s*)?(?:port\s*)?#?\d$/i, '').trim() || i.name; }).filter(function (n, k, l) { return l.indexOf(n) === k; }); }
   function drop() { Object.keys(voices).forEach(function (k) { voices[k].stop(); delete voices[k]; }); Object.keys(held).forEach(function (k) { delete held[k]; tell({ on: false, midi: +k, at: performance.now() }); }); pedal = false; }
   // the same piano can arrive twice. Over Bluetooth and through the system: Bluetooth wins. By cable and by a Bluetooth adapter paired
   // in the system: only the one heard first counts, until it is silent for 3 s or gone, so that no key press is counted double

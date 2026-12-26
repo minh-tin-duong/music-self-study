@@ -117,7 +117,7 @@
   });
   // ------------------------------------------------------------------ the page
   function page(i) {
-    return Promise.all([A.indexOf(i), A.sheets(i), A.names()]).then(function (r) {
+    return A.load([A.indexOf(i), A.sheets(i), A.names()]).then(function (r) {
       var ix = r[0], lib = r[1], names = r[2], byId = {}; ix.pieces.concat(lib).forEach(function (p) { byId[p.id] = p; });
       A.frame(i, 'daily', '<div id="dp"></div><div id="fav"></div><div id="rv"></div><div id="gm"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card"><h3>' + t('goalT') + '</h3><p>' + t('goalIs', { a: Day.goal().min, b: Day.goal().days }) + '</p>' + goalPick(i) + '</div></div></div>'); $('#gm').innerHTML = Game.html(i, ix, lib);
       function favs() { var b = $('#fav'); if (b) A.own.mine(i).then(function (l) { b.innerHTML = l.length ? '<div class="card"><h3>' + t('ownT') + '</h3><p class="small muted">' + t('ownFav') + '</p><div data-fav></div></div>' : ''; if (l.length) A.own.picks(b.querySelector('[data-fav]'), i); }); }

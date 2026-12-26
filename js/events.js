@@ -14,7 +14,7 @@
       '<ul>' + x.links.map(function (l) { return '<li><a target="_blank" rel="noopener" href="' + esc(l.url) + '">' + esc(L(l.title)) + ' ↗</a></li>'; }).join('') + '</ul><p class="small muted">' + t('evCheck', { d: day(x.checked) }) + '</p></details>';
   }
   A.pages.events = function (i) {
-    return A.get('content/events/' + i.family + '.json').then(function (d) {
+    return A.load([A.get('content/events/' + i.family + '.json')]).then(function (r) { var d = r[0];
       var by = {}; d.events.forEach(function (x) { by[x.id] = x; });
       function draw() {
         var ok = function (id) { return by[id] && (showAll || by[id].entryWithoutTeacher !== 'no'); }, mine = d.events.filter(function (x) { return (P.events[x.id] || {}).on; }), y = scrollY;
