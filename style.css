@@ -162,6 +162,10 @@ span.lg, span.st { white-space:nowrap; } span.st { display:none; } .btn .i { fle
 /* the drawn keyboard across the whole page */
 .inst { text-align:center; } .kbd { margin-inline:auto; } .kbd.full { max-width:100%; } .kbd.full .kw { stroke:#5f6875; } .kbd.full .kc { font-weight:600; fill:#4a5260; } .kbd.full .kc.c { font-weight:700; fill:#23272e; } .kbd.full .kc.mid { fill:#9a4a16; font-weight:800; } .kbd .oc { font-size:.72em; }
 .kbd.full .kw.on.R { fill:#4b9fe3; } .kbd.full .kw.on.L { fill:#f0874f; } .kbd.full .kb.on.R { fill:#1478cc; } .kbd.full .kb.on.L { fill:#e0601f; } .kbd.full .kc.lit { fill:#10151c; font-weight:800; }
+/* a key that is only held: the same color, clearly paler; on the sheet too, with a soft line up to the place that is played now */
+.kw.on.R.h { fill:#eaf4fd; } .kw.on.L.h { fill:#fff0e8; } .kb.on.R.h { fill:#7fb2dc; } .kb.on.L.h { fill:#d79a7e; } .kbd.full .kw.on.R.h { fill:#c9e2f8; } .kbd.full .kw.on.L.h { fill:#fcd6c1; } .kbd.full .kb.on.R.h { fill:#86bbe6; } .kbd.full .kb.on.L.h { fill:#efa884; } .fbdot.h circle { opacity:.45; }
+.osmd .ev.on.h path, .osmd .tl.on.h path { fill:#cf8250; stroke:#cf8250; } .ev.on.h .hit { opacity:.1; } .ev.on.h .ink, .ev.on.h .stem { opacity:.6; }
+.trail { position:absolute; pointer-events:none; border-radius:0 4px 4px 0; mix-blend-mode:multiply; } .trail.L { background:#fbc3a5; } .trail.R { background:#b5d8f6; }
 .ctl .again { min-width:44px; padding-inline:10px; } .ctl .again .st { display:none; } .ctl .again[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
 /* a chosen place on the sheet */
 .sheet { position:relative; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; } .zone, .pin { position:absolute; pointer-events:none; } .zone { background:#9a4a16; opacity:.09; border-radius:8px; } .pin { background:#9a4a16; } .pin::before { content:''; position:absolute; left:0; top:0; border:solid transparent; border-width:7px 0 7px 11px; border-left-color:#9a4a16; } [data-theme=dark] .sheet:not(:has(.osmd)) .zone, [data-theme=dark] .sheet:not(:has(.osmd)) .pin { background:var(--accent); }

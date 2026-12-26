@@ -84,7 +84,7 @@
 
   // ------------------------------------------------------------------ staff + tablature
   var SP = 9, TS = 14, K = SP * 4 / 1000;
-  function glyph(name, x, y, s) { s = s || 1; return '<path class="ink" transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(' + (K * s).toFixed(4) + ' ' + (-K * s).toFixed(4) + ')" d="' + G[name] + '"/>'; }
+  function glyph(name, x, y, s, m) { s = s || 1; return '<path class="ink' + (m ? ' hd" data-m="' + m : '') + '" transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(' + (K * s).toFixed(4) + ' ' + (-K * s).toFixed(4) + ')" d="' + G[name] + '"/>'; }
   function line(x1, y1, x2, y2, c) { return '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" class="' + (c || 'st') + '"/>'; }
   function text(x, y, s, c) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" class="' + c + '">' + s + '</text>'; }
 
@@ -156,7 +156,7 @@
         staves.forEach(function (S, si) {
           var mine = S.notes(e), groups = {}, yOf = function (st) { return S.bot - (st - S.base) * SP / 2; };
           if (!mine.length) return;
-          mine.forEach(function (nt) { var sp = spell(nt), d = (poly ? (nt.low ? 'D' : 'U') : 'A') + nt.dur; (groups[d] = groups[d] || []).push(sp); });
+          mine.forEach(function (nt) { var sp = spell(nt); sp.m = nt.midi; var d = (poly ? (nt.low ? 'D' : 'U') : 'A') + nt.dur; (groups[d] = groups[d] || []).push(sp); });
           Object.keys(groups).forEach(function (d) {
             var gs = groups[d].sort(function (a, b) { return a.step - b.step; }), dur = +d.slice(1), base = dur >= 4 ? 4 : dur >= 2 ? 2 : dur >= 1 ? 1 : .5;
             var hd = base === 4 ? 'whole' : base === 2 ? 'half' : 'black', w = (base === 4 ? 422 : 295) * K, x0 = x - w / 2;
@@ -165,7 +165,7 @@
               for (l = S.base - 2; l >= sp.step; l -= 2) g += line(x0 - 4, yOf(l), x0 + w + 4, yOf(l));
               for (l = S.base + 10; l <= sp.step; l += 2) g += line(x0 - 4, yOf(l), x0 + w + 4, yOf(l));
               if ((acc[si][sp.step] || 0) !== sp.acc) { g += glyph(sp.acc > 0 ? 'sharp' : sp.acc < 0 ? 'flat' : 'nat', x0 - 12, yy); acc[si][sp.step] = sp.acc; }
-              g += glyph(hd, x0, yy);
+              g += glyph(hd, x0, yy, 1, sp.m);
               if (dur / base > 1.4) g += '<circle class="ink" cx="' + (x0 + w + 5) + '" cy="' + ((sp.step - S.base) % 2 ? yy : yy - SP / 2) + '" r="1.7"/>';
             });
             if (base < 4) {
