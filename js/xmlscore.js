@@ -5,7 +5,8 @@
   var V = (document.currentScript.src.match(/v=([^&]+)/) || [0, '1'])[1], lib;
   window.loadScript = function (src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src + '?v=' + V; s.onload = ok; s.onerror = function () { s.remove(); no(new Error(src)); }; document.head.appendChild(s); }); };
   function load() { return lib || (lib = loadScript('vendor/osmd/osmd.js').catch(function (e) { lib = null; throw e; })); }
-  // string, fret and finger numbers, by bar, beat and pitch
+  // string, fret and finger numbers, by bar, beat and pitch, and the hand where it is not the one of the staff:
+  // <play><other-play type="hand">left</other-play></play> in a note of the upper staff
   function hints(xml) {
     var doc = new DOMParser().parseFromString(xml, 'application/xml'), out = {}, part = doc.querySelector('part'); if (!part) return out;
     var num = function (el, q, d) { var x = el.querySelector(q); return x ? +x.textContent : d; }, div = 1;
@@ -21,6 +22,7 @@
           var midi = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[p.querySelector('step').textContent] + num(p, 'alter', 0) + 12 * (num(p, 'octave', 4) + 1), h = {}, f = c.querySelector('fingering');
           h.pitch = p.querySelector('step').textContent + (num(p, 'alter', 0) > 0 ? '#' : num(p, 'alter', 0) < 0 ? 'b' : '');
           if (f && /^\d/.test(f.textContent)) h.finger = +f.textContent[0]; if (c.querySelector('technical string')) { h.string = num(c, 'technical string'); h.fret = num(c, 'technical fret', 0); }
+          var hd = c.querySelector('play > other-play[type=hand]'); if (hd) h.hand = hd.textContent.trim() === 'left' ? 'L' : 'R';
           out[b + '|' + st.toFixed(2) + '|' + midi] = h;
         }
         if (!c.querySelector('chord')) { last = at; at += d; }
@@ -99,7 +101,7 @@
                 if (n.ParentStaff && n.ParentStaff.isTab) { tabs.push({ at: at + v.Timestamp.RealValue * 4, midi: n.halfTone + 12, src: n }); return; }
                 var beat = v.Timestamp.RealValue * 4, midi = n.halfTone + 12, dur = n.Length.RealValue * 4, tie = n.NoteTie;
                 if (tie && tie.StartNote !== n && byNote.get(tie.StartNote)) { var r0 = byNote.get(tie.StartNote); r0.dur = at + beat + dur - r0.start; r0.on.push({ at: at + beat, src: n }); byNote.set(n, r0); return; }
-                var h = tech[b + '|' + beat.toFixed(2) + '|' + midi] || {}, r = { start: at + beat, midi: midi, dur: dur, lh: h.finger, pitch: h.pitch || '', rh: '', src: n, on: [], hand: n.ParentStaff && n.ParentStaff.idInMusicSheet > 0 ? 'L' : 'R' };
+                var h = tech[b + '|' + beat.toFixed(2) + '|' + midi] || {}, r = { start: at + beat, midi: midi, dur: dur, lh: h.finger, pitch: h.pitch || '', rh: '', src: n, on: [], hand: h.hand || (n.ParentStaff && n.ParentStaff.idInMusicSheet > 0 ? 'L' : 'R') };
                 if (h.string) { r.string = h.string; r.fret = h.fret; } byNote.set(n, r); recs.push(r);
               });
             }); }); });
@@ -116,7 +118,7 @@
           ev.forEach(function (e) { e.dur = Math.min.apply(null, e.notes.map(function (n) { return n.dur; })); });
           var ts = ms[Math.min(1, ms.length - 1)].ActiveTimeSignature, unit = ts && ts.Denominator >= 8 ? .5 : 1, full = ts ? ts.RealValue * 4 : 4, pick = barAt[1] < full - .01 && ms.length > 1;
           var frets = inst.view === 'fretboard' && recs.every(function (r) { return r.string; });
-          return { id: meta.id, title: meta.title, bpm: meta.bpm || Math.round(o.Sheet.DefaultStartTempoInBpm) || 72, bpb: full, unit: unit, count: full, firstBar: meta.firstBar || (pick ? 0 : 1), no: tech === none ? null : numbers(xml), bars: ms.length, barAt: barAt, peds: peds, marks: tech === none ? [] : Feel.read(xml), skip: way ? way.skip : {}, way: way && way.signs.length ? way : null, events: ev, view: inst.view === 'fretboard' && !frets ? 'none' : inst.view, sound: inst.samples, credit: meta.credit, sight: meta.kind === 'sight-reading', osmd: o, box: box };
+          return { id: meta.id, title: meta.title, bpm: meta.bpm || Math.round(o.Sheet.DefaultStartTempoInBpm) || 72, bpb: full, unit: unit, count: full, firstBar: meta.firstBar || (pick ? 0 : 1), no: tech === none ? null : numbers(xml), bars: ms.length, barAt: barAt, crossed: recs.some(function (r) { return r.hand !== (r.src.ParentStaff && r.src.ParentStaff.idInMusicSheet > 0 ? 'L' : 'R'); }), peds: peds, marks: tech === none ? [] : Feel.read(xml), skip: way ? way.skip : {}, way: way && way.signs.length ? way : null, events: ev, view: inst.view === 'fretboard' && !frets ? 'none' : inst.view, sound: inst.samples, credit: meta.credit, sight: meta.kind === 'sight-reading', osmd: o, box: box };
         });
       });
     },

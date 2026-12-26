@@ -466,7 +466,7 @@
 <note><pitch><step>A</step><alter>1</alter><octave>4</octave></pitch><duration>12</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>
 <direction placement="below"><direction-type><wedge type="stop" number="1"/></direction-type><staff>1</staff></direction>
 <direction placement="below"><direction-type><wedge type="diminuendo" number="1"/></direction-type><staff>1</staff></direction>
-<note><pitch><step>G</step><alter>2</alter><octave>5</octave></pitch><duration>12</duration><voice>1</voice><type>quarter</type><accidental>double-sharp</accidental><staff>1</staff></note>
+<note><pitch><step>G</step><octave>5</octave></pitch><duration>12</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>
 <note><pitch><step>F</step><alter>1</alter><octave>5</octave></pitch><duration>9</duration><voice>1</voice><type>eighth</type><dot/><staff>1</staff><beam number="1">begin</beam></note>
 <direction placement="below"><direction-type><wedge type="stop" number="1"/></direction-type><staff>1</staff></direction>
 <note><pitch><step>E</step><octave>5</octave></pitch><duration>3</duration><voice>1</voice><type>16th</type><staff>1</staff><beam number="1">end</beam><beam number="2">backward hook</beam></note>
@@ -704,12 +704,12 @@
 <note><pitch><step>E</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>half</type><staff>1</staff><notations><slur type="start" number="1"/></notations></note>
 <note><pitch><step>D</step><alter>1</alter><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>half</type><accidental>sharp</accidental><staff>1</staff></note>
 <backup><duration>48</duration></backup>
-<note><pitch><step>E</step><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff></note>
-<note><chord/><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff></note>
-<note><chord/><pitch><step>B</step><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff></note>
-<note><pitch><step>D</step><alter>1</alter><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><accidental>sharp</accidental><stem>up</stem><staff>2</staff></note>
-<note><chord/><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff></note>
-<note><chord/><pitch><step>B</step><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff></note>
+<note><pitch><step>E</step><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff><play><other-play type="hand">right</other-play></play></note>
+<note><chord/><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff><play><other-play type="hand">right</other-play></play></note>
+<note><chord/><pitch><step>B</step><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff><play><other-play type="hand">right</other-play></play></note>
+<note><pitch><step>D</step><alter>1</alter><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><accidental>sharp</accidental><stem>up</stem><staff>2</staff><play><other-play type="hand">right</other-play></play></note>
+<note><chord/><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff><play><other-play type="hand">right</other-play></play></note>
+<note><chord/><pitch><step>B</step><octave>3</octave></pitch><duration>24</duration><voice>5</voice><type>half</type><stem>up</stem><staff>2</staff><play><other-play type="hand">right</other-play></play></note>
 <backup><duration>48</duration></backup>
 <note><pitch><step>B</step><octave>1</octave></pitch><duration>24</duration><voice>6</voice><type>half</type><stem>down</stem><staff>2</staff><notations><slur type="start" number="2"/></notations></note>
 <note><chord/><pitch><step>B</step><octave>2</octave></pitch><duration>24</duration><voice>6</voice><type>half</type><stem>down</stem><staff>2</staff></note>
@@ -720,9 +720,9 @@
 <measure number="25">
 <note><pitch><step>E</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>whole</type><staff>1</staff><notations><slur type="stop" number="1"/><fermata/></notations></note>
 <backup><duration>48</duration></backup>
-<note><pitch><step>E</step><octave>3</octave></pitch><duration>48</duration><voice>5</voice><type>whole</type><staff>2</staff></note>
-<note><chord/><pitch><step>G</step><octave>3</octave></pitch><duration>48</duration><voice>5</voice><type>whole</type><staff>2</staff></note>
-<note><chord/><pitch><step>B</step><octave>3</octave></pitch><duration>48</duration><voice>5</voice><type>whole</type><staff>2</staff></note>
+<note><pitch><step>E</step><octave>3</octave></pitch><duration>48</duration><voice>5</voice><type>whole</type><staff>2</staff><play><other-play type="hand">right</other-play></play></note>
+<note><chord/><pitch><step>G</step><octave>3</octave></pitch><duration>48</duration><voice>5</voice><type>whole</type><staff>2</staff><play><other-play type="hand">right</other-play></play></note>
+<note><chord/><pitch><step>B</step><octave>3</octave></pitch><duration>48</duration><voice>5</voice><type>whole</type><staff>2</staff><play><other-play type="hand">right</other-play></play></note>
 <backup><duration>48</duration></backup>
 <note><pitch><step>E</step><octave>1</octave></pitch><duration>48</duration><voice>6</voice><type>whole</type><staff>2</staff><notations><slur type="stop" number="2"/><fermata/></notations></note>
 <note><chord/><pitch><step>E</step><octave>2</octave></pitch><duration>48</duration><voice>6</voice><type>whole</type><staff>2</staff></note>

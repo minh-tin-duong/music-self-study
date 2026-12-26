@@ -533,6 +533,7 @@
 </measure>
 <measure number="43">
 <note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><staff>1</staff><notations><slur type="stop" number="1"/></notations></note>
+<note><chord/><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
 <note><rest/><duration>2</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
 <note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
 <note><rest/><duration>2</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>

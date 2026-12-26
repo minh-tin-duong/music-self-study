@@ -160,16 +160,16 @@
 </measure>
 <measure number="9">
 <note><rest/><duration>2</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
-<note><pitch><step>F</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><staff>1</staff></note>
-<note><chord/><pitch><step>A</step><alter>-1</alter><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><staff>1</staff></note>
+<note><pitch><step>F</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><staff>1</staff><play><other-play type="hand">left</other-play></play></note>
+<note><chord/><pitch><step>A</step><alter>-1</alter><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><staff>1</staff><play><other-play type="hand">left</other-play></play></note>
 <note><pitch><step>F</step><octave>5</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><stem>up</stem><staff>1</staff></note>
 <note><chord/><pitch><step>A</step><alter>-1</alter><octave>5</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><stem>up</stem><staff>1</staff></note>
 <note><pitch><step>D</step><alter>-1</alter><octave>5</octave></pitch><duration>6</duration><tie type="start"/><voice>1</voice><type>quarter</type><dot/><stem>up</stem><staff>1</staff><notations><tied type="start"/><slur type="stop" number="1"/></notations></note>
 <note><chord/><pitch><step>F</step><octave>5</octave></pitch><duration>6</duration><tie type="start"/><voice>1</voice><type>quarter</type><dot/><stem>up</stem><staff>1</staff><notations><tied type="start"/></notations></note>
 <backup><duration>18</duration></backup>
 <forward><duration>2</duration></forward>
-<note><pitch><step>F</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>eighth</type><stem>down</stem><staff>1</staff></note>
-<note><chord/><pitch><step>A</step><alter>-1</alter><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>eighth</type><stem>down</stem><staff>1</staff></note>
+<note><pitch><step>F</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>eighth</type><stem>down</stem><staff>1</staff><play><other-play type="hand">left</other-play></play></note>
+<note><chord/><pitch><step>A</step><alter>-1</alter><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>eighth</type><stem>down</stem><staff>1</staff><play><other-play type="hand">left</other-play></play></note>
 <forward><duration>14</duration></forward>
 <backup><duration>18</duration></backup>
 <note><pitch><step>D</step><alter>-1</alter><octave>2</octave></pitch><duration>2</duration><voice>5</voice><type>eighth</type><staff>2</staff></note>
@@ -284,7 +284,7 @@
 <note><pitch><step>A</step><alter>-1</alter><octave>4</octave></pitch><duration>3</duration><tie type="stop"/><voice>2</voice><type>eighth</type><time-modification><actual-notes>2</actual-notes><normal-notes>3</normal-notes></time-modification><stem>down</stem><staff>1</staff><beam number="1">begin</beam><notations><tied type="stop"/><tuplet type="start"/></notations></note>
 <note><chord/><pitch><step>A</step><alter>-1</alter><octave>5</octave></pitch><duration>3</duration><tie type="stop"/><voice>2</voice><type>eighth</type><time-modification><actual-notes>2</actual-notes><normal-notes>3</normal-notes></time-modification><stem>down</stem><staff>1</staff><notations><tied type="stop"/></notations></note>
 <note><pitch><step>F</step><octave>4</octave></pitch><duration>3</duration><voice>2</voice><type>eighth</type><time-modification><actual-notes>2</actual-notes><normal-notes>3</normal-notes></time-modification><stem>down</stem><staff>1</staff><beam number="1">end</beam><notations><tuplet type="stop"/></notations></note>
-<note><chord/><pitch><step>F</step><octave>5</octave></pitch><duration>3</duration><voice>2</voice><type>eighth</type><time-modification><actual-notes>2</actual-notes><normal-notes>3</normal-notes></time-modification><stem>down</stem><staff>1</staff></note>
+<note><chord/><pitch><step>F</step><octave>5</octave></pitch><duration>3</duration><tie type="start"/><voice>2</voice><type>eighth</type><time-modification><actual-notes>2</actual-notes><normal-notes>3</normal-notes></time-modification><stem>down</stem><staff>1</staff><notations><tied type="start"/></notations></note>
 <backup><duration>18</duration></backup>
 <note><rest/><duration>2</duration><voice>5</voice><type>eighth</type><staff>2</staff></note>
 <note><pitch><step>F</step><octave>3</octave></pitch><duration>4</duration><voice>5</voice><type>quarter</type><stem>up</stem><staff>2</staff></note>
@@ -302,7 +302,7 @@
 <note><pitch><step>A</step><alter>-1</alter><octave>2</octave></pitch><duration>6</duration><tie type="stop"/><voice>6</voice><type>quarter</type><dot/><stem>down</stem><staff>2</staff><notations><tied type="stop"/></notations></note>
 </measure>
 <measure number="14">
-<note><pitch><step>F</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><stem>up</stem><staff>1</staff><beam number="1">begin</beam></note>
+<note><pitch><step>F</step><octave>5</octave></pitch><duration>2</duration><tie type="stop"/><voice>1</voice><type>eighth</type><stem>up</stem><staff>1</staff><beam number="1">begin</beam><notations><tied type="stop"/></notations></note>
 <note><pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><stem>up</stem><staff>1</staff><beam number="1">continue</beam></note>
 <note><pitch><step>F</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><stem>up</stem><staff>1</staff><beam number="1">end</beam></note>
 <note><pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch><duration>3</duration><voice>1</voice><type>eighth</type><time-modification><actual-notes>2</actual-notes><normal-notes>3</normal-notes></time-modification><stem>up</stem><staff>1</staff><beam number="1">begin</beam><notations><tuplet type="start"/></notations></note>
@@ -1956,16 +1956,16 @@
 </measure>
 <measure number="59">
 <note><rest/><duration>2</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
-<note><pitch><step>F</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><staff>1</staff></note>
-<note><chord/><pitch><step>A</step><alter>-1</alter><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><staff>1</staff></note>
+<note><pitch><step>F</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><staff>1</staff><play><other-play type="hand">left</other-play></play></note>
+<note><chord/><pitch><step>A</step><alter>-1</alter><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><stem>up</stem><staff>1</staff><play><other-play type="hand">left</other-play></play></note>
 <note><pitch><step>F</step><octave>5</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><stem>up</stem><staff>1</staff></note>
 <note><chord/><pitch><step>A</step><alter>-1</alter><octave>5</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><stem>up</stem><staff>1</staff></note>
 <note><pitch><step>D</step><alter>-1</alter><octave>5</octave></pitch><duration>6</duration><tie type="start"/><voice>1</voice><type>quarter</type><dot/><stem>up</stem><staff>1</staff><notations><tied type="start"/><slur type="stop" number="2"/></notations></note>
 <note><chord/><pitch><step>F</step><octave>5</octave></pitch><duration>6</duration><tie type="start"/><voice>1</voice><type>quarter</type><dot/><stem>up</stem><staff>1</staff><notations><tied type="start"/></notations></note>
 <backup><duration>18</duration></backup>
 <forward><duration>2</duration></forward>
-<note><pitch><step>F</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>eighth</type><stem>down</stem><staff>1</staff></note>
-<note><chord/><pitch><step>A</step><alter>-1</alter><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>eighth</type><stem>down</stem><staff>1</staff></note>
+<note><pitch><step>F</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>eighth</type><stem>down</stem><staff>1</staff><play><other-play type="hand">left</other-play></play></note>
+<note><chord/><pitch><step>A</step><alter>-1</alter><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>eighth</type><stem>down</stem><staff>1</staff><play><other-play type="hand">left</other-play></play></note>
 <forward><duration>14</duration></forward>
 <backup><duration>18</duration></backup>
 <forward><duration>6</duration></forward>

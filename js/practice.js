@@ -229,10 +229,26 @@
       if (k === 'hands') { var hs = $('[data-hand]'); hs.value = ''; hs.onchange(); } else if (k === 'end') { pickEnd = true; showPick(); } else if (k === 'loop') { opts.loop = !opts.loop; loopUi(); showPick(); if (player.playing) again(); }
       else if (pickEnd) { pickEnd = false; showPick(); } else { var was = part(); choose(0, ex.bars - 1, null, was ? false : null); if (was) usual(); if (was && player.playing) player.stop(); }
     };
-    // with one hand chosen the other staff steps back, with its beams, slurs and rests; our own sheets do the same note by note
+    // with one hand chosen the other staff steps back, with its beams, slurs and rests; our own sheets do the same note by note,
+    // and so do pieces where one hand also plays on the staff of the other
     function range_() {
-      showPick(); var l = [].slice.call(sheet.querySelectorAll('.osmd-staffline')), n = ex.osmd ? ex.osmd.Sheet.Staves.length : 0, whole = l.length > 0 && n > 1 && l.length % n === 0; if (whole) l.forEach(function (g, k) { g.classList.toggle('dim', !!hands && (k % n ? 'L' : 'R') !== hands); });
+      showPick(); var l = [].slice.call(sheet.querySelectorAll('.osmd-staffline')), n = ex.osmd ? ex.osmd.Sheet.Staves.length : 0, whole = l.length > 0 && n > 1 && l.length % n === 0 && !ex.crossed; if (whole) l.forEach(function (g, k) { g.classList.toggle('dim', !!hands && (k % n ? 'L' : 'R') !== hands); });
       sheet.querySelectorAll('.ev').forEach(function (g) { g.classList.toggle('dim', !whole && other(g, ex.events[+g.dataset.i].notes)); });
+      if (ex.crossed) crossed();
+    }
+    function crossed() {
+      var all = []; ex.events.forEach(function (e) { all = all.concat(e.notes); }); var box = function (e) { return e.getBoundingClientRect(); };
+      tails.forEach(function (x) { x.g.classList.toggle('dim', other(x.g, all.filter(function (n) { return (n.on || []).some(function (o) { return Math.abs(o.at - x.at) < .01; }); }))); });
+      // drawn beside the notes: the short lines before their note, the stems of a beamed group at the heads that they touch, the beam at its stems
+      if (!hands) { sheet.querySelectorAll('.vf-measure > .dim:not(.ev):not(.tl)').forEach(function (e) { e.classList.remove('dim'); }); return; }
+      var touch = function (p, q) { return p.left < q.right + 1 && p.right > q.left - 1 && p.top < q.bottom + 1 && p.bottom > q.top - 1; };
+      function of(e, l) { var q = box(e); l = l.filter(function (x) { return touch(x.q, q); }); var d = l.length > 0 && l.every(function (x) { return x.d; }); e.classList.toggle('dim', d); return { q: q, d: d }; }
+      sheet.querySelectorAll('.vf-measure').forEach(function (m) {
+        var kids = [].slice.call(m.children), is = function (c) { return kids.filter(function (e) { return e.classList.contains(c); }); }, heads = [], stems = is('vf-stem');
+        kids.forEach(function (e, i) { if (!e.classList.contains('vf-ledgers')) return; var n = kids[i + 1]; e.classList.toggle('dim', !!n && n.classList.contains('dim')); });
+        if (!stems.length) return; m.querySelectorAll('.vf-notehead').forEach(function (h) { var g = h.closest('.vf-stavenote'); heads.push({ q: box(h), d: !!g && g.classList.contains('dim') }); });
+        stems = stems.map(function (e) { return of(e, heads); }); is('vf-beam').forEach(function (e) { of(e, stems); });
+      });
     }
     // only one hand is chosen: is this drawing the other hand's?
     function other(g, l) { if (!hands) return false; l = l.filter(function (n) { return !g.midis || g.midis.indexOf(n.midi) >= 0; }); return l.length && l.every(function (n) { return (n.hand === 'L' ? 'L' : 'R') !== hands; }); }
