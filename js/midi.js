@@ -67,13 +67,15 @@
     button: function (cls) { return '<button class="btn ' + (cls || 'sm ghost') + '" data-midi>' + Ic('piano') + ' ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')) + '</button>'; },
     // lets the piano go, so that another device can take it; it stays free until someone presses Connect again
     frees: function () { return Midi.ready() && (!APP || typeof APP.disconnectPiano === 'function'); }, freed: false,
-    offButton: function (cls) { return '<button class="btn ' + (cls || 'sm') + '" data-letgo' + (Midi.frees() ? '' : ' hidden') + '>' + t('miOff1') + '</button>'; },
+    offButton: function (cls) { return '<button class="btn ' + (cls || 'sm') + '" data-letgo' + (Midi.frees() ? '' : ' hidden') + '><span class="tabL">' + t('miOff1') + '</span><span class="tabS">' + t('miOffS') + '</span></button>'; },
     off: function () { if (tabs) tabs.postMessage('off'); letGo(); },
     // a sound stream made from the key presses, for the recorder
-    stream: function () {
-      var ctx = Music.audio(), lo = 21, all = []; for (; lo <= 108; lo++) all.push(Music.ready('piano', lo));
-      // the keys that are not ready after a moment follow by themselves: nobody waits for them
-      return Promise.race([Promise.all(all.map(function (p) { return p.catch(function () {}); })), new Promise(function (ok) { setTimeout(ok, 1500); })]).then(function () {
+    // first: the keys that the piece needs first. The others follow by themselves, and until then the nearest key sounds for them
+    stream: function (first) {
+      var ctx = Music.audio(), rest = []; for (var m = 21; m <= 108; m++) if (first.indexOf(m) < 0) rest.push(m);
+      function get(l) { return Promise.all(l.map(function (m) { return Music.ready('piano', m).catch(function () {}); })); }
+      var now = get(first); now.then(function next() { if (rest.length) return get(rest.splice(0, 6)).then(next); });
+      return Promise.race([now, new Promise(function (ok) { setTimeout(ok, 3000); })]).then(function () {
         sink = ctx.createMediaStreamDestination(); var hum = ctx.createConstantSource(), g = ctx.createGain(); g.gain.value = .00001; hum.connect(g); g.connect(sink); hum.start();
         sink.stream.end = function () { Object.keys(voices).forEach(function (k) { voices[k].stop(); }); voices = {}; hum.stop(); sink = null; }; return sink.stream;
       });
@@ -140,7 +142,8 @@
       }
       state.push(draw); help(); draw(); if (at === 'spk') guide.querySelector('.mispk').scrollIntoView({ block: 'start' });
       un = Midi.listen(function (e) { keys(); var p = box.querySelector('.mik'); if (e.on && p) p.innerHTML = '<b class="ok-ink">✓ ' + t('miKey', { n: esc(noteLabel(Music.nameOf(e.midi).replace('#', '♯'))) }) + '</b> ' + t('miReady'); });
-      if (acc || !Ble.can && Midi.usb && !APP) go();
+      // after Disconnect the piano stays free until Connect is pressed in this panel
+      if (!Midi.freed && S.midi !== false && (acc || !Ble.can && Midi.usb && !APP)) go();
     }
   };
   Ble.onmidi = function (d, at) { if (S.midi !== false) take(d, at); }; Ble.onchange = function () { if (Ble.on()) via('ble'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); };

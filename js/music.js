@@ -236,7 +236,7 @@
   }
 
   // ------------------------------------------------------------------ sound
-  var ctx, off, out, seen = null, micOn = false, bufs = {}, RANGE = { guitar: [38, 84], piano: [33, 96] };
+  var ctx, off, out, seen = null, micOn = false, bufs = {}, have = {}, RANGE = { guitar: [38, 84], piano: [33, 96] };
   function audio() {
     // iPhone and iPad: play even when the side switch is on silent
     try { if (navigator.audioSession) navigator.audioSession.type = micOn || window.Listen && Listen.busy() ? 'play-and-record' : 'playback'; } catch (e) {}
@@ -266,7 +266,7 @@
     if (!bufs[m]) bufs[m] = fetch('samples/' + m + '.mp3').then(function (r) { if (!r.ok) throw new Error('sample ' + m); return r.arrayBuffer(); })
       .then(function (a) { return new Promise(function (ok, no) { (ctx || (off = off || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100))).decodeAudioData(a, ok, no); }); })
       .then(function (b) { var d = b.getChannelData(0), i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; return { b: b, r: 1, at: Math.max(0, i / b.sampleRate - .002), g: set === 'piano' ? even(d, i, b.sampleRate, near) : 1 }; })
-      .catch(function (e) { delete bufs[m]; throw e; });
+      .then(function (s) { have[m] = s; return s; }).catch(function (e) { delete bufs[m]; throw e; });
     return bufs[m];
   }
   // the recorded keys differ in loudness by up to 10 dB: bring them to one smooth line, a little stronger in the bass, which small speakers and ears lose first
@@ -292,9 +292,14 @@
   }
   function hush() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; }
   function playNote(set, m, d) { audio(); return sample(set, m).then(function (s) { pluck(s, ctx.currentTime + .02, d || 2.5); }); }
+  // a key that is still on its way: the nearest one that is here, tuned
+  function near(set, m) {
+    if (!have[set + '/' + Math.max(RANGE[set][0], Math.min(RANGE[set][1], m))]) for (var d = 1; d < 13; d++) { var h = have[set + '/' + (m - d)], k = h ? -d : d; h = h || have[set + '/' + (m + d)]; if (h) return Promise.resolve(Object.assign({}, h, { r: Math.pow(2, -k / 12) })); }
+    return sample(set, m);
+  }
   // one key of a digital piano, sounding into "to" until it is let go
   function voice(set, m, vel, to) {
-    var off = false, src, g; sample(set, m).then(function (s) { if (off) return; src = source(ctx, s); g = ctx.createGain(); g.gain.value = s.g * (.4 + 2.2 * vel * vel); src.connect(g); g.connect(to); src.start(0, s.at); }).catch(function () {});
+    var off = false, src, g; sample(set, m).catch(function () {}); near(set, m).then(function (s) { if (off) return; src = source(ctx, s); g = ctx.createGain(); g.gain.value = s.g * (.4 + 2.2 * vel * vel); src.connect(g); g.connect(to); src.start(0, s.at); }).catch(function () {});
     return { stop: function () { off = true; if (!src) return; var n = ctx.currentTime; g.gain.setTargetAtTime(0, n, .06); try { src.stop(n + .5); } catch (e) {} src = null; } };
   }
   function chime() { audio(); [76, 80, 83].forEach(function (m, i) { sample('piano', m).then(function (s) { pluck(s, ctx.currentTime + .05 + i * .13, 1.2, .8); }); }); }
