@@ -240,7 +240,11 @@
   function hm(x) { return new Date(x).toLocaleTimeString(S.lang === 'vi' ? 'vi' : 'en', { hour: 'numeric', minute: '2-digit' }); }
   // parts with less than a quarter of an hour between them are one sitting
   function sittings(p, d) {
-    var out = []; Object.keys(p.plays || {}).filter(function (id) { var m = p.plays[id]; return !m.del && Store.day(new Date(m.at)) === d; }).sort(function (a, b) { return p.plays[a].at - p.plays[b].at; }).forEach(function (id) { var m = p.plays[id], z = out[out.length - 1]; if (!z || m.at - z.end > 15 * 60000) out.push(z = { id: id, ids: [], at: m.at, secs: 0, runs: [], free: [] }); z.ids.push(id); z.end = m.at + m.len * 1000; z.secs += m.secs; (m.runs || []).forEach(function (r) { z.runs.push({ r: r, id: id }); }); (m.free || []).forEach(function (f) { z.free.push({ f: f, id: id }); }); });
+    var out = []; Object.keys(p.plays || {}).filter(function (id) { var m = p.plays[id]; return !m.del && Store.day(new Date(m.at)) === d; }).sort(function (a, b) { return p.plays[a].at - p.plays[b].at; }).forEach(function (id) { var m = p.plays[id], z = out[out.length - 1]; if (!z || m.at - z.end > 15 * 60000) out.push(z = { id: id, ids: [], at: m.at, secs: 0, runs: [], free: [] }); z.ids.push(id); z.end = m.at + m.len * 1000; z.secs += m.secs; (m.runs || []).forEach(function (r) { z.runs.push({ r: r, id: id }); }); (m.free || []).forEach(function (f) { z.free.push({ f: f, id: id }); });
+      // tries made with the record button were graded there: they belong in this list too
+      Object.keys(p.takes || {}).forEach(function (k) { var x = p.takes[k], s = x.sum, o = Math.round((x.at - m.at) / 1000 - x.secs); if (s && s.x && x.score != null && o > -8 && o < m.len) z.runs.push({ r: { k: x.key, o: Math.max(0, o), d: x.secs, a: s.a, b: s.b, w: s.w, n: x.score, name: x.name }, id: id }); });
+    });
+    out.forEach(function (z) { z.runs.sort(function (x, y) { return p.plays[x.id].at + x.r.o * 1000 - p.plays[y.id].at - y.r.o * 1000; }); });
     return out;
   }
   function mins(s) { return s < 60 ? t('rlUnder') : t('min', { n: Math.round(s / 60) }); }

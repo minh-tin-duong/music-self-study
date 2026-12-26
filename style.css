@@ -182,7 +182,7 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
   .stand { padding-inline:max(8px,env(safe-area-inset-left)); } .px.big .deck { gap:6px; padding-top:6px; } .px.big .sheet { padding:0 4px; }
   .deckbar { gap:2px; } .deckbar .btn.ghost { padding-inline:8px; }
 }
-@media (max-height:500px) { .px.big .inst { display:none; } .deckbar { min-height:44px; } .dt small { display:none; } .px.big .deck { gap:6px; padding-top:6px; min-height:220px; } .px.big .ctl { padding:2px 8px; } .px.big .ctl .btn, .px.big .play { min-height:40px; } .px.big .opts { bottom:56px; max-height:calc(100% - 62px); } }
+@media (max-height:500px) { .px.big.rev:not(.lis):not(.going) .inst, .px.big.lis .ctl { display:none; } .rvbar { padding:3px 8px; } .deckbar { min-height:44px; } .dt small { display:none; } .px.big .deck { gap:6px; padding-top:6px; min-height:220px; } .px.big .ctl { padding:2px 8px; } .px.big .ctl .btn, .px.big .play { min-height:40px; } .px.big .opts { bottom:56px; max-height:calc(100% - 62px); } }
 .pairkey { margin:0 0 12px; } .pairkey svg { display:block; width:100%; max-width:420px; height:auto; }
 button.step-h { min-height:44px; } .evt .tag, .tag.warn { white-space:normal; }
 @media (max-width:980px) { .tabs .clock span { display:none; } .tabs a { padding-inline:10px; } }
@@ -215,4 +215,4 @@ p, li, dd, .muted { text-wrap:pretty; } h1, h2, h3 { text-wrap:pretty; }
 @media (max-width:340px) { .appbar { gap:0; padding-inline:6px; } .appbar .btn { padding-inline:5px; } .langsel #lang { width:98px; } }
 /* all 88 keys: a slim strip above the larger keys on a narrow screen; the keyboard is painted on its own, so that a light never waits for the sheet */
 .kbd.full .key.dn .kc { fill:#fff; } .taping .kbd.full .key.dn .kc { fill:#10151c; }
-.kbd.slim { margin:4px auto 3px; pointer-events:none; } .kbd.slim .kw { stroke-width:1.2; } .px .inst { contain:content; } .px.big .inst .kbd { will-change:transform; }
+.kbd.slim { margin:4px auto 3px; pointer-events:none; } .kbd.slim .kw { stroke-width:1.2; } .kbd.slim > .kc { font-weight:800; paint-order:stroke; stroke:#fff; stroke-linejoin:round; } .px .inst { contain:content; } .px.big .inst .kbd { will-change:transform; }

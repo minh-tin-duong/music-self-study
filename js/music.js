@@ -212,6 +212,7 @@
   // the whole piano, A0 to C8. Where 88 keys would be too narrow to read (a phone held upright), all of them stand in a slim strip
   // above the larger keys of this piece, so that every key that is pressed still lights up
   function piano(range, width, height) {
+    if (!height) return keyboard([], [21, 108], width, 0);
     if (width / 52 >= 12.5) return keyboard([], [21, 108], width, height);
     return keyboard([], [21, 108], width, 0) + keyboard([], range, width, height);
   }
@@ -222,13 +223,13 @@
     // it begins at a C or an F and ends at an E or a B, where the groups of black keys begin and end
     if (width) { while (lo > 21 && lo % 12 !== 0 && lo % 12 !== 5) lo--; while (hi < 108 && hi % 12 !== 4 && hi % 12 !== 11) hi++; }
     function whites() { var n = 0; for (var k = lo; k <= hi; k++) if (!BLACK[k % 12]) n++; return n; }
-    var n = whites(), slim = width && !height, kw = slim ? width / n : width ? Math.min(height / 5.4, width / n) : 24, px = width ? kw / 24 : 1, T = slim ? 118 : width ? Math.max(Math.min(84, height), Math.min(height, kw * 6.6)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8;
+    var n = whites(), slim = width && !height, kw = slim ? width / n : width ? Math.min(height / 5.4, width / n) : 24, px = width ? kw / 24 : 1, T = slim ? Math.min(118, 52 / px) : width ? Math.max(Math.min(84, height), Math.min(height, kw * 6.6)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8;
     var by = {}; dots.forEach(function (d) { by[d.midi] = d; });
     for (m = lo; m <= hi; m++) {
       var d = by[m], blk = BLACK[m % 12], cx = blk ? x - 7.5 : x, wd = blk ? 15 : 24, cl = (blk ? 'kb' : 'kw') + (d ? ' on ' + (d.cls || '') : ''), ht = blk ? KH : T, name = 'C D EF G A B'[m % 12];
       var r = '<g class="key" data-m="' + m + '"><rect class="' + cl + '" x="' + cx + '" y="1" width="' + wd + '" height="' + ht + '" rx="2"/>', low = T - f * .55, cy = slim ? 0 : blk || !width ? ht - 14 : low - f * 1.1 - 10; r = r.replace('<g ', '<g data-c="' + cy.toFixed(1) + '" ');
       if (d && d.label) r += '<g class="kd ' + (d.cls || '') + '"><circle cx="' + (cx + wd / 2) + '" cy="' + cy + '" r="8.5"/>' + text(cx + wd / 2, cy + 4.5, d.label, '') + '</g>';
-      if (slim) { if (name === 'C') cs += '<text class="kc c" x="' + (m === 108 ? cx + 23 : cx + 12) + '" y="112" style="font-size:' + (8 / px).toFixed(1) + 'px' + (m === 108 ? ';text-anchor:end' : '') + '">C' + (m / 12 - 1) + '</text>'; } else if (width ? !blk && (24 * px > 13 || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + (cx + wd / 2) + '" y="' + low + '" style="font-size:' + f.toFixed(1) + 'px">' + name + (name === 'C' && (!width || 24 * px > 17) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
+      if (slim) { if (name === 'C') cs += '<text class="kc c" x="' + (m === 108 ? cx + 23 : cx + 12) + '" y="' + (T - 5) + '" style="stroke-width:' + (2.6 / px).toFixed(1) + 'px;font-size:' + (9 / px).toFixed(1) + 'px' + (m === 108 ? ';text-anchor:end' : '') + '">C' + (m / 12 - 1) + '</text>'; } else if (width ? !blk && (24 * px > 13 || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + (cx + wd / 2) + '" y="' + low + '" style="font-size:' + f.toFixed(1) + 'px">' + name + (name === 'C' && (!width || 24 * px > 17) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
       r += '</g>'; if (blk) b += r; else { w += r; x += 24; }
     }
     return '<svg class="kbd' + (width ? ' full' : '') + (slim ? ' slim" aria-hidden="true' : '') + '" data-z="' + (width && px < .9 ? Math.min(1.35, .9 / px).toFixed(2) : 1) + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + ' style="' + (width ? 'width:' + Math.floor(n * kw) + 'px' : 'max-width:' + Math.max(460, x * 1.7) + 'px') + '"' + ' role="img" aria-label="Keyboard">' + w + b + cs + '</svg>';

@@ -119,9 +119,18 @@
   function part(r, ex, a, b, few) {
     function f(k) { var x = r.bars[k + ex.firstBar]; return x ? Math.max(0, x.ok) / x.n : null; } var lo = a, hi = b, k, n, s; while (lo < hi && !(f(lo) >= .5)) lo++; while (hi > lo && !(f(hi) >= .5)) hi--;
     function none(x, y) { n = s = 0; for (k = x; k <= y; k++) if (f(k) != null) { n++; s += f(k); } return n >= few && s / n < .15; }
-    if (!none(a, lo - 1)) lo = a; if (!none(hi + 1, b)) hi = b; return lo === a && hi === b || !(f(lo) >= .5 || f(hi) >= .5) ? null : [lo, hi];
+    if (!none(a, lo - 1)) lo = a; if (!none(hi + 1, b)) hi = b;
+    // the last bar was only begun: everything up to one moment is there and nothing after it
+    if (hi < b && hi > lo) { var t0 = -1, first = Infinity, at = function (i) { var e = ex.events[i]; return Music.barOf(ex, e.start) === hi ? e.start : null; }; r.play.forEach(function (x) { if (x.i >= 0 && at(x.i) != null) t0 = Math.max(t0, at(x.i)); }); r.gone.forEach(function (x) { if (at(x.i) != null) first = Math.min(first, at(x.i)); }); if (first < Infinity && first > t0) hi--; } return lo === a && hi === b || !(f(lo) >= .5 || f(hi) >= .5) ? null : [lo, hi];
   }
-  window.Grade = { part: part,
+  // stopped in the middle of a bar: the moment that unfinished bar began. What was played of it is left out, not counted as wrong
+  function tail(r, ex, last, hand) {
+    var bar = function (n) { return n.i >= 0 ? Music.barOf(ex, ex.events[n.i].start) : -1; }, z = -1, k, n = 0; r.play.forEach(function (x, q) { if (bar(x) >= 0 && bar(x) <= last) z = q; });
+    for (k = z + 1; k < r.play.length && bar(r.play[k]) !== last + 1; k++); if (k >= r.play.length) return Infinity;
+    ex.events.forEach(function (e) { if (Music.barOf(ex, e.start) === last + 1) e.notes.forEach(function (x) { if (!hand || (x.hand === 'L' ? 'L' : 'R') === hand) n++; }); });
+    return r.play.length - k > n + 2 ? Infinity : r.play[k].at - .04;
+  }
+  window.Grade = { part: part, tail: tail,
     load: model, hear: hear, compare: compare, wanted: wanted,
     // key presses from a digital piano: [seconds, length, key, strength]; nothing has to be guessed from sound
     keys: function (list, ex, a, b, hand) {

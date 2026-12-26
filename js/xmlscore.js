@@ -107,8 +107,8 @@
     // draw into the page and mark each note's drawing with its event number
     draw: function (ex, host, zoom) {
       var R = ex.osmd.EngravingRules; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; ex.osmd.render();
-      // lines whose notes and beams reach into the next line's height are set a little further apart, once, so that each can be shown alone
-      var close = lines(ex, zoom); if (close > 0 && !ex.apart) { ex.apart = true; R.MinSkyBottomDistBetweenSystems += close / (10 * zoom) + .4; ex.osmd.render(); lines(ex, zoom); }
+      // lines whose notes, beams, fingerings and ending brackets reach into the next line's height are set a little further apart, so that each can be shown alone
+      var close = lines(ex, zoom); for (ex.apart = ex.apart || 0; close > 0 && ex.apart < 3; ex.apart++) { R.MinSkyBottomDistBetweenSystems += close / (10 * zoom) + .4; ex.osmd.render(); close = lines(ex, zoom); }
       ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { try { var g = R.GNote(n.src), el = g && g.getSVGGElement && g.getSVGGElement(); if (el) { el.classList.add('ev'); el.dataset.i = i; (el.midis = el.midis || []).push(n.midi); } } catch (err) { /* a note without a drawing */ } }); });
     }
   };
@@ -116,7 +116,7 @@
   function lines(ex, zoom) {
     var l = ex.lines = [], y0 = ex.box.getBoundingClientRect().top; ex.osmd.GraphicSheet.MusicPages.forEach(function (p) { p.MusicSystems.forEach(function (s) { var b = s.PositionAndShape, y = b.AbsolutePosition.y; l.push([(y + b.BorderTop) * 10 * zoom, (y + b.BorderBottom) * 10 * zoom]); }); });
     var mid = l.map(function (x) { return x.slice(); });
-    ex.box.querySelectorAll('.vf-stavenote,.vf-beam').forEach(function (g) { var b = g.getBoundingClientRect(), a = b.top - y0, z = b.bottom - y0, m = (a + z) / 2, k = 0, d = 1e9; if (!b.height) return; mid.forEach(function (x, i) { var q = Math.max(x[0] - m, m - x[1], 0) + Math.abs((x[0] + x[1]) / 2 - m) / 1e4; if (q < d) { d = q; k = i; } }); l[k][0] = Math.min(l[k][0], a - 2); l[k][1] = Math.max(l[k][1], z + 2); });
+    ex.box.querySelectorAll('.vf-stavenote,.vf-beam,text').forEach(function (g) { var b = g.getBoundingClientRect(), a = b.top - y0, z = b.bottom - y0, m = (a + z) / 2, k = 0, d = 1e9; if (!b.height) return; mid.forEach(function (x, i) { var q = Math.max(x[0] - m, m - x[1], 0) + Math.abs((x[0] + x[1]) / 2 - m) / 1e4; if (q < d) { d = q; k = i; } }); l[k][0] = Math.min(l[k][0], a - (g.nodeName === 'text' ? 9 * zoom : 2)); l[k][1] = Math.max(l[k][1], z + 2); });
     return l.reduce(function (m, x, k) { return k ? Math.max(m, l[k - 1][1] - x[0]) : m; }, 0);
   }
 })();
