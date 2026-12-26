@@ -13,7 +13,7 @@ function walk(o, f) { if (!o || typeof o !== 'object') return; if (typeof o.en =
   Object.keys(TX).forEach(function (k) { if (!ui[k]) say(l, 'js/texts.js', k + ': ' + TX[k][0]); else if (slots(ui[k]) !== slots(TX[k][0])) say(l, 'other {…} than in English', k + ': ' + ui[k]); });
   Object.keys(ui).forEach(function (k) { if (!TX[k]) say(l, 'no longer in js/texts.js', k); });
   walk([window.INSTRUMENTS, window.LEVELS], function (o) { if (!WORDS[l].text[o.en]) say(l, 'js/instruments.js', o.en); });
-  ['guitar', 'piano-intermediate', 'sheets', 'events'].forEach(function (g) {
+  ['guitar', 'piano-intermediate', 'piano', 'sheets', 'events'].forEach(function (g) {
     var D = JSON.parse(fs.readFileSync(path.join(root, 'content/lang', l, g + '.json'), 'utf8')), seen = {};
     json(path.join(root, 'content', g)).forEach(function (p) {
       walk(JSON.parse(fs.readFileSync(p, 'utf8')), function (o) {

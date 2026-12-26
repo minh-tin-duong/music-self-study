@@ -35,6 +35,13 @@
     tab: function () { var s = ''; for (var k = 0; k < 6; k++) { var y = 18 + k * 22; s += '<line class="st" x1="70" x2="330" y1="' + y + '" y2="' + y + '"/>' + T(56, y + 5, k + 1, 'fs en'); } s += T(20, 78, Lang.two(['String', 'Dây']), 'fs mid'); [[120, 1, 0], [190, 2, 1], [260, 3, 2]].forEach(function (q) { s += dot(q[0], 18 + (q[1] - 1) * 22, q[2], 'hl'); }); [['string 1, open', 'dây 1 buông'], ['string 2, fret 1', 'dây 2, phím 1'], ['string 3, fret 2', 'dây 3, phím 2']].map(Lang.two).forEach(function (x, k) { s += T(110 + k * 90, 160, x, 'fs mid'); }); return [340, 172, s]; },
     staff: function () { return null; }
   };
+  // "keys:C4@1,E4@3,G4@5" draws the keyboard with these keys marked by finger number; the hand follows from the order of the fingers
+  function keys(list) {
+    var l = list.split(',').map(function (x) { var m = /^([A-G])([#b]?)(\d)(?:@(\d))?$/.exec(x); return { midi: { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] ? -1 : 0) + 12 * (+m[3] + 1), name: m[1] + m[2], label: m[4] || '•' }; });
+    var left = l.length > 1 ? +l[0].label > +l[l.length - 1].label : l[0].midi < 60, ms = l.map(function (x) { return x.midi; }), hand = t(left ? 'handL' : 'hands'), cap = (l[0].label > 0 ? hand + Lang.mark(': ') : '') + l.map(function (x) { return '<span class="nw">' + noteLabel(x.name) + (x.label > 0 ? ' <b>' + x.label + '</b>' : '') + '</span>'; }).join(', ');
+    l.forEach(function (x) { x.cls = left ? 'L' : 'R'; });
+    return '<figure class="fig keysfig">' + Music.keyboard(l, [Math.min.apply(0, ms), Math.max.apply(0, ms)]) + '<figcaption class="small muted">' + cap + '</figcaption></figure>';
+  }
   // new notes and left-hand shapes are written in the lesson itself, as string/fret or string/fret/finger: "notes:4/0 4/2 4/3" shows each
   // note on the staff and on the neck, "hand:5/3/3 2/1/1 1/0" the fingers of the left hand, and "|" puts two pictures under each other
   function drawn(spec) {
@@ -51,6 +58,7 @@
     }).join('');
   }
   window.figure = function (name) {
+    if (/^keys:/.test(name)) return keys(name.slice(5));
     if (/[:|]/.test(name)) return drawn(name); if (!W[name]) return ''; var w = Lang.two(W[name]), cap = '<figcaption class="small muted">' + w + '</figcaption>';
     if (name === 'staff') return '<figure class="fig"><div class="figrow">' + [[3, 'G', 55], [2, 'B', 59], [1, 'E', 64]].map(function (q) { return '<div>' + Music.staffNote({ string: q[0], fret: 0, midi: q[2] }) + '<b>' + noteLabel(q[1]) + '</b> · ' + t('string', { n: q[0] }) + '</div>'; }).join('') + '</div>' + cap + '</figure>';
     var d = D[name](); return '<figure class="fig"><svg viewBox="0 0 ' + d[0] + ' ' + d[1] + '" style="max-width:' + Math.round(d[0] * 1.15) + 'px" role="img" aria-label="' + w + '">' + d[2] + '</svg>' + cap + '</figure>';

@@ -6,7 +6,7 @@
 window.INSTRUMENTS = [
   { id: 'guitar', family: 'guitar', icon: Ic('guitar'), name: { en: 'Guitar', vi: 'Guitar' }, level: { en: 'Beginner', vi: 'Cơ bản' }, sheets: [1, 3], lesson: 10, goal: { min: 30 }, was: 60, sub: { en: 'Classical guitar from the very first note, in 10-minute lessons', vi: 'Guitar cổ điển từ nốt đầu tiên, mỗi bài học 10 phút' }, view: 'fretboard', samples: 'guitar', strings: [40, 45, 50, 55, 59, 64] },
   { id: 'piano-intermediate', family: 'piano', events: true, icon: Ic('piano'), name: { en: 'Piano', vi: 'Piano' }, level: { en: 'Intermediate', vi: 'Trung cấp' }, sheets: [3, 5], goal: { min: 45 }, sub: { en: 'For players who read sheet music, in 45-minute sessions', vi: 'Cho người đã đọc được bản nhạc, mỗi buổi 45 phút' }, view: 'keyboard', samples: 'piano' },
-  { id: 'piano', family: 'piano', hidden: true, icon: Ic('piano'), name: { en: 'Piano', vi: 'Piano' }, level: { en: 'Beginner', vi: 'Cơ bản' }, sheets: [1, 2], goal: { min: 10 }, sub: { en: 'Piano from the very first note', vi: 'Piano từ nốt đầu tiên' }, view: 'keyboard', samples: 'piano' }
+  { id: 'piano', family: 'piano', icon: Ic('piano'), name: { en: 'Piano', vi: 'Piano' }, level: { en: 'Beginner', vi: 'Cơ bản' }, sheets: [1, 2], goal: { min: 10 }, sub: { en: 'Piano from the very first note', vi: 'Piano từ nốt đầu tiên' }, view: 'keyboard', samples: 'piano' }
 ];
 /* The levels of every instrument, in order. A level is open when a course above that is not hidden has it; the others say "Coming soon".
    Set LEVELS.soon to false to show only the open courses, for example in an app store version, where placeholders are not allowed.

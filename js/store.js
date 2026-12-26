@@ -128,7 +128,7 @@
      Chinese and Spanish have files of their own, read only by those who chose them: js/lang-<zh|es>.js (buttons and messages) and
      content/lang/<zh|es>/<folder of content>.json (lessons), where the English text is the key. A text that is missing there shows in English;
      node tools/check_lang.js lists them. "English|Vietnamese" is the key where one English word has two meanings. */
-  var WORDS = window.WORDS = window.WORDS || {}, OWN = { zh: 1, es: 1 }, HAS = /^content\/(guitar|piano-intermediate|sheets|events)\//, asked = {};
+  var WORDS = window.WORDS = window.WORDS || {}, OWN = { zh: 1, es: 1 }, HAS = /^content\/(guitar|piano-intermediate|piano|sheets|events)\//, asked = {};
   function own() { return OWN[S.lang] && WORDS[S.lang]; }
   window.Lang = {
     all: [['en', 'English'], ['zh', 'Chinese 中文'], ['es', 'Spanish'], ['vi', 'Vietnamese']],
