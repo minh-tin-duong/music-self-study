@@ -238,23 +238,29 @@
   }
   // unless another recording has begun since
   function wipe(n) { return again(function () { return n !== count ? Promise.resolve() : draft('readwrite', function (s) { return s.clear(); }); }, 3).catch(function () {}); }
+  // while a tab records, it holds a lock, which the browser takes back at once when the tab is closed or the app is gone
+  var free = null, LOCK = 'music-recording';
+  function hold() { if (!navigator.locks || free) return; var p = new Promise(function (ok) { free = ok; }); navigator.locks.request(LOCK, { mode: 'shared' }, function () { return p; }).catch(function () {}); }
+  function held() { return navigator.locks.query().then(function (q) { return (q.held || []).some(function (l) { return l.name === LOCK; }); }); }
   window.Draft = {
-    begin: function (meta) { nowRec = true; count++; draft('readwrite', function (s) { s.clear(); return s.put(Object.assign({ beat: Date.now() }, meta), 'meta'); }).catch(function () {}); },
+    begin: function (meta) { nowRec = true; count++; hold(); if (free) meta.lock = 1; draft('readwrite', function (s) { s.clear(); return s.put(Object.assign({ beat: Date.now() }, meta), 'meta'); }).catch(function () {}); },
     add: function (blob, now) { if (nowRec) draft('readwrite', function (s) { s.put(Object.assign({ beat: Date.now() }, now), 'now'); return s.add(blob); }).catch(function () {}); },
-    end: function () { nowRec = false; return wipe(count); },
-    // another tab may be recording right now: only what has been silent for ten seconds is taken over
+    end: function () { nowRec = false; if (free) { free(); free = null; } return wipe(count); },
+    // another tab may be recording right now: only a recording that nobody holds is taken over. Without locks: one that has been silent for ten seconds
     rescue: function () {
       if (nowRec) return Promise.resolve(null); var meta, now, l, keys, n = count;
       return draft('readonly', function (s) { return s.getAllKeys(); }).then(function (k) { keys = k; return k.length ? draft('readonly', function (s) { return s.getAll(); }) : null; }).then(function (all) {
         // closed in the last moment: the recording was saved, but not yet written down among the learner's recordings
         if (!all) return Takes.mine().then(function (l) { var x = l.pop(); if (!x || !x.rid || x.score != null || x.none || P.takes[x.rid] || Date.now() - x.at > 864e5) return null; Takes.share(x); return x; });
         meta = all[keys.indexOf('meta')]; now = all[keys.indexOf('now')]; l = all.filter(function (x, k) { return typeof keys[k] === 'number'; });
-        if (Date.now() - Math.max(meta ? meta.beat : 0, now ? now.beat : 0) < 10000) return new Promise(function (ok) { setTimeout(function () { ok(Draft.rescue()); }, 11000); });
+        var beat = Date.now() - Math.max(meta ? meta.beat : 0, now ? now.beat : 0) < 10000, lock = navigator.locks && meta && meta.lock;
+        return (beat && lock ? held().catch(function () { return beat; }) : Promise.resolve(beat)).then(function (busy) {
+        if (busy) return new Promise(function (ok) { setTimeout(function () { ok(Draft.rescue()); }, lock ? 4000 : 11000); });
         if (!meta || !now || now.from == null || now.secs - now.from < 3 || !l.length || Store.past(live().indexOf(meta.who) >= 0 ? meta.who : S.who, meta.at)) { wipe(n); return null; }
         // already among the recordings: only the copy was left behind
         return Takes.all().then(function (saved) { if (meta.rid && saved.some(function (x) { return x.rid === meta.rid; })) { wipe(n); return null; }
         var from = now.keys && now.keys.length ? Math.max(0, now.keys[0][0] - .25) : now.from, x = { rid: meta.rid || Store.rid(), who: live().indexOf(meta.who) >= 0 ? meta.who : S.who, name: meta.name, key: meta.key, title: meta.title, at: meta.at, secs: Math.round(now.secs - from), from: Math.max(0, from - .25), a: meta.a, b: meta.b, blob: new Blob(l, { type: meta.type }) };
-        if (meta.hand) x.hand = meta.hand; if (now.keys) x.keys = now.keys; if (now.p) x.p = now.p; if (S.who === x.who) Takes.share(x); return Takes.keep(x).then(function () { wipe(n); return x; }); });
+        if (meta.hand) x.hand = meta.hand; if (now.keys) x.keys = now.keys; if (now.p) x.p = now.p; if (S.who === x.who) Takes.share(x); return Takes.keep(x).then(function () { wipe(n); return x; }); }); });
       });
     }
   };

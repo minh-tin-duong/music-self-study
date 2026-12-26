@@ -18,11 +18,19 @@
     var k = parseFloat(getComputedStyle(e).fontSize) / 17; e.remove(); document.documentElement.style.webkitTextSizeAdjust = k > 1.03 ? Math.round(Math.min(1.25, k) * 100) + '%' : '';
   }
   addEventListener('DOMContentLoaded', letters); document.addEventListener('visibilitychange', function () { if (!document.hidden) letters(); });
-  // a short message at the bottom of any page, with a link if there is something to open
-  var note = null, noteT;
-  window.Note = function (html, href) {
-    if (note) note.remove(); clearTimeout(noteT); note = document.createElement(href ? 'a' : 'div'); note.className = 'note1'; note.setAttribute('role', 'status'); if (href) note.href = href; note.innerHTML = html;
-    var me = note, off = function () { if (note === me) note = null; me.remove(); }; me.onclick = function () { off(); if (href && location.hash === href) App.route(); }; document.body.appendChild(me); noteT = setTimeout(off, href ? 9000 : Math.max(1600, Math.min(3500, 55 * me.textContent.length))); // a short word goes again soon
+  // a short message at the bottom of any page, with a link if there is something to open. With "stay" it has buttons to open and to close it,
+  // and waits for one of them; other short messages stand in for it without taking it away
+  var note = null, noteT, kept = null;
+  window.Note = function (html, href, stay) {
+    if (note) note.remove(); clearTimeout(noteT); var me = document.createElement(href && !stay ? 'a' : 'div'); note = me; me.className = 'note1' + (stay ? ' stay' : ''); me.setAttribute('role', 'status'); if (href && !stay) me.href = href; me.innerHTML = html;
+    function off() { if (note === me) note = null; me.remove(); if (!note && kept && kept !== me) document.body.appendChild(note = kept); }
+    function go() { if (href && location.hash === href) App.route(); }
+    document.body.appendChild(me);
+    if (stay) {
+      kept = me; me.insertAdjacentHTML('beforeend', '<span class="row"><a class="btn sm primary" href="' + href + '">' + t('open') + '</a><button class="btn sm">' + t('close') + '</button></span>');
+      me.querySelector('a').onclick = function () { kept = null; off(); go(); }; me.querySelector('button').onclick = function () { kept = null; off(); }; return;
+    }
+    me.onclick = function () { off(); go(); }; noteT = setTimeout(off, href ? 9000 : Math.max(1600, Math.min(3500, 55 * me.textContent.length))); // a short word goes again soon
   };
 
   window.Practice = function (host, ex, inst, o) {
@@ -211,17 +219,19 @@
     // a key of the connected piano, down or up. A very short note stays lit for a moment, else it could fall between two pictures of the screen
     var lit = {};
     function press(m, on) {
-      function set(v) { instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) { k.classList.toggle('dn', v); if (!v) { k.classList.remove('no'); var x = k.querySelector('.kx'); if (x) x.remove(); } }); }
+      function set(v) { instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) { k.classList.toggle('dn', v); if (!v) { k.classList.remove('no'); cross(k, false); } }); }
       var now = performance.now(), rest = (lit[m] || 0) + 110 - now; if (on) { lit[m] = now; return set(true); } if (rest <= 0) return set(false);
       setTimeout(function () { if (!Midi.held()[m]) set(false); }, rest);
     }
-    // "Wait for me": this key is not the one that is waited for. It turns red with a cross, so that the color alone does not have to tell it
-    function wrongKey(m) {
-      instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) {
-        k.classList.add('no'); var r = k.firstChild, y = +k.dataset.c, x = +r.getAttribute('x') + r.getAttribute('width') / 2, z = 5 * (+k.parentNode.dataset.z || 1);
-        if (y && !k.querySelector('.kx')) k.insertAdjacentHTML('beforeend', '<path class="kx" d="M' + (x - z) + ' ' + (y - z) + 'l' + 2 * z + ' ' + 2 * z + 'm0 ' + -2 * z + 'l' + -2 * z + ' ' + 2 * z + '"/>');
-      });
+    // a red key gets a cross, so that the color alone does not have to tell that it is wrong
+    function cross(k, on) {
+      var x = k.querySelector('.kx'); if (!on || x) { if (x && !on) x.remove(); return; }
+      var r = k.firstChild, h = r.getAttribute('height') - 10, y = +k.dataset.c, z = 5 * (+k.parentNode.dataset.z || 1), m = +r.getAttribute('x') + r.getAttribute('width') / 2;
+      if (!y && !instEl.querySelector('.kbd:not(.slim)')) y = r.classList.contains('kb') ? h - 11 : h * .6 + 9; // on a phone held sideways the narrow keys are the only ones
+      if (y) k.insertAdjacentHTML('beforeend', '<path class="kx" d="M' + (m - z) + ' ' + (y - z) + 'l' + 2 * z + ' ' + 2 * z + 'm0 ' + -2 * z + 'l' + -2 * z + ' ' + 2 * z + '"/>');
     }
+    // "Wait for me": this key is not the one that is waited for
+    function wrongKey(m) { instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) { k.classList.add('no'); cross(k, true); }); }
     function showInst(ns) {
       if (ex.view === 'none') return;
       if (inst.view === 'keyboard') {
@@ -659,7 +669,7 @@
         if (!au) while (k < l.length && l[k].at <= at + .03) { Music.playNote(ex.sound, l[k].midi, Math.max(.2, l[k].dur)); k++; }
         l.forEach(function (n) { var s = n.at + off; if (s <= at) { if (n.i >= 0) ev = n.i; if (at < s + Math.max(.14, n.dur)) now[n.midi] = n.st === 'late' || n.st === 'early' ? 'off' : n.st; } });
         z.r.gone.forEach(function (n) { if (n.at + off <= at && at < n.at + off + .45 && !now[n.midi]) now[n.midi] = 'gone'; });
-        var s1 = JSON.stringify(now); if (s1 !== me.k) { me.k = s1; instEl.querySelectorAll('.key').forEach(function (g) { var c = now[g.dataset.m]; if (c) g.dataset.p = c; else delete g.dataset.p; }); }
+        var s1 = JSON.stringify(now); if (s1 !== me.k) { me.k = s1; instEl.querySelectorAll('.key').forEach(function (g) { var c = now[g.dataset.m]; if (c) g.dataset.p = c; else delete g.dataset.p; cross(g, c === 'bad'); }); }
         if (z.sure && ev != null && ev !== onL) { onL = ev; light(ex.events[ev].start, true); } var d = 0; feet.forEach(function (x) { if (x[0] <= at) d = x[1]; }); ped.hidden = !d;
         if (at > last + .8 || au && au.ended) return me.stop(); raf = requestAnimationFrame(paint);
       }
