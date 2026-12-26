@@ -22,7 +22,7 @@
   var note = null, noteT;
   window.Note = function (html, href) {
     if (note) note.remove(); clearTimeout(noteT); note = document.createElement(href ? 'a' : 'div'); note.className = 'note1'; note.setAttribute('role', 'status'); if (href) note.href = href; note.innerHTML = html;
-    var me = note, off = function () { if (note === me) note = null; me.remove(); }; me.onclick = function () { off(); if (href && location.hash === href) App.route(); }; document.body.appendChild(me); noteT = setTimeout(off, href ? 9000 : 3500);
+    var me = note, off = function () { if (note === me) note = null; me.remove(); }; me.onclick = function () { off(); if (href && location.hash === href) App.route(); }; document.body.appendChild(me); noteT = setTimeout(off, href ? 9000 : Math.max(1600, Math.min(3500, 55 * me.textContent.length))); // a short word goes again soon
   };
 
   window.Practice = function (host, ex, inst, o) {

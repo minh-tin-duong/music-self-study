@@ -318,3 +318,6 @@ summary { list-style:none; cursor:pointer; } summary::-webkit-details-marker { d
 /* even space at the end of a card; no single word left alone in the number boxes and beside a checkbox */
 .card > p:last-child, .card > ul:last-child { margin-bottom:0; } .stats .card { text-wrap:balance; } label { text-wrap:pretty; }
 .osmd .onbar text { paint-order:stroke; stroke:#fff; stroke-width:6px; stroke-linejoin:round; }
+.yt > p { margin:0; padding:16px; color:#fff; text-align:center; max-width:42ch; } .yt > p .btn { display:block; margin:12px auto 0; }
+.gin .btn { white-space:nowrap; } .px.big .picked { flex-wrap:wrap; justify-content:center; }
+@media (max-width:640px) { .picked { padding-left:10px; font-size:14px; gap:2px; } .picked .btn { padding-inline:10px; font-size:14px; } .picked b { margin-inline:4px; } .picked [data-pk=hands] ~ [data-pk=loop] { display:none; } }
