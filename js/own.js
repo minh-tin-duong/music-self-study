@@ -104,7 +104,10 @@
     var b = el.querySelector('.recb'), msg = el.querySelector('[role=status]');
     function takes() { Takes.mine().then(function (l) { if (el.isConnected) takeList(el.querySelector('.takes'), l.filter(function (z) { return z.key === key; }).reverse().slice(0, 5), takes); }); } takes();
     var iv = setInterval(function () { if (rec) { var s = Math.round((Date.now() - rec.t0) / 1000); msg.innerHTML = '<span class="reco"><i></i>' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + '</span>'; } }, 500);
-    A.cleanup.push(function () { clearInterval(iv); if (rec) rec.mr.stop(); });
+    // iPhone and iPad stop a page that is left: the recording ends there
+    function left() { if (document.hidden && rec && !rec.end && (window.MusicNative || MicPick.device() === 'ios')) { rec.end = Date.now(); rec.mr.stop(); } }
+    document.addEventListener('visibilitychange', left);
+    A.cleanup.push(function () { clearInterval(iv); document.removeEventListener('visibilitychange', left); if (rec) rec.mr.stop(); });
     b.onclick = function () {
       if (rec) return rec.mr.stop(); if (!window.MediaRecorder || !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
       stopSound(); b.disabled = true; Music.setMic(true);
@@ -112,9 +115,9 @@
         var ch = [], mr = new MediaRecorder(s, { audioBitsPerSecond: 64000 }), t0 = Date.now(), lim = setTimeout(function () { if (mr.state !== 'inactive') mr.stop(); }, 12 * 60000); rec = { mr: mr, t0: t0 }; b.disabled = false; b.textContent = '■ ' + t('recStop'); b.classList.add('danger'); keepAwake(true); if (!Clock.on) Clock.set(true);
         mr.ondataavailable = function (e) { if (e.data.size) ch.push(e.data); };
         mr.onstop = function () {
-          clearTimeout(lim); rec = null; s.getTracks().forEach(function (z) { z.stop(); }); Music.setMic(false); keepAwake(false); Clock.set(false); b.textContent = '● ' + t('ownRec'); b.classList.remove('danger'); var secs = Math.round((Date.now() - t0) / 1000);
+          clearTimeout(lim); var end = rec && rec.end; rec = null; s.getTracks().forEach(function (z) { z.stop(); }); Music.setMic(false); keepAwake(false); Clock.set(false); b.textContent = '● ' + t('ownRec'); b.classList.remove('danger'); var secs = Math.round(((end || Date.now()) - t0) / 1000);
           if (secs < 2 || !ch.length) { msg.textContent = t('recShort'); return; }
-          var take = { rid: Store.rid(), who: S.who, name: name, key: key, title: name, at: Date.now(), secs: secs, from: 0, blob: new Blob(ch, { type: mr.mimeType }) }; msg.textContent = '✓ ' + t('ownKept'); Day.recorded(key); Takes.share(take); Takes.add(take).catch(function () {}).then(takes);
+          var take = { rid: Store.rid(), who: S.who, name: name, key: key, title: name, at: Date.now(), secs: secs, from: 0, blob: new Blob(ch, { type: mr.mimeType }) }; msg.textContent = end ? t('recLeft') : '✓ ' + t('ownKept'); Day.recorded(key); Takes.share(take); Takes.add(take).catch(function () {}).then(takes);
         };
         mr.start();
       }).catch(function (e) { rec = null; b.disabled = false; Music.setMic(false); msg.textContent = t('micErr'); MicPick.open(e); });

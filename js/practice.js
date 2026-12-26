@@ -330,12 +330,16 @@
     function catchUp() { if (o.view) return; Takes.mine().then(function (l) { var x = l.filter(function (z) { return z.key === key; }).pop(); if (x && x.score == null && !x.none && x.from != null && Store.day(new Date(x.at)) === Store.day() && host.isConnected && !busy && !rec && P.takes[x.rid]) grade(x); }).catch(function () {}); }
     recB.onclick = function () {
       if (rec) return rec.stop(); if (busy) return; if (!App.known()) return App.ready(recB.onclick);
-      var cable = inst.view === 'keyboard' && Midi.ready(), keys = [], feet = [], un = null, me = null, lost = false, down = {}, fol = null, spot = null, foot1 = function (e) { feet.push([e.detail.at, e.detail.down ? 1 : 0]); };
+      var cable = inst.view === 'keyboard' && Midi.ready(), keys = [], feet = [], un = null, me = null, lost = '', down = {}, fol = null, spot = null, foot1 = function (e) { feet.push([e.detail.at, e.detail.down ? 1 : 0]); };
       if (!window.MediaRecorder || !cable && !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
       player.stop(); endWait(); claim(); busy = true; result.innerHTML = ''; mark(null); Music.audio(); host.classList.add('taping'); host.classList.toggle('mute', !cable); showInst([]);
       // the count-in clicks, then the app stays silent so that only the player is heard
       var was = { sound: opts.sound, click: opts.click, loop: opts.loop, trainer: opts.trainer, from: opts.from, start: opts.start }; if (opts.start != null) { opts.from = Music.barOf(ex, opts.start); opts.start = null; } var range = [opts.from, opts.to];
-      function restore() { for (var k in was) opts[k] = was[k]; host.classList.remove('taping', 'mute'); }
+      // lost: the text that says why the recording ended by itself. iPhone and iPad stop a page that is left, so a recording would go on with a gap
+      function cut(why) { if (lost) return; lost = why; if (me && me.on) me.stop(); }
+      function left() { if (document.hidden && (window.MusicNative || MicPick.device() === 'ios')) cut('recLeft'); }
+      document.addEventListener('visibilitychange', left);
+      function restore() { document.removeEventListener('visibilitychange', left); for (var k in was) opts[k] = was[k]; host.classList.remove('taping', 'mute'); }
       Grade.load().catch(function () {});
       if (!cable) Music.setMic(true);
       if (cable) {
@@ -344,20 +348,20 @@
           keys.push(down[e.midi] = [e.at, .1, e.midi, Math.round(e.vel * 100)]); if (me && me.on && me.from == null) go4(); var fi = fol(e.midi, e.at); if (fi != null && spot == null) requestAnimationFrame(function () { var x = spot; spot = null; if (un) light([x], true); }); if (fi != null) spot = fi;
         });
         // the piano went away: nothing more can be heard, so the recording ends here and what was played is graded
-        var un2 = Midi.change(function () { if (!lost && !Midi.ready()) { lost = true; if (me && me.on) me.stop(); } });
+        var un2 = Midi.change(function () { if (!Midi.ready()) cut('recLost'); });
         addEventListener('pianopedal', foot1); un = function () { un1(); un2(); removeEventListener('pianopedal', foot1); un = null; }; status.innerHTML = '<span class="count">…</span>';
       }
       (cable ? Midi.stream() : MicPick.stream()).then(function (st) {
-        var chunks = [], mr = new MediaRecorder(st, { audioBitsPerSecond: 64000 }), limit; me = rec = { t0: performance.now(), from: null, cable: cable, stop: function () { if (mr.state !== 'inactive') mr.stop(); } };
-        if (!host.isConnected) { busy = false; if (un) un(); if (st.end) st.end(); st.getTracks().forEach(function (x) { x.stop(); }); return; }
+        var chunks = [], mr = new MediaRecorder(st, { audioBitsPerSecond: 64000 }), limit; me = rec = { t0: performance.now(), from: null, cable: cable, stop: function () { if (mr.state !== 'inactive') { me.end = performance.now(); mr.stop(); } } };
+        if (!host.isConnected) { busy = false; if (un) un(); restore(); if (st.end) st.end(); st.getTracks().forEach(function (x) { x.stop(); }); return; }
         busy = false; if (cable || Listen.on()) Real.recording(true);
         mr.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
         mr.onstart = function () { me.t0 = performance.now(); me.on = true; if (lost) return me.stop(); if (keys.length) return go4(); opts.sound = 'none'; opts.click = opts.loop = opts.trainer = false; sheet._l = null; player.start(); };
         mr.onstop = function () {
-          clearTimeout(limit); clearInterval(me.iv); if (un) un(); [keys, feet].forEach(function (l) { l.forEach(function (n) { n[0] = Math.round(n[0] - me.t0) / 1000; }); }); if (cable && keys.length) me.from = Math.max(0, keys[0][0] - .25); var secs = (performance.now() - me.t0) / 1000;
+          clearTimeout(limit); clearInterval(me.iv); if (un) un(); [keys, feet].forEach(function (l) { l.forEach(function (n) { n[0] = Math.round(n[0] - me.t0) / 1000; }); }); if (cable && keys.length) me.from = Math.max(0, keys[0][0] - .25); var secs = ((me.end || performance.now()) - me.t0) / 1000;
           rec = null; light([]); Real.recording(false); player.stop(); restore(); if (st.end) st.end(); st.getTracks().forEach(function (x) { x.stop(); }); Music.setMic(false);
           face(recB, 'rec', 'recGrade', 'recS'); recB.classList.remove('danger'); playB.disabled = ownB.disabled = locked; if (pianoB) pianoB.disabled = locked; status.textContent = ''; keepAwake(false);
-          if (lost) { status.textContent = t('recLost'); host.addEventListener('pointerdown', function seen1() { host.removeEventListener('pointerdown', seen1); if (status.textContent === t('recLost')) { status.textContent = ''; swipe = Date.now(); } }); }
+          if (lost) { status.textContent = t(lost); host.addEventListener('pointerdown', function seen1() { host.removeEventListener('pointerdown', seen1); if (status.textContent === t(lost)) { status.textContent = ''; swipe = Date.now(); } }); }
           if (me.from == null || secs - me.from < 1 || !chunks.length) { if (!lost) status.textContent = t('recShort'); return; }
           var take = { rid: Store.rid(), who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) }; if (hands) take.hand = hands; if (cable) { take.keys = keys; if (feet.length) take.p = feet; }
           Day.recorded(key); Takes.share(take);
