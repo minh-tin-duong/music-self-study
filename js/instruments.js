@@ -8,3 +8,7 @@ window.INSTRUMENTS = [
   { id: 'piano-intermediate', family: 'piano', events: true, icon: Ic('piano'), name: { en: 'Piano', vi: 'Piano' }, level: { en: 'Intermediate', vi: 'Trung cấp' }, sheets: [3, 5], goal: { min: 45, days: 7 }, sub: { en: 'For players who read sheet music, 45 minutes a day', vi: 'Cho người đã đọc được bản nhạc, mỗi ngày 45 phút' }, view: 'keyboard', samples: 'piano' },
   { id: 'piano', family: 'piano', hidden: true, icon: Ic('piano'), name: { en: 'Piano', vi: 'Piano' }, level: { en: 'Beginner', vi: 'Cơ bản' }, sheets: [1, 2], goal: { min: 10, days: 4 }, sub: { en: 'Piano from the very first note', vi: 'Piano từ nốt đầu tiên' }, view: 'keyboard', samples: 'piano' }
 ];
+/* The levels of every instrument, in order. A level is open when a course above that is not hidden has it; the others say "Coming soon".
+   Set LEVELS.soon to false to show only the open courses, for example in an app store version, where placeholders are not allowed.
+   Our own app can also set window.MUSIC_NO_SOON = true before the page loads. */
+window.LEVELS = { soon: !window.MUSIC_NO_SOON, list: [{ en: 'Beginner', vi: 'Cơ bản' }, { en: 'Intermediate', vi: 'Trung cấp' }, { en: 'Advanced', vi: 'Nâng cao' }, { en: 'Pre-professional', vi: 'Tiền chuyên nghiệp' }, { en: 'Professional', vi: 'Chuyên nghiệp' }] };

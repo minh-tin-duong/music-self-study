@@ -96,11 +96,24 @@
   function pHome() {
     return load(SHOWN.map(function (i) { return indexOf(i).catch(function () { return { weeks: [], pieces: [] }; }); })).then(function (ixs) {
       var me = P.set.course && App.course(P.set.course), goal = Day.goal().min, sec = Day.secs();
-      frame(null, '', (me ? '<div class="card today' + (Day.state(Store.day()) === 'full' ? ' full' : '') + '"><h4>' + t('today') + '</h4><h1>' + t(Day.state(Store.day()) === 'full' ? 'dayDone' : 'daily') + '</h1><div class="meter"><i style="width:' + Math.min(100, sec / goal / .6) + '%"></i></div><p class="muted">' + t('minOf', { a: Math.floor(sec / 60), b: goal }) + ' · ' + esc(L(me.name)) + '</p><a class="btn primary lg" href="' + href(me.id) + '">' + t(sec ? 'cont' : 'startS') + '</a></div><h2>' + t('courses') + '</h2>' : '<div class="hero"><h1>' + t('tagline') + '</h1><p class="muted">' + t('hero') + '</p></div><h2>' + t('choose') + '</h2>') + '<div class="grid2">' + SHOWN.map(function (i, k) {
-        var ss = sessions(ixs[k]), d = ss.filter(function (x) { return P.done[key(i, x.w, x.s)]; }).length;
-        return '<a class="card pick" href="' + href(i.id) + '"><span class="pic">' + i.icon + '</span><span><b>' + esc(L(i.name)) + '</b> <span class="lvl">' + esc(L(i.level)) + '</span><span class="muted">' + esc(L(i.sub)) + '</span>' + (ss.length ? '<span class="small">' + t('sessionsDone', { a: d, b: ss.length }) + '</span>' : '<span class="tag">' + t('soon') + '</span>') + '</span></a>';
-      }).join('') + '</div>');
+      frame(null, '', (me ? '<div class="card today' + (Day.state(Store.day()) === 'full' ? ' full' : '') + '"><h4>' + t('today') + '</h4><h1>' + t(Day.state(Store.day()) === 'full' ? 'dayDone' : 'daily') + '</h1><div class="meter"><i style="width:' + Math.min(100, sec / goal / .6) + '%"></i></div><p class="muted">' + t('minOf', { a: Math.floor(sec / 60), b: goal }) + ' · ' + esc(L(me.name)) + '</p><a class="btn primary lg" href="' + href(me.id) + '">' + t(sec ? 'cont' : 'startS') + '</a></div><h2>' + t('courses') + '</h2>' : '<div class="hero"><h1>' + t('tagline') + '</h1><p class="muted">' + t('hero') + '</p></div><h2>' + t('choose') + '</h2>') + (LEVELS.soon ? ladders(ixs) : '<div class="grid2">' + SHOWN.map(function (i, k) {
+        var n = count(i, ixs[k]);
+        return '<a class="card pick" href="' + href(i.id) + '"><span class="pic">' + i.icon + '</span><span><b>' + esc(L(i.name)) + '</b> <span class="lvl">' + esc(L(i.level)) + '</span><span class="muted">' + esc(L(i.sub)) + '</span>' + (n ? '<span class="small">' + n + '</span>' : '<span class="tag">' + t('soon') + '</span>') + '</span></a>';
+      }).join('') + '</div>'));
     });
+  }
+  function count(i, ix) { var ss = sessions(ix); return ss.length ? t('sessionsDone', { a: ss.filter(function (x) { return P.done[key(i, x.w, x.s)]; }).length, b: ss.length }) : ''; }
+  // one card per instrument with all its levels: the open ones are links, the others say "Coming soon"
+  function ladders(ixs) {
+    var fam = SHOWN.map(function (i) { return i.family; }).filter(function (f, k, a) { return a.indexOf(f) === k; });
+    return '<div class="grid2 ladders">' + fam.map(function (f) {
+      var own = SHOWN.filter(function (i) { return i.family === f; });
+      return '<section class="card ladder"><h3><span class="pic">' + own[0].icon + '</span>' + esc(L(own[0].name)) + '</h3><ol>' + LEVELS.list.map(function (l, k) {
+        var i = own.filter(function (x) { return x.level.en === l.en; })[0], name = '<span class="num" aria-hidden="true">' + (k + 1) + '</span><span class="what"><b>' + esc(L(l)) + '</b>';
+        return i ? '<li><a href="' + href(i.id) + '">' + name + '<span class="muted">' + esc(L(i.sub)) + '</span><span class="small">' + count(i, ixs[SHOWN.indexOf(i)]) + '</span></span><i class="chev"></i></a></li>'
+          : '<li class="shut">' + name + '</span><span class="tag">' + t('comingSoon') + '</span></li>';
+      }).join('') + '</ol></section>';
+    }).join('') + '</div>';
   }
   function weekDots() {
     var now = new Date(), off = (now.getDay() + 6) % 7, n = 0, names = Lang.days();
@@ -148,8 +161,10 @@
       var w = r[0], ex = r[1], s = w.sessions[k - 1]; if (!s) return pMissing();
       var used = {}, all = sessions(r[2]), at = all.findIndex(function (x) { return x.w === n && x.s === k; }), nx = all[at + 1], pv = all[at - 1];
       var h = '<a class="back" href="' + href(i.id, 'week', n) + '">← ' + t('week', { n: n }) + '</a><div class="hero"><h4>' + t('session', { n: k }) + ' · ' + t('min', { n: s.minutes }) + '</h4><h1>' + esc(L(s.title)) + '</h1></div>', new1 = n === 1 && k === 1, dl = function (l, a, b) { return '<dl>' + l.map(function (x) { return '<dt>' + md(x[a]) + '</dt><dd>' + md(x[b]) + '</dd>'; }).join('') + '</dl>'; };
-      if (new1 && (w.before || []).length) h += '<div class="card"><h3>' + t('before') + '</h3>' + list(w.before) + '</div>';
-      var hlp = (!new1 && (w.before || []).length ? '<h3>' + t('before') + '</h3>' + list(w.before) : '') + ((w.words || []).length ? '<h3>' + t('words') + '</h3>' + dl(w.words, 'term', 'meaning') : '') + ((w.trouble || []).length ? '<h3>' + t('trouble') + '</h3>' + dl(w.trouble, 'problem', 'fix') : ''); if (hlp) h += '<details class="card wkh"><summary><b>' + t('wkHelp') + '</b><small class="muted">' + t('wkHelpN') + '</small></summary>' + hlp + '</details>';
+      // the first lesson names the things to have ready in one line, the rest unfolds: the first music comes soon
+      var need = new1 ? (w.before || []).map(function (x) { return (/^\*\*(.+?)\*\*/.exec(L(x)) || ['', ''])[1].replace(/[:：]\s*$/, ''); }).filter(Boolean).slice(0, 4) : []; if (need.length < 3) need = [];
+      if (need.length) h += '<details class="card wkh"><summary><b>' + t('before') + '</b><small class="muted">' + esc(need.join(' · ')) + '</small></summary>' + list(w.before) + '</details>';
+      var hlp = (!need.length && (w.before || []).length ? '<h3>' + t('before') + '</h3>' + list(w.before) : '') + ((w.words || []).length ? '<h3>' + t('words') + '</h3>' + dl(w.words, 'term', 'meaning') : '') + ((w.trouble || []).length ? '<h3>' + t('trouble') + '</h3>' + dl(w.trouble, 'problem', 'fix') : ''); if (hlp) h += '<details class="card wkh"><summary><b>' + t('wkHelp') + '</b><small class="muted">' + t('wkHelpN') + '</small></summary>' + hlp + '</details>';
       if ((s.watch || []).length) h += '<section><h2>' + t('watch') + '</h2><div class="vids">' + s.watch.map(vidHtml).join('') + '</div>' + (s.watch.some(function (v) { return v.youtube; }) ? '<p class="small muted">' + t('ytNote') + '</p>' : '') + '</section>';
       var ck = function (q) { return key(i, n, k) + '/b' + q; }, tick = function (q) { return !!(P.checks[ck(q)] || {}).on; }, star = function (q) { return tick(q) && !P.checks[ck(q)].self; }, extra = {}, short = Day.goal().min;
       // a step that speaks of bars but has no music of its own can open the sheet it means: the one of this session, or of the same piece when the bars are not in it

@@ -5,7 +5,7 @@ window.TX = {
   lang: ['Language', 'Ngôn ngữ'], dark: ['Dark', 'Nền tối'], light: ['Light', 'Nền sáng'], loading: ['Loading…', 'Đang tải…'],
   choose: ['Choose your instrument', 'Chọn nhạc cụ'], change: ['All instruments', 'Tất cả nhạc cụ'],
   learn: ['Lessons', 'Bài học'], pieces: ['Sheet music', 'Bản nhạc'], tools: ['Tools', 'Công cụ'], progress: ['Progress', 'Tiến độ'],
-  week: ['Week {n}', 'Tuần {n}'], session: ['Session {n}', 'Buổi {n}'], min: ['{n} min', '{n} phút'], soon: ['Outline, lessons to come', 'Mới có dàn ý, bài học sẽ có sau'],
+  week: ['Week {n}', 'Tuần {n}'], session: ['Session {n}', 'Buổi {n}'], min: ['{n} min', '{n} phút'], comingSoon: ['Coming soon', 'Sắp ra mắt'], soon: ['Outline, lessons to come', 'Mới có dàn ý, bài học sẽ có sau'],
   soonAll: ['The lessons for this instrument are being written and will appear here.', 'Bài học cho nhạc cụ này đang được soạn và sẽ xuất hiện ở đây.'],
   next: ['Your next session', 'Buổi tập tiếp theo'], startS: ['Start', 'Bắt đầu'], cont: ['Continue', 'Tiếp tục'], open: ['Open', 'Mở'],
   alldone: ['You have finished every session so far. Pick any piece to keep playing.', 'Bạn đã xong mọi buổi hiện có. Hãy chọn một bài bất kỳ để chơi tiếp.'],
