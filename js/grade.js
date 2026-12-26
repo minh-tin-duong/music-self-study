@@ -62,6 +62,17 @@
       if (hit[a] != null) return;
       want.forEach(function (p, b) { if (hit[a] == null && hit[b] != null && Math.abs(p.beat - w.beat) < .01) for (var q = 0; q < M; q++) if (!used[q] && got[q].midi === w.midi && Math.abs(got[q].at - got[hit[b]].at) < .16) { hit[a] = q; used[q] = 1; break; } });
     });
+    // where the same notes come twice in a row and were played once, take the place that fits the time since the note before, so that
+    // the part left out is marked as missing and not the part that was played
+    var pace = []; want.forEach(function (w, a) { if (hit[a] == null) return; var z = pace[pace.length - 1], t = got[hit[a]].at; if (!z || w.beat - z.b > .01) pace.push({ b: w.beat, t: t }); });
+    var usual = median(pace.slice(1).map(function (x, q) { return (x.t - pace[q].t) / (x.b - pace[q].b); })) || best.spb, prev = null, last = -1;
+    want.forEach(function (w, a) {
+      if (hit[a] == null) return; var t = got[hit[a]].at, to = a;
+      // a note struck together with others of its own chord stays with them
+      var tied = want.some(function (x, b) { return b !== a && hit[b] != null && Math.abs(x.beat - w.beat) < .01 && Math.abs(got[hit[b]].at - t) < .09; });
+      if (prev && !tied) { var miss = function (x) { return Math.abs((t - prev.t) / usual - (want[x].beat - prev.b)); }; for (var q = last + 1; q < a; q++) if (hit[q] == null && want[q].midi === w.midi && miss(q) < miss(to) - .2) to = q; }
+      if (to !== a) { hit[to] = hit[a]; hit[a] = null; } last = to; if (!prev || want[to].beat - prev.b > .01) prev = { b: want[to].beat, t: t };
+    });
     // rhythm: compare each gap between notes with the player's own usual beat
     var on = []; want.forEach(function (w, a) { if (hit[a] == null) return; var t = got[hit[a]].at, z = on[on.length - 1]; if (z && Math.abs(z.beat - w.beat) < .01) z.at = Math.min(z.at, t); else on.push({ beat: w.beat, at: t, i: w.i }); });
     var ratios = [], late = {}, off = {}; for (k = 1; k < on.length; k++) ratios.push((on[k].at - on[k - 1].at) / (on[k].beat - on[k - 1].beat));
