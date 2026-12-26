@@ -106,7 +106,7 @@
     // back again: the system usually gives the microphone back within a moment; after two minutes away it takes a press
     if (Date.now() - seen > 120000) return lost(); seen = Date.now(); Music.audio(); keepAwake(true);
   });
-  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-listen]'); if (!b) return; if (b.dataset.listen === 'stop') stop(); else if (state === 'cut') start(); else App.ready(start); });
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-listen]'); if (!b) return; if (b.dataset.listen === 'stop') stop(); else start(); });
 
   window.Listen = {
     can: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.AudioWorkletNode),

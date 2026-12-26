@@ -71,7 +71,7 @@ section { margin-bottom:22px; } .gstart p { margin:8px 0 0; }
 
 /* recording and grade */
 .reco { display:inline-flex; gap:8px; align-items:center; } .reco i { width:11px; height:11px; border-radius:50%; background:var(--bad); animation:blink 1.2s infinite; } @keyframes blink { 50% { opacity:.25; } }
-.grade { border:1px solid var(--line); background:var(--soft); border-radius:10px; padding:14px 16px; margin-top:12px; } .grade progress { width:100%; accent-color:var(--accent); } .grade .row { flex-wrap:wrap; margin:0 0 10px; }
+.grade { border:1px solid var(--line); background:var(--soft); border-radius:10px; padding:14px 16px; margin-top:12px; } .grade progress { width:100%; accent-color:var(--accent); } .grdn { text-align:center; } .grdn progress { display:block; width:100%; height:6px; margin:4px 0 2px; accent-color:var(--accent); } .grade .row { flex-wrap:wrap; margin:0 0 10px; }
 .gtop { display:flex; gap:18px; align-items:center; } .gnum b { font-size:46px; line-height:1; } .gnum small { color:var(--muted); font-size:16px; } .stars i { font-style:normal; font-size:24px; color:var(--line); } .stars i.on { color:#e0a100; }
 .gsince { display:flex; flex-wrap:wrap; gap:2px 14px; margin-top:4px; font-size:15px; } .gpart::first-letter { text-transform:uppercase; } .gpart { display:inline-block; font-size:18px; } .gnote { margin:12px 0 0; padding:10px 12px; border-radius:10px; background:var(--card); border:1px solid var(--line); } .gnote .btn { margin-top:8px; } .glost { display:flex; flex-wrap:wrap; gap:2px 16px; margin:12px 0; font-size:15px; } .gworth { margin:12px 0; } .gworth .row { margin-top:6px; }
 .gbits { display:flex; flex-wrap:wrap; gap:6px 20px; margin:12px 0 8px; } .legend { display:flex; flex-wrap:wrap; gap:4px 16px; } .legend span::before { content:""; display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; background:var(--good); } .legend .l-miss::before { background:var(--bad); } .legend .l-late::before { background:var(--late); }
@@ -292,3 +292,6 @@ summary { list-style:none; cursor:pointer; } summary::-webkit-details-marker { d
 @media (max-height:500px) { .card.tuner:has(.beats) input[type=range] { height:26px; } .card.tuner:has(.beats) .btn.lg { min-height:42px; padding-block:6px; } }
 .row.nomt + .steps, .row.nomt + p { margin-top:14px; }
 .strs .btn { justify-content:flex-start; } @media (max-width:430px) { .strs small { max-width:40px; } }
+/* why a recording ended: over the sheet for a moment, but on a phone in the bar with the grade, where it covers no notes */
+.rvy { display:none; } @media (max-height:500px), (max-width:640px) { .px.big.rev .status:has(.lost1) { display:none; } .px.big .rvy { display:inline; } }
+@media (max-width:640px) { .px.big .rvy { order:4; flex-basis:100%; } } @media (max-height:500px) { .px.big .rvk { order:0; flex-basis:auto; } .px.big .rvy { order:1; } .px.big .rvbar [data-md] { order:0; } }
