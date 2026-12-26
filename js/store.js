@@ -8,7 +8,6 @@
   function rid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
   var S = window.S = load('study.settings', {});
   if (!S.lang) S.lang = document.documentElement.lang.slice(0, 2);
-  if (!S.theme) S.theme = 'light';
   if (!S.device) S.device = rid(); else if (S.goals == null) S.goals = 0;
   if (S.goals == null) S.goals = 1; if (!S.goals) (window.INSTRUMENTS || []).forEach(function (i) { if (i.was) i.goal = { min: i.was }; });
 
@@ -100,7 +99,9 @@
   }
   var stale = {}; function zeros() { return Object.keys(F.profiles).map(function (id) { var z = zero(F.profiles[id].data); return z ? id + z.t : ''; }).join(); }
   window.Store = {
-    settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', S.theme); document.documentElement.lang = S.lang === 'zh' ? 'zh-Hans' : S.lang; },
+    // light or dark as the device is set, until the learner chooses
+    dark: function () { return S.theme ? S.theme === 'dark' : !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches; },
+    settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', Store.dark() ? 'dark' : 'light'); document.documentElement.lang = S.lang === 'zh' ? 'zh-Hans' : S.lang; },
     // save soon; tell sync unless only the clock moved
     progress: function (quiet) { clearTimeout(saveT); saveT = setTimeout(saveF, 200); if (!quiet && window.Sync) Sync.changed(); },
     now: function () { clearTimeout(saveT); saveF(); save('study.settings', S); },
@@ -124,6 +125,7 @@
     addDays: function (n, from) { var d = from ? new Date(from + 'T12:00') : new Date(); d.setDate(d.getDate() + n); return Store.day(d); }
   };
   Store.settings();
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (!S.theme) Store.settings(); }); } catch (e) {}
   /* Languages. English and Vietnamese stand side by side in js/texts.js and in the lessons ({en, vi}).
      Chinese and Spanish have files of their own, read only by those who chose them: js/lang-<zh|es>.js (buttons and messages) and
      content/lang/<zh|es>/<folder of content>.json (lessons), where the English text is the key. A text that is missing there shows in English;
@@ -280,8 +282,8 @@
     // another tab may be recording right now: only a recording that nobody holds is taken over. Without locks: one that has been silent for ten seconds
     rescue: function () {
       if (nowRec) return Promise.resolve(null); var meta, now, l, keys, n = count;
-      // closed in the last moment: the recording was saved, but not yet written down among the learner's recordings
-      function last() { return Takes.mine().then(function (l) { var x = l.pop(); if (!x || !x.rid || x.score != null || x.none || P.takes[x.rid] || Date.now() - x.at > 864e5) return null; Takes.share(x); return x; }); }
+      // closed in the last moment: the recording was saved, but not yet written down among the learner's recordings, or it was graded and nobody has seen that
+      function last() { return Takes.mine().then(function (l) { var x = l.pop(); if (!x || !x.rid || x.none || Date.now() - x.at > 864e5) return null; if (x.rid === S.unseen) return x; if (x.score != null || P.takes[x.rid]) return null; Takes.share(x); return x; }); }
       return draft('readonly', function (s) { return s.getAllKeys(); }).then(function (k) { keys = k; return k.length ? draft('readonly', function (s) { return s.getAll(); }) : null; }).then(function (all) {
         if (!all) return last();
         meta = all[keys.indexOf('meta')]; now = all[keys.indexOf('now')]; l = all.filter(function (x, k) { return typeof keys[k] === 'number'; });

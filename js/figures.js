@@ -38,7 +38,7 @@
   // "keys:C4@1,E4@3,G4@5" draws the keyboard with these keys marked by finger number; the hand follows from the order of the fingers
   function keys(list) {
     var l = list.split(',').map(function (x) { var m = /^([A-G])([#b]?)(\d)(?:@(\d))?$/.exec(x); return { midi: { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] ? -1 : 0) + 12 * (+m[3] + 1), name: m[1] + m[2], label: m[4] || '•' }; });
-    var left = l.length > 1 ? +l[0].label > +l[l.length - 1].label : l[0].midi < 60, ms = l.map(function (x) { return x.midi; }), hand = t(left ? 'handL' : 'hands'), cap = (l[0].label > 0 ? hand + Lang.mark(': ') : '') + l.map(function (x) { return '<span class="nw">' + noteLabel(x.name) + (x.label > 0 ? ' <b>' + x.label + '</b>' : '') + '</span>'; }).join(', ');
+    var left = l.length > 1 ? +l[0].label > +l[l.length - 1].label : l[0].midi < 60, ms = l.map(function (x) { return x.midi; }), hand = t(left ? 'handL' : 'hands'), cap = (l[0].label > 0 ? hand + Lang.mark(': ') : '') + l.map(function (x) { return '<span class="nw">' + noteLabel(x.name) + (x.label > 0 ? ' <b>' + x.label + '</b>' : '') + '</span>'; }).join(Lang.mark(', '));
     l.forEach(function (x) { x.cls = left ? 'L' : 'R'; });
     return '<figure class="fig keysfig">' + Music.keyboard(l, [Math.min.apply(0, ms), Math.max.apply(0, ms)]) + '<figcaption class="small muted">' + cap + '</figcaption></figure>';
   }

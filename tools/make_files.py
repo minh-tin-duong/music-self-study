@@ -11,7 +11,20 @@ def group(*pats):
 v = re.search(r'app\.js\?v=(\d+)', (root / 'index.html').read_text(encoding='utf-8')).group(1); sw = root / 'sw.js'
 sw.write_text(re.sub(r"RELEASE = '\w*'", f"RELEASE = '{v}'", sw.read_text(encoding='utf-8')), encoding='utf-8')
 courses = re.findall(r"id: '([\w-]+)', family: '(\w+)'(, hidden: true)?", (root / 'js/instruments.js').read_text(encoding='utf-8'))
-out = {'core': group('index.html', 'style.css', 'manifest.webmanifest', 'icon-*.png', 'js/*.js', 'vendor/**/*', 'samples/piano/76.mp3', 'samples/piano/80.mp3', 'samples/piano/83.mp3', 'content/sheets/index.json', 'content/lang/*/sheets.json')}
+# the week in which a lesson video is first shown, for videos that later weeks show again: there the app folds them into one line
+first = {}
+for cid, fam, hidden in courses:
+    seen, later = {}, {}
+    for f in sorted((root / f'content/{cid}').glob('week-*.json')):
+        d = json.loads(f.read_text(encoding='utf-8'))
+        for s in d['sessions']:
+            for x in s['steps']:
+                for y in x.get('videos') or []:
+                    k = f"{y.get('youtube') or y.get('url')}@{y.get('start') or 0}"
+                    if seen.setdefault(k, d['week']) < d['week']: later[k] = seen[k]
+    first[cid] = later
+(root / 'content/videos.json').write_text(json.dumps(first, separators=(',', ':'), sort_keys=True) + '\n', encoding='utf-8')
+out = {'core': group('index.html', 'style.css', 'manifest.webmanifest', 'icon-*.png', 'js/*.js', 'vendor/**/*', 'samples/piano/76.mp3', 'samples/piano/80.mp3', 'samples/piano/83.mp3', 'content/sheets/index.json', 'content/videos.json', 'content/lang/*/sheets.json')}
 for cid, fam, hidden in courses:
     if not hidden: out[cid] = group(f'samples/{fam}/*', f'content/{cid}/**/*', f'content/sheets/{fam}-*', f'content/events/{fam}.json', f'content/lang/*/{cid}.json', *(['content/lang/*/events.json'] if (root / f'content/events/{fam}.json').exists() else []))
 (root / 'content/files.json').write_text(json.dumps(out, separators=(',', ':')) + '\n', encoding='utf-8')

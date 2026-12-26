@@ -30,11 +30,11 @@
     if (cls === 'stand') app.innerHTML = '<header class="deckbar"><a class="btn ghost bk" href="' + (from1 || href(i.id, tab)) + '" aria-label="' + t(from1 ? 'back' : tab) + '">' + Ic('back') + '</a><div class="dt" id="dt"></div><span id="dx"></span><div class="pstat mini" id="ps" role="status" hidden></div>' + Clock.pill() + '<a class="btn ghost" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a></header><p class="nonet" role="status">' + t('noNet') + '</p><main class="stand">' + body + '</main>';
     else app.innerHTML = '<header class="appbar"><a class="brand" href="#/"><span class="logo">' + Mark + '</span><span>' + t('app') + '</span></a><span class="grow"></span>' +
       '<button class="btn ghost chip-me" id="me" aria-haspopup="dialog">' + Ic('person') + '<span>' + esc(Store.name(S.who)) + '</span><i id="sy"></i></button><label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang">' + Lang.all.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>' +
-      '<button class="btn ghost" id="theme" aria-label="' + t(S.theme === 'dark' ? 'light' : 'dark') + '">' + (S.theme === 'dark' ? Ic('sun') + '<span>' + t('light') : Ic('moon') + '<span>' + t('dark')) + '</span></button><a class="btn ghost gear" href="#/settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>' + GEAR + '<span>' + t('settings') + '</span></a></header>' +
-      (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">, ' + esc(L(i.level)).toLowerCase() + '</span><i class="chev"></i></a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].concat(i.events ? [['events', href(i.id, 'events')]] : []).map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '><span class="tabL">' + t(x[0] === 'daily' ? 'dailyS' : x[0]) + '</span><span class="tabS">' + t(x[0] + 'S') + '</span></a>'; }).join('') + '<span class="grow"></span><span class="tabr"><a class="gear2" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a>' + Clock.pill() + '</span></nav>' + (i.view === 'keyboard' ? '<div class="pstat" id="ps" role="status" hidden></div>' : '') : '') +
+      '<button class="btn ghost" id="theme" aria-label="' + t(Store.dark() ? 'light' : 'dark') + '">' + (Store.dark() ? Ic('sun') + '<span>' + t('light') : Ic('moon') + '<span>' + t('dark')) + '</span></button><a class="btn ghost gear" href="#/settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>' + GEAR + '<span>' + t('settings') + '</span></a></header>' +
+      (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">' + Lang.mark(', ') + esc(L(i.level)).toLowerCase() + '</span><i class="chev"></i></a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].concat(i.events ? [['events', href(i.id, 'events')]] : []).map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '><span class="tabL">' + t(x[0] === 'daily' ? 'dailyS' : x[0]) + '</span><span class="tabS">' + t(x[0] + 'S') + '</span></a>'; }).join('') + '<span class="grow"></span><span class="tabr"><a class="gear2" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a>' + Clock.pill() + '</span></nav>' + (i.view === 'keyboard' ? '<div class="pstat" id="ps" role="status" hidden></div>' : '') : '') +
       '<p class="nonet" role="status">' + t('noNet') + '</p><main class="wrap ' + (cls || '') + '">' + body + '</main>' + '<footer class="foot wrap small muted"><details><summary>' + t('footT') + '</summary><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></details></footer>';
     var l = document.getElementById('lang'); if (l) l.value = S.lang; if (l) l.onchange = function () { var to = l.value; Lang.load(to).then(function () { S.lang = to; Store.settings(); route(true); }, function (e) { console.warn(e); l.value = S.lang; Note(t('failed')); }); };
-    [].forEach.call(document.querySelectorAll('#theme,[data-theme-btn]'), function (b) { b.onclick = function () { S.theme = S.theme === 'dark' ? 'light' : 'dark'; Store.settings(); route(true); }; });
+    [].forEach.call(document.querySelectorAll('#theme,[data-theme-btn]'), function (b) { b.onclick = function () { S.theme = Store.dark() ? 'light' : 'dark'; Store.settings(); route(true); }; });
     // the Settings button stays in reach in the tab bar when the top bar is out of view
     if (barSeen) { barSeen.disconnect(); document.body.classList.remove('nobar'); if (l) barSeen.observe(app.querySelector('.appbar')); }
     // keep the open tab in view, clear of the practice clock that covers the right end
@@ -43,7 +43,10 @@
       // larger letters or a narrow window: the word beside the gear goes first
       var top1 = app.querySelector('.appbar'), me1 = top1 && top1.querySelector('.chip-me span'); if (top1) { top1.classList.remove('tight'); top1.classList.toggle('tight', top1.scrollWidth > top1.clientWidth + 1 || me1.scrollWidth > me1.clientWidth + 1); }
       var on = app.querySelector('.tabs .on'); if (!on) return; var b = on.parentNode; b.classList.remove('tight', 'two'); ['tight', 'two'].forEach(function (c) { b.classList.toggle(c, b.scrollWidth > b.clientWidth + 1); }); var gr = b.querySelector('.grow'), at = function (e) { return e.getBoundingClientRect(); };
-      gr.style.minWidth = ''; b.scrollLeft = 0; if (getComputedStyle(b).flexWrap === 'wrap') return; var from = at(b.querySelector('.who')).right + 4, need = at(on).right + 2 - at(b.querySelector('.tabr')).left; if (need <= 0) return;
+      b.classList.remove('six', 'thin'); gr.style.minWidth = ''; b.scrollLeft = 0;
+      // six names that don't fit in one row with some air between them stand in two rows of three, not five and one
+      if (getComputedStyle(b).flexWrap === 'wrap') { var ts = [].filter.call(b.querySelectorAll('a'), function (x) { return !x.classList.contains('who') && !x.classList.contains('gear2'); });
+        var words = ts.reduce(function (n, x) { var g = document.createRange(); g.selectNodeContents(x); return n + at(g).width; }, 0); b.classList.toggle('thin', ts.length < 6 && b.clientWidth - words < 14 * ts.length); if (ts.length > 5 && (at(ts[ts.length - 1]).top > at(ts[0]).top + 4 || b.clientWidth - words < 14 * ts.length)) b.classList.add('six'); return; } var from = at(b.querySelector('.who')).right + 4, need = at(on).right + 2 - at(b.querySelector('.tabr')).left; if (need <= 0) return;
       var all = b.querySelectorAll('a:not(.who):not(.gear2)'), to = 0; for (var z = 0; z < all.length; z++) { to = at(all[z]).left - from; if (to >= need || all[z] === on) break; }
       var miss = to - (b.scrollWidth - b.clientWidth); if (miss > 0) gr.style.minWidth = (gr.offsetWidth + miss) + 'px'; b.scrollLeft = to;
     }
@@ -70,9 +73,12 @@
     return '<div class="card vid"><div class="yt"' + (v.youtube ? ' data-yt="' + esc(v.youtube) + '" data-s="' + (+v.start || '') + '" data-e="' + (+v.end || '') + '" data-t="' + esc(L(v.title)) + '"><button class="ytb">' + Ic('play') + '<span>' + t('play') + (v.end ? ' (' + clock(v.end - (v.start || 0)) + ')' : '') + '</span></button>' : '>') + '</div><div class="pad"><b>' + esc(L(v.title)) + '</b>' + (v.lang && v.lang !== S.lang ? ' <span class="tag">' + t('vidLang_' + v.lang) + '</span>' : '') + '<p class="small muted">' + (v.note ? md(v.note) : '') + (v.credit ? (v.note ? '<br>' : '') + esc(L(v.credit)) : '') + '</p>' + (v.url ? '<a class="small" target="_blank" rel="noopener" href="' + esc(v.url) + '">' + t(v.youtube ? 'lessonPage' : 'watchThere') + ' ' + Ic('ext') + '</a>' : '') + '</div></div>';
   }
   // videos in the reader's language first; the first one is in full view, the others one tap away
-  function vids(l) {
+  // a video that an earlier week has shown already is folded into one line. "seen" tells which ones
+  function vids(l, seen) {
+    var old = seen ? l.filter(seen) : []; if (old.length && old.length < l.length) { var nw = l.filter(function (v) { return !seen(v); }); return vids(nw) + vids(old, seen); }
     l = l.slice().sort(function (a, b) { var w = l.some(function (x) { return x.lang === S.lang; }) ? S.lang : 'en'; return (b.lang === w) - (a.lang === w); });
-    return '<div class="vids one">' + vidHtml(l[0]) + '</div>' + (l.length > 1 ? '<details class="more"><summary>' + t('moreVids', { n: l.length - 1 }) + '</summary><div class="vids">' + l.slice(1).map(vidHtml).join('') + '</div></details>' : '');
+    var one = '<div class="vids one">' + vidHtml(l[0]) + '</div>'; if (old.length) return '<details class="more vagain"><summary>' + t('vidAgain') + Lang.mark(': ') + esc(L(l[0].title)) + '</summary>' + one + (l.length > 1 ? '<div class="vids">' + l.slice(1).map(vidHtml).join('') + '</div>' : '') + '</details>';
+    return one + (l.length > 1 ? '<details class="more"><summary>' + t('moreVids', { n: l.length - 1 }) + '</summary><div class="vids">' + l.slice(1).map(vidHtml).join('') + '</div></details>' : '');
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.yt[data-yt] button'); if (!b) return; var d = b.parentNode, x = d.dataset; stopSound();
@@ -104,19 +110,32 @@
   }
   function count(i, ix) { var ss = sessions(ix); return ss.length ? t('sessionsDone', { a: ss.filter(function (x) { return P.done[key(i, x.w, x.s)]; }).length, b: ss.length }) : ''; }
   // one card per instrument with all its levels: the open ones are links, the others say "Coming soon"
+  // a word with a hyphen, like "10-minute", stays on one line
+  function whole(x) { return esc(x).replace(/[^\s,.()]+-[^\s,.()]+/g, '<span class="nb">$&</span>'); }
   function ladders(ixs) {
     var fam = SHOWN.map(function (i) { return i.family; }).filter(function (f, k, a) { return a.indexOf(f) === k; });
     return '<div class="grid2 ladders">' + fam.map(function (f) {
       var own = SHOWN.filter(function (i) { return i.family === f; });
       return '<section class="card ladder"><h3><span class="pic">' + Art(own[0].family) + '</span>' + esc(L(own[0].name)) + '</h3><ol>' + LEVELS.list.map(function (l, k) {
-        var i = own.filter(function (x) { return x.level.en === l.en; })[0], name = '<span class="num" aria-hidden="true">' + (k + 1) + '</span><span class="what"><b>' + esc(L(l)) + '</b>';
-        return i ? '<li><a href="' + href(i.id) + '">' + name + '<span class="muted">' + esc(L(i.sub)) + '</span><span class="small">' + count(i, ixs[SHOWN.indexOf(i)]) + '</span></span><i class="chev"></i></a></li>'
+        var i = own.filter(function (x) { return x.level.en === l.en; })[0], name = '<span class="num" aria-hidden="true">' + (k + 1) + '</span><span class="what"><b>' + whole(L(l)) + '</b>';
+        return i ? '<li><a href="' + href(i.id) + '">' + name + '<span class="muted">' + whole(L(i.sub)) + '</span><span class="small">' + count(i, ixs[SHOWN.indexOf(i)]) + '</span></span><i class="chev"></i></a></li>'
           : '<li class="shut">' + name + '</span><span class="tag">' + t('comingSoon') + '</span></li>';
       }).join('') + '</ol></section>';
     }).join('') + '</div>';
   }
   function weekDots() { return '<div class="card"><h3>' + Week.line(P) + '</h3>' + Week.bar(P) + Week.dots(P) + App.dotKey() + '<p class="small muted">' + Week.say(P) + '</p></div>'; }
   function due(i) { return Object.keys(P.review).filter(function (k) { return k.indexOf(i.id + '/') === 0 && P.review[k].due <= Store.day(); }).map(function (k) { return k.slice(i.id.length + 1); }); }
+  // a course is shown in its parts of a few weeks: only the part where the learner is stands open, the others are one line each
+  function phases(ix) { var l = []; ready(ix).forEach(function (w) { var z = l[l.length - 1]; if (!z || z.n !== w.phase.n) l.push(z = { n: w.phase.n, title: w.phase.title, weeks: [] }); z.weeks.push(w); }); return l; }
+  function countOf(i, ws) {
+    var a = 0, b = 0; ws.forEach(function (w) { w.sessions.forEach(function (x, k) { b++; if (P.done[key(i, w.week, k + 1)]) a++; }); });
+    return a ? '<span class="tag' + (a === b ? ' ok' : '') + '" role="img" aria-label="' + t('sessionsDone', { a: a, b: b }) + '">' + (a === b ? Ic('check') + ' ' : '') + a + '/' + b + '</span>' : '';
+  }
+  function phase(i, f, open, inner, cls, note) {
+    var k = i.id + '/' + cls + f.n, a = f.weeks[0].week, b = f.weeks[f.weeks.length - 1].week; if (openPh[k] != null) open = openPh[k];
+    return '<details class="phs" data-ph="' + k + '"' + (open ? ' open' : '') + '><summary><span class="grow"><b role="heading" aria-level="2">' + esc(L(f.title)) + '</b><small class="muted">' + (a === b ? t('week', { n: a }) : t('plWeeks', { a: a, b: b })) + '</small></span>' + (note || '') + '<i class="chev"></i></summary>' + (cls === 'weeks' ? '<div class="weeks">' + inner + '</div>' : inner) + '</details>';
+  }
+  var openPh = {}; app.addEventListener('toggle', function (e) { var d = e.target; if (d.dataset && d.dataset.ph && !d.dataset.find) openPh[d.dataset.ph] = d.open; }, true);
   function pInst(i) {
     return load([indexOf(i).catch(function () { return { weeks: [], pieces: [] }; })]).then(function (r) { var ix = r[0];
       if (!ix.weeks.length) return frame(i, 'learn', '<div class="hero"><h1>' + esc(L(i.name)) + '</h1></div><div class="card"><p>' + t('soonAll') + '</p></div>');
@@ -127,25 +146,24 @@
         (quick && started ? '<div class="quick"><b>' + t('short') + '</b> ' + t('shortText') + ' <a href="' + href(i.id, 'play', quick) + '">' + t('shortBtn') + Lang.mark(': ') + esc(L(title[quick].title)) + '</a></div>' : '') + '</div>' + weekDots() + '</div>';
       if (rv.length) h += '<div class="card"><h3>' + t('review') + '</h3><div class="chips">' + rv.map(function (id) { return '<a class="chip" href="' + href(i.id, 'play', id) + '">' + esc(L(title[id].title)) + '</a>'; }).join('') + '</div><p class="small muted">' + t('reviewText') + '</p></div>';
       h += '<a class="card pick planl" href="' + href(i.id, 'plan') + '"><span class="pic">' + Ic('cal') + '</span><span><b>' + t('plYear') + '</b><span class="muted">' + t('plYearN', { n: n ? n.w : ready(ix).length }) + '</span></span></a><p class="small muted">' + t('weekNote') + '</p>';
-      var ph = null;
-      ready(ix).forEach(function (w) {
-        if (!ph || ph !== w.phase.n) { if (ph) h += '</div>'; ph = w.phase.n; h += '<h2 class="phase">' + esc(L(w.phase.title)) + '</h2><div class="weeks">'; }
+      phases(ix).forEach(function (f) { var here = f.weeks.some(function (w) { return n && w.week === n.w; }); h += phase(i, f, here || !n && f.n === 1, f.weeks.map(function (w) {
         var c = w.sessions.filter(function (s, k) { return P.done[key(i, w.week, k + 1)]; }).length;
         var inner = '<span class="wk">' + t('week', { n: w.week }) + '</span><b>' + esc(L(w.title)) + '</b><span class="muted small">' + esc(L(w.goal)) + '</span>' + ('<span class="pips" aria-label="' + t('sessionsDone', { a: c, b: w.sessions.length }) + '">' + w.sessions.map(function (s, k) { return '<i' + (P.done[key(i, w.week, k + 1)] ? ' class="on"' : '') + '></i>'; }).join('') + '</span>');
-        h += '<a class="card wkc" href="' + href(i.id, 'week', w.week) + '">' + inner + '</a>';
-      });
-      h += '</div>'; 
+        return '<a class="card wkc" href="' + href(i.id, 'week', w.week) + '">' + inner + '</a>';
+      }).join(''), 'weeks', countOf(i, f.weeks)); });
       frame(i, 'learn', h);
     });
   }
   function pWeek(i, n) {
-    return load([week(i, n)]).then(function (r) { var w = r[0];
+    return load([week(i, n), indexOf(i)]).then(function (r) { var w = r[0], ix = r[1];
       var h = '<a class="back" href="' + href(i.id, 'lessons') + '">' + Ic('left') + ' ' + t('learn') + '</a><div class="hero"><h4>' + t('week', { n: n }) + '</h4><h1>' + esc(L(w.title)) + '</h1><p>' + md(w.goal) + '</p></div>';
       if ((w.before || []).length) h += '<div class="card"><h3>' + t('before') + '</h3>' + list(w.before) + '</div>';
       h += '<div class="weeks">' + w.sessions.map(function (s, k) { var d = P.done[key(i, n, k + 1)]; return '<a class="card wkc" href="' + href(i.id, 'week', n, k + 1) + '"><span class="wk">' + t('session', { n: k + 1 }) + ' · ' + t('min', { n: s.minutes }) + (d ? ' <span class="tag ok">' + Ic('check') + ' ' + t('done') + '</span>' : '') + '</span><b>' + esc(L(s.title)) + '</b><span class="muted small">' + esc(L(s.doneWhen)) + '</span></a>'; }).join('') + '</div>';
       if ((w.words || []).length) h += '<div class="card"><h3>' + t('words') + '</h3><dl>' + w.words.map(function (x) { return '<dt>' + md(x.term) + '</dt><dd>' + md(x.meaning) + '</dd>'; }).join('') + '</dl></div>';
       if ((w.trouble || []).length) h += '<div class="card"><h3>' + t('trouble') + '</h3><dl>' + w.trouble.map(function (x) { return '<dt>' + md(x.problem) + '</dt><dd>' + md(x.fix) + '</dd>'; }).join('') + '</dl></div>';
       if ((w.checklist || []).length) h += '<div class="card"><h3>' + t('check') + '</h3>' + w.checklist.map(function (x, k) { var id = i.id + '/' + n + '/' + k; return '<label class="chk"><input type="checkbox" data-c="' + id + '"' + ((P.checks[id] || {}).on ? ' checked' : '') + '><span>' + md(x) + '</span></label>'; }).join('') + '<p class="small muted">' + t('checkNote') + '</p></div>';
+      var ws = ready(ix), at = ws.findIndex(function (x) { return x.week === n; }), wb = ws[at - 1], wf = ws[at + 1]; function wkBtn(x) { return x ? '<a class="btn" href="' + href(i.id, 'week', x.week) + '">' + (x === wb ? Ic('left') + ' ' : '') + t('week', { n: x.week }) + (x === wf ? ' ' + Ic('right') : '') + '</a>' : '<span></span>'; }
+      h += '<div class="row between">' + wkBtn(wb) + wkBtn(wf) + '</div>';
       frame(i, 'learn', h);
       app.querySelectorAll('[data-c]').forEach(function (c) { c.onchange = function () { P.checks[c.dataset.c] = { on: c.checked, t: Date.now() }; Store.progress(); }; });
     });
@@ -153,14 +171,16 @@
   function clock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
 
   function pSession(i, n, k) {
-    return load([week(i, n), pieces(i), indexOf(i)]).then(function (r) {
+    return load([week(i, n), pieces(i), indexOf(i), get('content/videos.json').catch(function () { return {}; })]).then(function (r) {
+      var firstIn = r[3][i.id] || {}, seenV = function (v) { return firstIn[(v.youtube || v.url) + '@' + (+v.start || 0)] < n; };
       var w = r[0], ex = r[1], s = w.sessions[k - 1]; if (!s) return pMissing();
       var used = {}, all = sessions(r[2]), at = all.findIndex(function (x) { return x.w === n && x.s === k; }), nx = all[at + 1], pv = all[at - 1];
       var h = '<a class="back" href="' + href(i.id, 'week', n) + '">' + Ic('left') + ' ' + t('week', { n: n }) + '</a><div class="hero"><h4>' + t('session', { n: k }) + ' · ' + t('min', { n: s.minutes }) + '</h4><h1>' + esc(L(s.title)) + '</h1></div>', new1 = n === 1 && k === 1, dl = function (l, a, b) { return '<dl>' + l.map(function (x) { return '<dt>' + md(x[a]) + '</dt><dd>' + md(x[b]) + '</dd>'; }).join('') + '</dl>'; };
-      // the first lesson names the things to have ready in one line, the rest unfolds: the first music comes soon
+      // a first lesson begins with a note to play. The lists come after the blocks; the first lesson names the things to have ready in one line
+      if (new1 && !P.done[key(i, n, k)]) h += First.html(i);
       var need = new1 ? (w.before || []).map(function (x) { return (/^\*\*(.+?)\*\*/.exec(L(x)) || ['', ''])[1].replace(/[:：]\s*$/, ''); }).filter(Boolean).slice(0, 4) : []; if (need.length < 3) need = [];
-      if (need.length) h += '<details class="card wkh"><summary><b>' + t('before') + '</b><small class="muted">' + esc(need.join(' · ')) + '</small></summary>' + list(w.before) + '</details>';
-      var hlp = (!need.length && (w.before || []).length ? '<h3>' + t('before') + '</h3>' + list(w.before) : '') + ((w.words || []).length ? '<h3>' + t('words') + '</h3>' + dl(w.words, 'term', 'meaning') : '') + ((w.trouble || []).length ? '<h3>' + t('trouble') + '</h3>' + dl(w.trouble, 'problem', 'fix') : ''); if (hlp) h += '<details class="card wkh"><summary><b>' + t('wkHelp') + '</b><small class="muted">' + t('wkHelpN') + '</small></summary>' + hlp + '</details>';
+      var lists = !need.length ? '' : '<details class="card wkh"><summary><b>' + t('before') + '</b><small class="muted">' + esc(need.join(' · ')) + '</small></summary>' + list(w.before) + '</details>';
+      var hlp = (!need.length && (w.before || []).length ? '<h3>' + t('before') + '</h3>' + list(w.before) : '') + ((w.words || []).length ? '<h3>' + t('words') + '</h3>' + dl(w.words, 'term', 'meaning') : '') + ((w.trouble || []).length ? '<h3>' + t('trouble') + '</h3>' + dl(w.trouble, 'problem', 'fix') : ''); if (hlp) lists += '<details class="card wkh"><summary><b>' + t('wkHelp') + '</b><small class="muted">' + t('wkHelpN') + '</small></summary>' + hlp + '</details>';
       if ((s.watch || []).length) h += '<section><h2>' + t('watch') + '</h2><div class="vids">' + s.watch.map(vidHtml).join('') + '</div>' + (s.watch.some(function (v) { return v.youtube; }) ? '<p class="small muted">' + t('ytNote') + '</p>' : '') + '</section>';
       var ck = function (q) { return key(i, n, k) + '/b' + q; }, tick = function (q) { return !!(P.checks[ck(q)] || {}).on; }, star = function (q) { return tick(q) && !P.checks[ck(q)].self; }, extra = {}, short = Day.goal().min;
       // a step that speaks of bars but has no music of its own can open the sheet it means: the one of this session, or of the same piece when the bars are not in it
@@ -171,11 +191,12 @@
         var nums = (txt.match(/\bbars? \d[\d, ]*(?:(?:and|to) \d+)?/gi) || []).join(' ').match(/\d+/g) || [], span = function (e) { var b = e.libraryBars; return b ? [+(b.from || b[0]), +(b.to || b[1])] : [e.firstBar || 1, (e.firstBar || 1) + e.bars - 1]; }, same = function (e) { return mine.libraryId ? e.libraryId === mine.libraryId : L(e.title).split(',')[0] === L(mine.title).split(',')[0]; }, has = function (e) { var b = span(e); return nums.every(function (v) { return +v >= b[0] && +v <= b[1]; }); };
         if (has(mine)) return mine; return Object.keys(ex).map(function (id) { return ex[id]; }).filter(function (e) { return real(e) && same(e) && has(e); }).sort(function (a, b) { return Math.abs(a.week - n) - Math.abs(b.week - n) || a.bars - b.bars; })[0] || mine;
       }
-      h += '<section><h2>' + t('blocks') + '</h2><p class="small muted">' + t('blocksNote') + '</p><div class="row nomt">' + MicPick.button('sm') + (i.view === 'keyboard' ? Midi.button('sm') : '') + '</div>' + (short && s.minutes > 1.4 * short ? '<p class="small">' + t('sesLong', { a: s.minutes, b: short, c: Math.ceil(s.minutes / short) }) + '</p>' : '') + '<div class="stars big" id="bs"></div><ol class="steps">' + s.steps.map(function (x, q) {
-        return '<li class="card step" data-q="' + q + '"><button class="step-h" aria-expanded="false"><span class="num"></span><h3>' + esc(L(x.title)) + '</h3><span class="tag">' + t('min', { n: x.minutes }) + '</span><span class="chev" aria-hidden="true"></span></button><div class="body" hidden><p>' + md(x.text) + '</p>' + ((x.bullets || []).length ? list(x.bullets) : '') + (i.strings && /^(Tune|Tune and sit|Tune strings 6 to 1|Check all six again)$/.test(x.title.en) ? '<div class="card tuner tnb" data-tn></div>' : '') + (x.videos && x.videos.length ? vids(x.videos) : '') + (x.figure ? [].concat(x.figure).map(figure).join('') : '') + (x.audio ? '<p class="small muted">' + t('listen') + '</p><audio controls preload="none" src="content/' + i.id + '/' + esc(x.audio) + '"></audio>' : '') + (x.exercise ? '<div class="ex" data-e="' + esc(x.exercise) + '"></div>' : '') + (sheetOf(q) ? '<details class="more shw" data-sh="' + esc(sheetOf(q).id) + '"><summary>' + t('showSh', { n: esc(L(sheetOf(q).title)) }) + '</summary><div></div></details>' : '') + (/^(Your own favorites|Keep an earlier piece alive)$/.test(x.title.en) ? '<h4>' + t('ownT') + '</h4><div data-fav></div>' : '') + '<div class="row blockb"></div></div></li>';
-      }).join('') + '</ol></section>';
+      h += '<section><div class="row between nomt"><h2>' + t('blocks') + '</h2><div class="stars big" id="bs"></div></div><p class="small muted">' + t('blocksNote') + '</p><div class="row nomt">' + MicPick.button('sm') + (i.view === 'keyboard' ? Midi.button('sm') : '') + '</div>' + (short && s.minutes > 1.4 * short ? '<p class="small">' + t('sesLong', { a: s.minutes, b: short, c: Math.ceil(s.minutes / short) }) + '</p>' : '') + '<ol class="steps">' + s.steps.map(function (x, q) {
+        return '<li class="card step" data-q="' + q + '"><button class="step-h" aria-expanded="false"><span class="num"></span><h3>' + esc(L(x.title)) + '</h3><span class="tag">' + t('min', { n: x.minutes }) + '</span><span class="chev" aria-hidden="true"></span></button><div class="body" hidden><p>' + md(x.text) + '</p>' + ((x.bullets || []).length ? list(x.bullets) : '') + (i.strings && /^(Tune|Tune and sit|Tune strings 6 to 1|Check all six again)$/.test(x.title.en) ? '<div class="card tuner tnb" data-tn></div>' : '') + (x.videos && x.videos.length ? vids(x.videos, seenV) : '') + (x.figure ? [].concat(x.figure).map(figure).join('') : '') + (x.audio ? '<p class="small muted">' + t('listen') + '</p><audio controls preload="none" src="content/' + i.id + '/' + esc(x.audio) + '"></audio>' : '') + (x.exercise ? '<div class="ex" data-e="' + esc(x.exercise) + '"></div>' : '') + (sheetOf(q) ? '<details class="more shw" data-sh="' + esc(sheetOf(q).id) + '"><summary>' + t('showSh', { n: esc(L(sheetOf(q).title)) }) + '</summary><div></div></details>' : '') + (/^(Your own favorites|Keep an earlier piece alive)$/.test(x.title.en) ? '<h4>' + t('ownT') + '</h4><div data-fav></div>' : '') + '<div class="row blockb"></div></div></li>';
+      }).join('') + '</ol></section>' + lists;
       h += '<div class="card donew"><h3>' + t('doneWhen') + '</h3><p>' + md(s.doneWhen) + '</p><button class="btn" id="fin">' + t(P.done[key(i, n, k)] ? 'again' : 'markDone') + '</button></div><div class="row between">' + (pv ? '<a class="btn" href="' + href(i.id, 'week', pv.w, pv.s) + '">' + Ic('left') + ' ' + t('prev') + '</a>' : '<span></span>') + (nx ? '<a class="btn" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + ' ' + Ic('right') + '</a>' : '') + '</div><div id="bar" class="gbar" hidden></div>';
       frame(i, 'learn', h);
+      if ($('.first')) cleanup.push(First.mount($('.first'), i, function () { li[0].scrollIntoView({ block: 'start', behavior: Glide() }); }));
       s.steps.forEach(function (x) { if (x.exercise) used[x.exercise] = 1; }); [].forEach.call(app.querySelectorAll('[data-fav]'), function (b) { App.own.picks(b, i); });
       (s.exercises || []).forEach(function (id) { if (!used[id] && ex[id]) { var d = document.createElement('div'); d.className = 'card'; d.innerHTML = '<div></div>'; extra[id] = d; $('.donew').before(d); mount(d.firstChild, ex[id], i); } });
 
@@ -278,18 +299,20 @@
       lib.forEach(function (p) { (lv[p.level] = lv[p.level] || []).push(p); });
       function best(id) { var g = P.grades[i.id + '/' + id]; return g ? '<span class="tag' + (g.best >= 75 ? ' ok' : '') + '">' + g.best + '/100</span>' : ''; }
       function libHtml() {
-        var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(L(p.title)) + '</b><span class="muted small">' + esc(Lang.name(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
+        var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(Whole(L(p.title))) + '</b><span class="muted small">' + esc(Lang.name(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
         var ks = Object.keys(lv).map(Number), mine = ks.filter(function (n) { return n >= a && n <= b; }), rest = ks.filter(function (n) { return n < a || n > b; });
         return mine.map(one).join('') + (rest.length ? '<details class="more"' + (openMore[i.id] ? ' open' : '') + '><summary>' + t(rest.every(function (n) { return n > b; }) ? 'hardSheets' : rest.every(function (n) { return n < a; }) ? 'easySheets' : 'otherSheets') + '</summary>' + rest.map(one).join('') + '</details>' : '');
       }
       var nx = nextOf(i, ix), now = nx ? nx.w : 0, card1 = function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(Whole(L(p.title))) + '</b><span class="muted small">' + p.bars + ' ' + t('bars').toLowerCase() + ' · ' + p.bpm + ' bpm</span>' + best(p.id) + '</a>'; }, ps = (by[now] || []).filter(function (p) { return !/^(technique|sight-reading)$/.test(p.kind); }), wk = ps.length ? '<h3 class="phase" data-now>' + t('nowSh', { n: now }) + '</h3><div class="plist" data-now>' + ps.map(card1).join('') + '</div>' : '';
-      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p><input type="search" id="fp" class="find" placeholder="' + t('findP') + '" aria-label="' + t('findP') + '" autocomplete="off" autocapitalize="none" spellcheck="false"></div><p class="muted" id="fno" role="status" hidden>' + t('findNo') + '</p>' + (i.strings ? wk : '') + '<section id="own"></section>' + (i.strings ? '' : wk) + (i.strings && lib.length ? '<h2 class="phase">' + t('libT') + '</h2><p class="small muted" data-now>' + t('libWhen') + '</p>' : '') + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + Object.keys(by).map(function (w) { return '<h3 class="phase">' + t('week', { n: w }) + '</h3><div class="plist">' + by[w].map(card1).join('') + '</div>'; }).join('')); App.own.block($('#own'), i);
+      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p><input type="search" id="fp" class="find" placeholder="' + t('findP') + '" aria-label="' + t('findP') + '" autocomplete="off" autocapitalize="none" spellcheck="false"></div><p class="muted" id="fno" role="status" hidden>' + t('findNo') + '</p>' + (i.strings ? wk : '') + '<section id="own"></section>' + (i.strings ? '' : wk) + (i.strings && lib.length ? '<h2 class="phase">' + t('libT') + '</h2><p class="small muted" data-now>' + t('libWhen') + '</p>' : '') + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + phases(ix).map(function (f) { var ws = f.weeks.filter(function (w) { return by[w.week]; }); return ws.length ? phase(i, f, false, ws.map(function (w) { return '<h3 class="phase">' + t('week', { n: w.week }) + '</h3><div class="plist">' + by[w.week].map(card1).join('') + '</div>'; }).join(''), 'plists') : ''; }).join('')); App.own.block($('#own'), i);
       var more = $('.more'), f = $('#fp'); if (more) more.ontoggle = function () { if (!f.value) openMore[i.id] = more.open; };
       // finds without accents too: "fur elise", "ngay tho"
       function flat(x) { return x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase(); }
       f.oninput = function () {
         var q = flat(f.value.trim()), n = 0; app.querySelectorAll('.plist:not([data-now])').forEach(function (l) { var on = 0; [].forEach.call(l.children, function (c) { var ok = flat(c.textContent).indexOf(q) >= 0; c.hidden = !ok; if (ok) on++; }); n += on; l.hidden = !on; if (l.previousElementSibling) l.previousElementSibling.hidden = !on; });
-        $('#own').hidden = !!q; app.querySelectorAll('h2.phase,[data-now]').forEach(function (h) { h.hidden = !!q; }); if (more) { more.open = q ? true : !!openMore[i.id]; more.hidden = !!q && !more.querySelector('.plist:not([hidden])'); } $('#fno').hidden = !q || n > 0;
+        $('#own').hidden = !!q; app.querySelectorAll('h2.phase,[data-now]').forEach(function (h) { h.hidden = !!q; }); if (more) { more.open = q ? true : !!openMore[i.id]; more.hidden = !!q && !more.querySelector('.plist:not([hidden])'); }
+        // the parts with a hit open while something is searched, and go back to how they were
+        app.querySelectorAll('[data-ph]').forEach(function (d) { if (q) { d.dataset.find = 1; d.open = !!d.querySelector('.plist:not([hidden])'); d.hidden = !d.open; } else if (d.dataset.find) { d.hidden = false; d.open = !!openPh[d.dataset.ph]; setTimeout(function () { delete d.dataset.find; }, 50); } }); $('#fno').hidden = !q || n > 0;
       };
     });
   }
@@ -316,7 +339,7 @@
   }
   function tunerBox(host, i) {
     var N = i.strings.length, fix = null, hist = [], quiet = 0, heard1 = false, since = 0, $ = function (q) { return host.querySelector(q); };
-    host.innerHTML = '<div class="tn">–</div><div class="gauge"><i class="mid"></i><i class="needle"></i></div><div class="gends small muted"><span>' + t('tnLow') + '</span><span>' + t('tnHigh') + '</span></div><p class="tmsg" role="status">' + t('tnStart') + '</p><div class="level" hidden><i></i></div><button class="btn primary lg" data-tmic>' + t('micOn') + '</button><div class="strs">' + i.strings.map(function (m, k) { return '<button class="btn" data-m="' + m + '"><b>' + noteShort(Music.nameOf(m)) + '</b><small>' + t('string', { n: N - k }) + '</small></button>'; }).join('') + '</div><p class="small muted">' + t('auto') + ' ' + t('micNote') + '</p>';
+    host.innerHTML = '<div class="tn">–</div><div class="gauge"><i class="mid"></i><i class="needle"></i></div><div class="gends small muted"><span>' + t('tnLow') + '</span><span>' + t('tnHigh') + '</span></div><p class="tmsg" role="status">' + t('tnStart') + '</p><div class="level" hidden><i></i></div><button class="btn primary lg" data-tmic>' + t('micOn') + '</button><div class="strs">' + i.strings.map(function (m, k) { return '<button class="btn" data-m="' + m + '"><b>' + noteShort(Music.nameOf(m)) + '</b><small>' + t('string', { n: N - k }) + '</small></button>'; }).join('') + '</div><p class="small muted">' + t('auto') + Lang.mark(' ') + t('micNote') + '</p>';
     var tn = $('.tn'), nd = $('.needle'), msg = $('.tmsg'), mb = $('[data-tmic]'), lev = $('.level');
     function idle() { return fix != null ? t('tnOne', { n: noteShort(Music.nameOf(fix)), k: N - i.strings.indexOf(fix) }) : t('pluck'); }
     var mic = new Music.Mic(function (hz, rms) {
@@ -354,7 +377,7 @@
       frame(i, 'tools', '<a class="back" href="' + href(i.id, 'tools') + '">' + Ic('left') + ' ' + t('tools') + '</a><h1>' + t('notes') + '</h1><div class="card tuner"><div class="seg"><button data-md="inst" class="on">' + t('onInst') + '</button><button data-md="staff">' + t('onStaff') + '</button></div><p>' + t('whichPos') + '</p><div id="q"></div><div class="ans"></div><p class="tmsg" role="status"></p><p class="small muted"><span id="sc"></span> ' + t(wide ? 'notesWide' : 'notesOnly') + '</p></div>');
       function ask() {
         var x; do { x = pool[Math.floor(Math.random() * pool.length)]; } while (pool.length > 1 && x === cur); cur = x; var nm = Music.spell(x).name;
-        $('#q').innerHTML = mode === 'staff' ? Music.staffNote(x) : i.view === 'keyboard' ? Music.keyboard([{ midi: x.midi, label: '?', cls: x.midi < 60 ? 'L' : 'R' }], [Math.min(x.midi, 55), Math.max(x.midi, 72)]) : Music.fretboard([{ string: x.string, fret: x.fret, label: '?' }], 4);
+        $('#q').innerHTML = mode === 'staff' ? Music.staffNote(x) : i.view === 'keyboard' ? Music.keyboard([{ midi: x.midi, label: '?', cls: x.midi < 60 ? 'L' : 'R' }], innerWidth < 560 ? [x.midi - 8, x.midi + 8] : [Math.min(x.midi, 55), Math.max(x.midi, 72)]) : Music.fretboard([{ string: x.string, fret: x.fret, label: '?' }], 4);
         var opts = {}; pool.forEach(function (p) { opts[Music.spell(p).name] = 1; }); 'CDEFGAB'.split('').forEach(function (c) { opts[c] = 1; });
         $('.ans').innerHTML = Object.keys(opts).sort(function (a, b) { return 'CDEFGAB'.indexOf(a[0]) - 'CDEFGAB'.indexOf(b[0]) || a.length - b.length; }).map(function (o) { return '<button class="btn" data-a="' + o + '">' + noteLabel(o) + '</button>'; }).join(''); $('.tmsg').textContent = '';
         app.querySelectorAll('[data-a]').forEach(function (b) {
@@ -372,7 +395,7 @@
     return load([indexOf(i)]).then(function (r) {
       var tot = 0, dn = 0; Object.keys(P.log).forEach(function (d) { var x = Day.secs(d); tot += x; if (x >= 30) dn++; });
       var done = Object.keys(P.done).filter(function (x) { return x.indexOf(i.id + '/') === 0; }).length;
-      frame(i, 'progress', '<div class="hero"><h1>' + t('progress') + '</h1></div><div class="stats"><div class="card"><b>' + t('min', { n: mins(tot) }) + '</b><span class="muted small">' + t('total') + '</span></div><div class="card"><b>' + dn + '</b><span class="muted small">' + t('daysP') + '</span></div><div class="card"><b>' + done + '/' + sessions(r[0]).length + '</b><span class="muted small">' + t('sess') + ' · ' + esc(L(i.name)) + '</span></div></div>' +
+      frame(i, 'progress', '<div class="hero"><h1>' + t('progress') + '</h1></div><div class="stats"><div class="card"><b>' + t('min', { n: mins(tot) }) + '</b><span class="muted small">' + t('total') + '</span></div><div class="card"><b>' + dn + '</b><span class="muted small">' + t('daysP') + '</span></div><div class="card"><b>' + done + '/' + sessions(r[0]).length + '</b><span class="muted small">' + t('sess') + '<br>' + esc(L(i.name)) + '</span></div></div>' +
         (function () { var nx = nextOf(i, r[0]); return '<div class="grid2 top">' + (nx ? '<div class="card next"><h4>' + t('next') + '</h4><h2>' + esc(L(nx.d.title)) + '</h2><p class="muted">' + t('week', { n: nx.w }) + ' · ' + t('session', { n: nx.s }) + ' · ' + t('min', { n: nx.d.minutes }) + '</p><a class="btn primary" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t(done ? 'cont' : 'startS') + '</a></div>' : '') + weekDots() + '</div>'; })() +
         App.last14(P) + '<div class="card" id="tk"></div>');
       var again = function () { Takes.mine().then(function (all) { all.reverse(); takeList($('#tk'), all, again); if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3><p class="muted">' + t('noRecs') + '</p>'; return App.others(all.map(function (x) { return x.rid; })).then(function (h) { if (!h || !$('#tk')) return; if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3>'; $('#tk').insertAdjacentHTML('beforeend', h); }); }); }; again();
@@ -417,7 +440,7 @@
   // when the learner last moved the page by hand
   App.moved = 0; ['wheel', 'touchmove'].forEach(function (n) { addEventListener(n, function () { App.moved = Date.now(); }, { passive: true }); }); addEventListener('keydown', function (e) { if (/^(Page|Arrow)(Up|Down)$|^(Home|End)$/.test(e.key)) App.moved = Date.now(); });
   addEventListener('hashchange', route); addEventListener('DOMContentLoaded', route);
-  addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + (/\/free-\d+-\d+$/.test(x.key) ? x.key.replace(/\/free-(\d+)-(\d+)$/, '/week/$1/$2') : x.key.replace('/', '/play/')), true); }).catch(function () {}); });
+  addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + (/\/free-\d+-\d+$/.test(x.key) ? x.key.replace(/\/free-(\d+)-(\d+)$/, '/week/$1/$2') : x.key.replace('/', '/play/')), function (open) { App.wanted = open ? S.unseen : null; Unseen(); }); }).catch(function () {}); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hash === '#sw')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   // a newer release is out: load it as soon as nobody is playing, typing or practising here
   var newer = false, tried = ''; try { tried = sessionStorage.getItem('study.release'); } catch (e) { /* private window */ }

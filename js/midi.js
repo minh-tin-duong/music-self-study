@@ -94,7 +94,7 @@
     open: function (at) {
       
       var modal = document.getElementById('modal'), un = null, d = MicPick.device(), say = ''; stopSound(); if (d === 'safari') d = 'mac'; if (d === 'other') d = 'win'; if (APP) d = 'ios';
-      dialog('<h2>' + t('miT') + '</h2><div class="micbox mibox" role="status"></div><div class="row center"><button class="btn primary" data-ble>' + t('miBle') + '</button><button class="btn" data-again>' + t('miUsb') + '</button><button class="btn" data-mic2>' + Ic('mic') + ' ' + t('miMic') + '</button></div><div class="miguide"></div><div class="row center"><button class="btn" data-x>' + t('micDone') + '</button></div>');
+      dialog('<h2>' + t('miT') + '</h2><div class="micbox mibox" role="status"></div><details class="miother plain" open><summary>' + t('miMore') + '</summary><div class="row center"><button class="btn primary" data-ble>' + t('miBle') + '</button><button class="btn" data-again>' + t('miUsb') + '</button><button class="btn" data-mic2>' + Ic('mic') + ' ' + t('miMic') + '</button></div><div class="miguide"></div></details><div class="row center"><button class="btn" data-x>' + t('micDone') + '</button></div>');
       var dlg = modal.firstChild, box = modal.querySelector('.mibox'), guide = modal.querySelector('.miguide'), $$ = function (x) { return modal.querySelector(x); };
       dlg.classList.add('roomy');
       function end() { if (un) un(); un = null; state = state.filter(function (f) { return f !== draw; }); watch.disconnect(); label(); }
@@ -117,12 +117,14 @@
           '<details' + (ios && at !== 'spk' ? ' open' : '') + '><summary>' + t('mgMic') + '</summary>' + list('mgMic1') + '</details>' + '<details class="mispk"' + (at === 'spk' ? ' open' : '') + '><summary>' + t('mgSpk') + '</summary><p class="small">' + md(t('mgSpkW')) + '</p>' + (APP ? '<p class="small">' + md(t('mgSpkNat')) + '</p>' : '') + list('mgSpk0') + '<p class="small">' + md(t('mgSpkOff')) + '</p><details class="incas"><summary>' + t('mgSpkCas') + '</summary>' + list('mgSpk1') + pairKey() + '</details></details>' + (d === 'ios' ? '' : '<details class="mifix"><summary>' + t('mgFix') + '</summary>' + list('mgFix_' + d) + (Ble.can ? '<button class="btn sm" data-all>' + t('miAll') + '</button>' : '') + '</details>');
         guide.querySelectorAll('[data-dev]').forEach(function (b) { b.onclick = function () { d = b.dataset.dev; help(); }; }); var a = guide.querySelector('[data-all]'); if (a) a.onclick = function () { blue(true); };
       }
+      // with a piano connected the window says so and offers Done and Disconnect; everything for connecting is folded away
+      function more(on) { var o = $$('.miother'); if (o.classList.contains('plain') !== on) return; o.classList.toggle('plain', !on); o.open = !on; $$('h2').textContent = t(on ? 'miOn' : 'miT'); $$('[data-x]').parentNode.hidden = on; }
       function draw() {
-        if (!box.isConnected) return; var l = S.midi === false ? [] : names(); $$('[data-ble]').classList.toggle('primary', !l.length);
+        if (!box.isConnected) return; var l = S.midi === false ? [] : names(); $$('[data-ble]').classList.toggle('primary', !l.length); more(!!l.length);
         if (l.length) { box.innerHTML = '<p><b class="ok-ink">' + Ic('check') + ' ' + esc(l.join(', ')) + '</b></p><p class="mik">' + t('miPress') + '</p><div class="inst"></div><p class="small muted">' + t('miNote') + '</p><div class="row center"><button class="btn primary" data-ok>' + t('micDone') + '</button>' + Midi.offButton('x') + '</div>'; box.querySelector('[data-ok]').onclick = $$('[data-x]').onclick; keys(); }
         else box.innerHTML = '<p>' + (Midi.freed ? '<b>' + t('miFree') + '</b>' + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) : say || (Ble.can || Midi.usb ? t('miStart') : t('miNo'))) + '</p>';
       }
-      function keys() { var b = box.querySelector('.inst'); if (!b) return; if (!b.firstChild) b.innerHTML = Music.piano([48, 83], b.clientWidth || 300, 100); Music.lamps(b, Object.keys(held).map(function (m) { return { midi: +m, label: '', cls: 'R' }; })); }
+      function keys() { var b = box.querySelector('.inst'); if (!b) return; if (!b.firstChild) b.innerHTML = Music.piano([48, 83], b.clientWidth || 300, innerHeight < 500 ? 64 : 100); Music.lamps(b, Object.keys(held).map(function (m) { return { midi: +m, label: '', cls: 'R' }; })); }
       function tell2(x) { say = '<b>' + x + '</b>'; draw(); }
       // nothing in the browser's list: nearly always a phone still holds the piano, so that comes first
       function lostList(x) {

@@ -197,7 +197,8 @@
   }
   // where a recording that covers only a part begins and ends: bars at either end that were not played at all are not counted as wrong
   function part(r, ex, a, b, few) {
-    function f(k) { var x = r.bars[k + ex.firstBar]; return x ? Math.max(0, x.ok) / x.n : null; } var lo = a, hi = b, k, n, s; while (lo < hi && !(f(lo) >= .5)) lo++; while (hi > lo && !(f(hi) >= .5)) hi--;
+    // "off": the bar in which the playing stopped, right after its beginning, counts as one that was not played
+    var off = -1; function f(k) { var x = r.bars[k + ex.firstBar]; return x ? k === off ? 0 : Math.max(0, x.ok) / x.n : null; } var lo = a, hi = b, k, n, s; while (lo < hi && !(f(lo) >= .5)) lo++; while (hi > lo && !(f(hi) >= .5)) hi--; if (hi + 1 < b && begun(r, ex, hi + 1)) off = hi + 1;
     function none(x, y) { n = s = 0; for (k = x; k <= y; k++) if (f(k) != null) { n++; s += f(k); } return n >= few && s / n < .15; }
     if (!none(a, lo - 1)) lo = a; if (!none(hi + 1, b)) hi = b;
     if (hi < b && hi > lo && begun(r, ex, hi)) hi--; return lo === a && hi === b || !(f(lo) >= .5 || f(hi) >= .5) ? null : [lo, hi];
@@ -216,11 +217,13 @@
     ex.events.forEach(function (e) { if (Music.barOf(ex, e.start) === last + 1) e.notes.forEach(function (x) { if (!hand || (x.hand === 'L' ? 'L' : 'R') === hand) n++; }); });
     return r.play.length - k > n + 2 ? Infinity : r.play[k].at - .04;
   }
+  // how many bars have to be missing at one end before they count as not played: more when the microphone listens, which can miss some, but fewer in a short piece
+  function least(exact, a, b) { return exact ? 2 : Math.min(4, Math.max(2, Math.round((b - a + 1) / 4))); }
   // Only a part was played: that part is graded, with every key that was pressed. again(until, a, b) grades once more.
   // A few right notes from a single bar of a longer piece are no grade ("few"); many wrong keys around them are a low one
   function settle(r, again, ex, a, b, hand, exact) {
-    if (r.heard <= 3 && r.total > 8) return { r: r, a: a, b: b, few: true };
-    var cut = r.heard > 3 && part(r, ex, a, b, exact ? 2 : 4), end;
+    if (r.heard <= 3 && (r.total > 8 || r.total > 2 * r.heard)) return { r: r, a: a, b: b, few: true };
+    var cut = r.heard > 3 && part(r, ex, a, b, least(exact, a, b)), end;
     // chosen bars, and a little more was played: the bar after them shows where they ended
     if (!cut) { end = r.heard > 3 && b < ex.bars - 1 ? tail(again(Infinity, a, b + 1), ex, b, hand) : Infinity; return { r: end < Infinity ? again(end, a, b) : r, a: a, b: b }; }
     var all = r; r = again(cut[1] < b ? tail(all, ex, cut[1], hand) : Infinity, cut[0], cut[1]);
@@ -249,7 +252,7 @@
      and the best one that goes as far as the others counts. Keys that belong to no try stay with the one before them, as wrong keys.
      got: [{at, midi, amp}], grade(from, until, lo, hi): the grade of what was played between two moments, of all bars or of lo to hi */
   function tries(got, grade, ex, a, b, hand, exact) {
-    var p = got.map(function (n) { return [n.at * 1000, n.dur * 1000, n.midi, Math.round((n.amp || .9) * 100)]; }), g0 = -999, cuts, all = [], best = null, full = function () { return grade(-1, Infinity); }, skip = ex.way && ex.way.skip || {}, edge = exact ? 1 : 3, many = 0;
+    var p = got.map(function (n) { return [n.at * 1000, n.dur * 1000, n.midi, Math.round((n.amp || .9) * 100)]; }), g0 = -999, cuts, all = [], best = null, full = function () { return grade(-1, Infinity); }, skip = ex.way && ex.way.skip || {}, edge = least(exact, a, b) - 1, many = 0;
     if (!exact) p = clear(p); p.sort(function (x, y) { return x[0] - y[0]; }); p.forEach(function (n, k) { if (k && n[0] - p[k - 1][0] > 60 || n[0] - g0 > 100) g0 = n[0]; n[4] = g0; }); p.sort(function (x, y) { return x[4] - y[4] || x[2] - y[2]; });
     // every note between the two bars as it stands on the page, first endings too
     function printed(hand) {

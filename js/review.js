@@ -34,7 +34,7 @@
   function nice(d) { return new Date(d + 'T12:00').toLocaleDateString(Lang.loc, { weekday: 'long', day: 'numeric', month: 'long' }); }
   function avg(n, a) { return t(n === 1 ? 'rvAvg1' : 'rvAvg', { n: n }) + ' · ' + t('rvMin', { a: a }); }
   // 1, 2, 3, 5 becomes 1–3, 5
-  function runs(l) { var o = []; l.forEach(function (n) { var z = o[o.length - 1]; if (z && n === z[1] + 1) z[1] = n; else if (!z || n !== z[1]) o.push([n, n]); }); return o.map(function (z) { return z[0] === z[1] ? z[0] : z[0] + (z[1] === z[0] + 1 ? ', ' : '–') + z[1]; }).join(', '); }
+  function runs(l) { var o = []; l.forEach(function (n) { var z = o[o.length - 1]; if (z && n === z[1] + 1) z[1] = n; else if (!z || n !== z[1]) o.push([n, n]); }); return o.map(function (z) { return z[0] === z[1] ? z[0] : z[0] + (z[1] === z[0] + 1 ? Lang.mark(', ') : '–') + z[1]; }).join(Lang.mark(', ')); }
   window.Review = {
     score: score, pieces: pieces, taped: taped, get: get,
     take: function (o) { if (!o || !o.profiles || JSON.stringify(o) === JSON.stringify(all)) return false; all = o; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { console.warn(e); } return true; },

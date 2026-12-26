@@ -54,7 +54,7 @@
   // the order in words: "1–8 ×2, 9–16 ×2, 1–16"
   function order(ex) {
     var l = []; if (ex.way) path(ex, 0, ex.bars - 1, true).forEach(function (s) { var p = l[l.length - 1]; if (p && p[0] === s.a && p[1] === s.b) p[2]++; else l.push([s.a, s.b, 1]); });
-    return l.map(function (z) { var g = between(ex, z[0], z[1]), a = g[0], b = g[1]; return (a === b ? a : a + '–' + b) + (z[2] > 1 ? ' ×' + z[2] : ''); }).join(', ');
+    return l.map(function (z) { var g = between(ex, z[0], z[1]), a = g[0], b = g[1]; return (a === b ? a : a + '–' + b) + (z[2] > 1 ? ' ×' + z[2] : ''); }).join(Lang.mark(', '));
   }
   // the notes that sound at a moment of the sheet, tied and long held ones too: [{n, i: event it begins with, left: beats still to come}].
   // before: only those that began earlier. A key that is struck again right after goes up for a moment first, like a finger does
@@ -217,7 +217,7 @@
 
   // ------------------------------------------------------------------ fretboard (string 1 on top, like tablature)
   function fretboard(dots, maxFret) {
-    var F = Math.max(4, maxFret || 4), W = 520, x0 = 58, fw = (W - x0 - 10) / F, y0 = 18, sh = 20, s = '';
+    var F = Math.max(4, maxFret || 4), W = Math.max(F > 5 ? 400 : 330, Math.min(520, innerWidth - 60)), x0 = 58, fw = (W - x0 - 10) / F, y0 = 18, sh = 20, s = '';
     s += '<rect class="fbwood" x="' + x0 + '" y="' + (y0 - 8) + '" width="' + (F * fw) + '" height="' + (5 * sh + 16) + '" rx="3"/>';
     [3, 5, 7, 9].forEach(function (f) { if (f <= F) s += '<circle class="fbmark" cx="' + (x0 + (f - .5) * fw) + '" cy="' + (y0 + 2.5 * sh) + '" r="5"/>'; });
     for (var f = 0; f <= F; f++) { s += '<line class="' + (f ? 'fbfret' : 'fbnut') + '" x1="' + (x0 + f * fw) + '" x2="' + (x0 + f * fw) + '" y1="' + (y0 - 8) + '" y2="' + (y0 + 5 * sh + 8) + '"/>'; if (f) s += text(x0 + (f - .5) * fw, y0 + 5 * sh + 25, f, 'fbn'); }
