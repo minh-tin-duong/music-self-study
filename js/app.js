@@ -146,7 +146,7 @@
       function nextBlock() { for (var q = 0; q < s.steps.length; q++) if (!tick(q)) return q; return -1; }
       function open(q, on) {
         var b = li[q].querySelector('.body'); b.hidden = !on; li[q].querySelector('.step-h').setAttribute('aria-expanded', on);
-        var d = b.querySelector('[data-e]'), e = d && ex[d.dataset.e]; if (on && e && !d.dataset.up) { d.dataset.up = 1; mount(d, e, i); }
+        var d = b.querySelector('.ex'), e = d && ex[d.dataset.e]; if (on && e && !d.dataset.up) { d.dataset.up = 1; mount(d, e, i); }
       }
       function draw() {
         var nb = nextBlock();
@@ -218,7 +218,7 @@
     return load([indexOf(i), sheets(i)]).then(function (r) {
       var ix = r[0], lib = r[1], by = {}, lv = {}; ix.pieces.forEach(function (p) { (by[p.week] = by[p.week] || []).push(p); });
       lib.forEach(function (p) { (lv[p.level] = lv[p.level] || []).push(p); });
-      function best(id) { var g = P.grades[i.id + '/' + id]; return g ? '<span class="tag ok">' + g.best + '/100</span>' : ''; }
+      function best(id) { var g = P.grades[i.id + '/' + id]; return g ? '<span class="tag' + (g.best >= 75 ? ' ok' : '') + '">' + g.best + '/100</span>' : ''; }
       function libHtml() {
         var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(L(p.title)) + '</b><span class="muted small">' + esc(L(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
         var ks = Object.keys(lv).map(Number), mine = ks.filter(function (n) { return n >= a && n <= b; }), rest = ks.filter(function (n) { return n < a || n > b; });

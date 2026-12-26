@@ -48,10 +48,13 @@
     l.forEach(function (x) { var z = out[out.length - 1]; times[x] = (times[x] || 0) + 1; if (z && z.b === x - 1 && z.n === times[x]) z.b = x; else out.push(z = { a: x, b: x, at: at, n: times[x] }); at += ex.barAt[x + 1] - ex.barAt[x]; });
     out.len = at; return out;
   }
+  // the number of a bar as printed on the sheet; between(a, b): a stretch of bars, the opening notes before bar 1 not named
+  function no(ex, b) { return ex.no && ex.no[b] != null ? ex.no[b] : ex.firstBar + b; }
+  function between(ex, a, b) { var x = no(ex, a), y = no(ex, b); if (!x && b > a) x = no(ex, a + 1); return [x, Math.max(x, y)]; }
   // the order in words: "1–8 ×2, 9–16 ×2, 1–16"
   function order(ex) {
     var l = []; if (ex.way) path(ex, 0, ex.bars - 1, true).forEach(function (s) { var p = l[l.length - 1]; if (p && p[0] === s.a && p[1] === s.b) p[2]++; else l.push([s.a, s.b, 1]); });
-    return l.map(function (z) { var a = ex.firstBar + z[0], b = ex.firstBar + z[1]; return (a === b ? a : a + '–' + b) + (z[2] > 1 ? ' ×' + z[2] : ''); }).join(', ');
+    return l.map(function (z) { var g = between(ex, z[0], z[1]), a = g[0], b = g[1]; return (a === b ? a : a + '–' + b) + (z[2] > 1 ? ' ×' + z[2] : ''); }).join(', ');
   }
   // the notes that sound at a moment of the sheet, tied and long held ones too: [{n, i: event it begins with, left: beats still to come}].
   // before: only those that began earlier. A key that is struck again right after goes up for a moment first, like a finger does
@@ -490,5 +493,5 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
     this.stop = function () { self.want = false; self.on = false; micOn = false; clearTimeout(raf); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
   }
 
-  window.Music = { warm: warm, pluck: pluck, soundAt: soundAt, passOf: passOf, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, piano: piano, lamps: lamps, late: function () { return ctx ? Math.round((ctx.outputLatency || 0) * 1000) : 0; }, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
+  window.Music = { no: no, between: between, warm: warm, pluck: pluck, soundAt: soundAt, passOf: passOf, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, piano: piano, lamps: lamps, late: function () { return ctx ? Math.round((ctx.outputLatency || 0) * 1000) : 0; }, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
 })();

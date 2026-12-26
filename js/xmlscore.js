@@ -102,7 +102,7 @@
           ev.forEach(function (e) { e.dur = Math.min.apply(null, e.notes.map(function (n) { return n.dur; })); });
           var ts = ms[Math.min(1, ms.length - 1)].ActiveTimeSignature, unit = ts && ts.Denominator >= 8 ? .5 : 1, full = ts ? ts.RealValue * 4 : 4, pick = barAt[1] < full - .01 && ms.length > 1;
           var frets = inst.view === 'fretboard' && recs.every(function (r) { return r.string; });
-          return { id: meta.id, title: meta.title, bpm: meta.bpm || Math.round(o.Sheet.DefaultStartTempoInBpm) || 72, bpb: full, unit: unit, count: full, firstBar: meta.firstBar || (pick ? 0 : 1), bars: ms.length, barAt: barAt, peds: peds, marks: tech === none ? [] : Feel.read(xml), skip: way ? way.skip : {}, way: way && way.signs.length ? way : null, events: ev, view: inst.view === 'fretboard' && !frets ? 'none' : inst.view, sound: inst.samples, credit: meta.credit, sight: meta.kind === 'sight-reading', osmd: o, box: box };
+          return { id: meta.id, title: meta.title, bpm: meta.bpm || Math.round(o.Sheet.DefaultStartTempoInBpm) || 72, bpb: full, unit: unit, count: full, firstBar: meta.firstBar || (pick ? 0 : 1), no: tech === none ? null : numbers(xml), bars: ms.length, barAt: barAt, peds: peds, marks: tech === none ? [] : Feel.read(xml), skip: way ? way.skip : {}, way: way && way.signs.length ? way : null, events: ev, view: inst.view === 'fretboard' && !frets ? 'none' : inst.view, sound: inst.samples, credit: meta.credit, sight: meta.kind === 'sight-reading', osmd: o, box: box };
         });
       });
     },
@@ -123,6 +123,8 @@
       ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { n.on.forEach(function (x) { tag(x.src, n.midi, i, x.at); }); }); });
     }
   };
+  // the bar numbers printed on the sheet: a part cut from a piece keeps its own, and both halves of a bar with a repeat sign in the middle have the same
+  function numbers(xml) { var l = []; new DOMParser().parseFromString(xml, 'application/xml').querySelectorAll('part:first-of-type > measure').forEach(function (m) { l.push(parseInt((m.getAttribute('number') || '').replace(/^X/, ''), 10)); }); return l.some(isNaN) ? null : l; }
   // the number of bars in each line
   function bars(ex) { var n = []; ex.osmd.GraphicSheet.MusicPages.forEach(function (p) { p.MusicSystems.forEach(function (s) { n.push(s.GraphicalMeasures.length); }); }); return n; }
   // where each line of music is on the page, in pixels; returns how far neighbors overlap at most

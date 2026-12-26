@@ -65,7 +65,8 @@
         if (z > m.at + .1) pts.push({ at: m.at, v: v1, z: z, to: g });
       });
       pts.sort(function (a, b) { return a.at - b.at; });
-      return function (at) { var v = base; for (var i = 0; i < pts.length && pts[i].at <= at + 1e-6; i++) { var p = pts[i]; v = p.z != null && at < p.z ? p.v + (p.to - p.v) * (at - p.at) / (p.z - p.at) : p.z != null ? (p.after != null ? p.after : p.to) : p.v; } return v; };
+      var f = function (at) { var v = base; for (var i = 0; i < pts.length && pts[i].at <= at + 1e-6; i++) { var p = pts[i]; v = p.z != null && at < p.z ? p.v + (p.to - p.v) * (at - p.at) / (p.z - p.at) : p.z != null ? (p.after != null ? p.after : p.to) : p.v; } return v; };
+      f.sweeps = pts.filter(function (p) { return p.z != null && p.after == null && p.z - p.at >= .8 * bar; }).map(function (p) { return { a: p.at, z: p.z, v: p.v, to: p.to }; }); return f;
     }
     var cur = { R: curve('R') }; cur.L = two ? curve('L') : cur.R;
     // ---- signs on single notes
@@ -127,7 +128,37 @@
     }
     // a fermata: the note is held about two thirds longer
     var stops = Object.keys(stop).map(function (k) { return { at: +k, d: Math.min(stop[k], bar) }; });
-    return ex.feel = { v: function (at, m) { return table[at.toFixed(3) + '|' + m]; }, f: f, stops: full ? stops : [], base: cur.R, slurs: slurs, lead: lead, spans: spans, printed: marks.some(function (m) { return m.k === 'dyn' || m.k === 'wedge' || m.k === 'from'; }) };
+    return ex.feel = { v: function (at, m) { return table[at.toFixed(3) + '|' + m]; }, f: f, stops: full ? stops : [], base: cur.R, marks: marks, sweeps: cur.R.sweeps, slurs: slurs, lead: lead, spans: spans, printed: marks.some(function (m) { return m.k === 'dyn' || m.k === 'wedge' || m.k === 'from'; }) };
+  }
+
+  // ---- how the learner's own loudness follows the printed marks, from the key strokes [{i: event, midi, h: hand, v: 1 to 127}] of a connected piano.
+  // Pianos and hands differ, so nothing is measured against fixed numbers: only louder and softer than the rest of the same playing.
+  function hear(ex, vel) {
+    var F = plan(ex); if (!F.printed || !vel || vel.length < 24) return null; var bars = {}, mean = function (l) { return l.reduce(function (s, x) { return s + x; }, 0) / l.length; };
+    vel.forEach(function (x) {
+      var at = ex.events[x.i].start, b = Music.barOf(ex, at), p = F.v(at, x.midi); if (!p || F.lead[b] !== x.h && vel.some(function (y) { return y.h !== x.h; })) return; var q = bars[b] = bars[b] || { b: b, v: [], p: [], at: [] };
+      q.at.push(at); q.p.push(F.base(at)); q.v.push(x.v - (p.v - F.base(at)) * .5);
+    });
+    var l = Object.keys(bars).map(function (k) { return bars[k]; }).filter(function (q) { return q.v.length >= 2; }).sort(function (x, y) { return x.b - y.b; }); if (l.length < 3) return null;
+    var P = l.map(function (q) { return mean(q.p); }), V = l.map(function (q) { return mean(q.v); }), mp = mean(P), mv = mean(V), sd = function (a, m) { return Math.sqrt(mean(a.map(function (x) { return (x - m) * (x - m); }))); }, sp = sd(P, mp), sv = sd(V, mv);
+    var all = vel.map(function (x) { return x.v; }), any = sd(all, mean(all)) > 1.2, tips = [], both = mean(P.map(function (x, k) { return (x - mp) * (V[k] - mv); })) / ((sp || 1) * (sv || 1)); if (!any) return null;     // a keyboard that sends the same strength for every key
+    function mark(b) { var z = ex.barAt[b + 1], m = null; F.marks.forEach(function (x) { if (x.k === 'dyn' && LEVEL[x.d] && x.at < z - .01) m = x; }); return m ? m.d : ''; }
+    var follows = sp >= 3 && both >= .8, lim = follows ? 10 : 7;                  // someone who follows the marks hears only about what really stands out
+    // stretches of bars that are clearly louder or softer than the marks ask, beside the rest of the playing
+    var run = null; function end() { if (run && Math.abs(run.want) >= 4 && (run.b > run.a || run.sum > 1.5 * lim)) { var m = mark(l[run.a].b); if (run.s > 0 ? LEVEL[m] > LEVEL.mp : LEVEL[m] < LEVEL.mf) m = ''; tips.push({ a: l[run.a].b, b: l[run.b].b, k: run.s > 0 ? 'soft' : 'loud', m: m, w: run.sum }); } run = null; }
+    if (sp >= 3) l.forEach(function (q, k) {
+      var d = (V[k] - mv) - (P[k] - mp), s = d > lim && P[k] < mp - 1.5 ? 1 : d < -lim && P[k] > mp + 1.5 ? -1 : 0; if (run && (run.s !== s || l[run.b].b !== q.b - 1 || Math.abs(P[k] - P[run.b]) > 9)) end(); if (!s) return;
+      if (!run) run = { a: k, b: k, s: s, sum: 0, want: 0 }; run.b = k; run.sum += Math.abs(d); if (Math.abs(P[k] - mp) > Math.abs(run.want)) run.want = P[k] - mp;
+    }); end();
+    // a printed crescendo or diminuendo of a bar or more that does not grow or fade
+    if (!follows) F.sweeps.forEach(function (s) {
+      var x = []; l.forEach(function (q) { q.at.forEach(function (at, k) { if (at >= s.a - .01 && at <= s.z + .01) x.push([at, q.v[k]]); }); }); if (x.length < 6) return; x.sort(function (m, n) { return m[0] - n[0]; });
+      var n = Math.max(2, Math.floor(x.length / 3)), d = mean(x.slice(-n).map(function (y) { return y[1]; })) - mean(x.slice(0, n).map(function (y) { return y[1]; })), want = s.to - s.v; if (Math.abs(want) < 7 || d * (want > 0 ? 1 : -1) >= 2.5) return;
+      var a = Music.barOf(ex, s.a), b = Music.barOf(ex, s.z - .05); if (!tips.some(function (t) { return t.a <= b && t.b >= a; })) tips.push({ a: a, b: b, k: want > 0 ? 'grow' : 'fade', m: '', w: Math.abs(want) + 3 });
+    });
+    var flat = sp >= 4 && sv < .4 * sp; tips = tips.sort(function (x, y) { return y.w - x.w; }).slice(0, 2).sort(function (x, y) { return x.a - y.a; });
+    var ds = F.marks.filter(function (m) { return m.k === 'dyn' && LEVEL[m.d]; }).map(function (m) { return m.d; }).sort(function (x, y) { return LEVEL[x] - LEVEL[y]; });
+    return { tips: tips, flat: flat && ds.length > 1 && ds[0] !== ds[ds.length - 1] ? [ds[0], ds[ds.length - 1]] : null, good: follows && !tips.length, more: follows && !tips.length && both * sv < .55 * sp, fit: both };
   }
 
   // ---- the clock of one pass: where each moment of the written music falls when it is played with expression, in beats of the steady speed
@@ -140,5 +171,5 @@
     function map(x, p, q) { if (x <= p[0]) return q[0] + x - p[0]; var a = 0, b = p.length - 1; if (x >= p[b]) return q[b] + x - p[b]; while (b - a > 1) { var m = (a + b) >> 1; if (p[m] <= x) a = m; else b = m; } return q[a] + (q[b] - q[a]) * (x - p[a]) / (p[b] - p[a] || 1); }
     return { to: function (x) { return map(x, at, to); }, back: function (x) { return map(x, to, at); }, len: t };
   }
-  window.Feel = { read: read, plan: plan, warp: warp, LEVEL: LEVEL, EVEN: EVEN };
+  window.Feel = { read: read, plan: plan, warp: warp, hear: hear, LEVEL: LEVEL, EVEN: EVEN };
 })();

@@ -169,7 +169,8 @@
     var gain = Object.keys(fault).map(function (b) { var f = fault[b], n = on.length > 1 ? Math.min(1, (good + f.late) / (on.length - 1)) : 1; return { n: +b, up: points(right + f.miss, N, extra - f.bad, swaps - f.swap, n, stops - f.stop, slide, one, exact).score - score }; }).filter(function (x) { return x.up > 0; }).sort(function (a, b) { return b.up - a.up || a.n - b.n; });
     var worst = Object.keys(bars).map(Number).sort(function (a, b) { return bars[a].ok / bars[a].n - bars[b].ok / bars[b].n || a - b; })[0];
     var weak = Object.keys(bars).map(Number).filter(function (b) { return bars[b].ok / bars[b].n < .8; }).sort(function (a, b) { return bars[a].ok / bars[a].n - bars[b].ok / bars[b].n || a - b; }).slice(0, 3).sort(function (a, b) { return a - b; });
-    return { score: score, cost: pts.cost, gain: gain, loud: loud, stops: stops, one: one, notes: Math.round(acc * 100), timing: Math.round(tim * 100), right: right, total: N, extra: extra, bpm: on.length > 2 ? Math.round(60 / beat) : 0, weak: weak, worst: worst, bars: bars, lost: lost, gap: off, drift: drift, state: state, heard: got.length, play: play, gone: gone };
+    var vel = []; if (exact) want.forEach(function (w, a) { var v = hit[a] != null && got[hit[a]].v; if (v) vel.push({ i: w.i, midi: w.midi, h: w.h, v: v }); });
+    return { score: score, cost: pts.cost, gain: gain, loud: loud, vel: vel, stops: stops, one: one, notes: Math.round(acc * 100), timing: Math.round(tim * 100), right: right, total: N, extra: extra, bpm: on.length > 2 ? Math.round(60 / beat) : 0, weak: weak, worst: worst, bars: bars, lost: lost, gap: off, drift: drift, state: state, heard: got.length, play: play, gone: gone };
   }
   // opt: a note held over from before the first bar of a part, or of a jump
   function wanted(ex, a, b, hand, way) {

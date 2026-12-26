@@ -8,7 +8,10 @@
   // where to find a note on a fretted instrument
   function place(n) { return n.string == null ? '' : ' (' + t(n.fret ? 'cAt' : 'cOpen', { s: n.string, f: n.fret }) + (n.fret && n.lh ? ', ' + t('cFinger', { n: n.lh }) : '') + ')'; }
   function evs(ex, a, b) { return ex.events.map(function (e, i) { return { e: e, i: i, bar: Music.barOf(ex, e.start) }; }).filter(function (x) { return x.bar >= a && x.bar <= b; }); }
-  function barName(ex, a, b) { a += ex.firstBar; b += ex.firstBar; return a === b ? t('cBar', { n: a }) : t('cBars', { a: a, b: b }); }
+  function barName(ex, a, b) { var g = Music.between(ex, a, b); return !g[1] ? t('cBar0') : g[0] === g[1] ? t('cBar', { n: g[0] }) : t('cBars', { a: g[0], b: g[1] }); }
+  // how the printed numbers differ from counting the bars: [[from this bar on, by so much], ...]; kept with a grade, because the sheet isn't at hand later
+  function shift(ex) { var l = [], d = 0; for (var k = 0; k < ex.bars; k++) { var x = Music.no(ex, k) - k - ex.firstBar; if (x !== d) l.push([k + ex.firstBar, d = x]); } return l.length ? l : undefined; }
+  function printed(s, n) { return n + (s && s.nb || []).reduce(function (d, x) { return x[0] <= n ? x[1] : d; }, 0); }
 
   // what went wrong in one bar, at most three sentences
   function barText(r, ex, bar) {
@@ -18,8 +21,10 @@
       var g = r.gap[x.i]; if (g == null) return; var n0 = x.e.notes[x.e.notes.length - 1];
       if (g > .7 && !stop) stop = n0; else if (g > 0) late.push(n0); else early.push(n0);
     });
-    swap.slice(0, 2).forEach(function (s) { out.push(t('cSwap', { a: noteLabel(Music.nameOf(s[1]).replace('#', '♯')), b: '<b>' + noteLabel(sp(s[0])) + '</b>' + place(s[0]) })); });
-    if (miss.length) { var l = uniq(miss.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>' + (miss.length < 3 ? place(n) : ''); })); out.push(t(l.length > 1 ? 'cMissN' : 'cMiss1', { n: join(l.slice(0, 4)) })); }
+    swap.slice(0, 2).forEach(function (s) { out.push(t(r.exact ? 'cSwapX' : 'cSwap', { a: noteLabel(Music.nameOf(s[1]).replace('#', '♯')), b: '<b>' + noteLabel(sp(s[0])) + '</b>' + place(s[0]) })); });
+    // from the keys of a piano it is certain which notes are missing, and in which hand
+    var both = r.exact && !r.hand && ex.events.some(function (e) { return e.notes.some(function (n) { return n.hand === 'L'; }); }); if (r.exact && miss.length) { ['R', 'L'].forEach(function (h) { var m = both ? miss.filter(function (n) { return (n.hand === 'L') === (h === 'L'); }) : h === 'R' ? miss : [], l = uniq(m.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>'; })); if (l.length) out.push(((both ? t(h === 'L' ? 'dL' : 'dR') + ': ' : '') + t(l.length > 1 ? 'cGoneN' : 'cGone1', { n: join(l.slice(0, 4)) })).replace(/^[a-zà-ỹ]/, function (c) { return c.toUpperCase(); })); }); }
+    else if (miss.length) { var l = uniq(miss.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>' + (miss.length < 3 ? place(n) : ''); })); out.push(t(l.length > 1 ? 'cMissN' : 'cMiss1', { n: join(l.slice(0, 4)) })); }
     if (stop) out.push(t('cStop', { n: '<b>' + noteLabel(sp(stop)) + '</b>' }));
     else if (late.length) out.push(t('cLate', { n: '<b>' + noteLabel(sp(late[0])) + '</b>' })); if (early.length) out.push(t('cEarly', { n: '<b>' + noteLabel(sp(early[0])) + '</b>' }));
     return { html: out.slice(0, 3).join(' '), kind: swap.length + miss.length > (stop ? 2 : late.length + early.length) ? 'notes' : stop ? 'stop' : late.length + early.length ? 'time' : 'notes' };
@@ -32,35 +37,35 @@
     function n() { return evs(ex, x, y).length; } if (n() < 4 && y < b) y++; if (n() < 4 && x > a) x--;
     return [x, y];
   }
-  function listBars(l) { var g = [], i; for (i = 0; i < l.length; i++) { var z = g[g.length - 1]; if (z && z[1] === l[i] - 1) z[1] = l[i]; else g.push([l[i], l[i]]); } return join(g.slice(0, 4).map(function (x) { return x[0] === x[1] ? x[0] + '' : x[0] + '–' + x[1]; })); }
+  function listBars(ex, l) { var g = [], i; for (i = 0; i < l.length; i++) { var z = g[g.length - 1]; if (z && z[1] === l[i] - 1) z[1] = l[i]; else g.push([l[i], l[i]]); } return join(g.slice(0, 4).map(function (x) { var y = Music.between(ex, x[0] - ex.firstBar, x[1] - ex.firstBar); return y[0] === y[1] ? y[0] + '' : y[0] + '–' + y[1]; })); }
 
   window.Coach = {
     // what a saved grade is for when it isn't the whole piece: one hand, some bars
-    part: function (s) { return !s || s.w || s.a == null ? '' : s.h && s.f ? t(s.h === 'L' ? 'hdL' : 'hdR') : (s.h ? t(s.h === 'L' ? 'hdL' : 'hdR') + ', ' : '') + t(s.a === s.b ? 'gShort1' : 'gShort', { a: s.a, b: s.b }); },
+    part: function (s) { return !s || s.w || s.a == null ? '' : s.h && s.f ? t(s.h === 'L' ? 'hdL' : 'hdR') : (s.h ? t(s.h === 'L' ? 'hdL' : 'hdR') + ', ' : '') + (function () { var a = printed(s, s.a), b = printed(s, s.b); if (!a && s.b > s.a) a = printed(s, s.a + 1); return t(a >= b ? 'gShort1' : 'gShort', { a: a, b: b }); })(); },
     // the grade in a few numbers, kept with the recording so that a day can be summed up later:
     // bars: [bar, right, notes, [not heard], [[heard, written]], "stop", "late" or "early"], the weakest six
     facts: function (r, ex, a, b, whole) {
       var l = Object.keys(r.bars).map(Number).filter(function (n) { return r.bars[n].ok < r.bars[n].n; }).sort(function (x, y) { return r.bars[x].ok / r.bars[x].n - r.bars[y].ok / r.bars[y].n || x - y; }).slice(0, 6);
-      return { ok: r.right, n: r.total, tm: r.timing, bpm: r.bpm, tg: ex.bpm, a: ex.firstBar + a, b: ex.firstBar + b, w: whole ? 1 : 0, h: r.hand || undefined, f: !a && b === ex.bars - 1 ? 1 : undefined, x: r.exact ? 1 : 0, q: Coach.quality(r, ex, a, b), dr: r.drift || 0, bars: l.map(function (n) {
+      return { ok: r.right, n: r.total, tm: r.timing, bpm: r.bpm, tg: ex.bpm, a: ex.firstBar + a, b: ex.firstBar + b, nb: shift(ex), w: whole ? 1 : 0, h: r.hand || undefined, f: !a && b === ex.bars - 1 ? 1 : undefined, x: r.exact ? 1 : 0, q: Coach.quality(r, ex, a, b), dr: r.drift || 0, bars: l.map(function (n) {
         var miss = [], swap = [], gap = ''; evs(ex, n - ex.firstBar, n - ex.firstBar).forEach(function (x) { (r.lost[x.i] || []).forEach(function (m) { var w = x.e.notes.filter(function (z) { return z.midi === m.midi; })[0]; if (!w) return; if (m.as != null) swap.push([Music.nameOf(m.as), sp(w)]); else miss.push(sp(w)); }); var g = r.gap[x.i]; if (g != null && gap !== 'stop') gap = g > .7 ? 'stop' : g > 0 ? 'late' : 'early'; });
         return [n, r.bars[n].ok, r.bars[n].n, uniq(miss).slice(0, 4), swap.slice(0, 2), gap];
       }) };
     },
     // how each bar went, one digit per bar: 9 is all right, "-" has no notes
     quality: function (r, ex, a, b) { var s = '', x; for (var n = a + ex.firstBar; n <= b + ex.firstBar; n++) { x = r.bars[n]; s += x ? Math.max(0, Math.floor(9 * x.ok / x.n + .001)) : '-'; } return s; },
-    barName: barName,
+    barName: barName, shift: shift,
     // r: result of Grade.compare; a, b: bars played; whole: the whole piece was played
     look: function (r, ex, a, b) {
       var acc = r.right / r.total, probs = [], fix = null, clean = [], good = [], lastE = evs(ex, a, b).pop(), next;
       if (acc < .35) return { unsure: true, good: [], probs: [], next: r.exact ? 'keys' : 'unsure' };
       if (r.one) return { good: r.timing >= 88 ? [t('cSteady')] : [], probs: [], fix: null, next: 'one' };
       for (var k = a; k <= b; k++) if (r.bars[k + ex.firstBar] && r.bars[k + ex.firstBar].ok >= r.bars[k + ex.firstBar].n) clean.push(k + ex.firstBar);
-      if (r.right === r.total) good.push(t('cAll')); else if (clean.length) good.push(t(clean.length > 1 ? 'cCleanN' : 'cClean1', { n: listBars(clean) }));
+      if (r.right === r.total) good.push(t('cAll')); else if (clean.length) good.push(t(clean.length > 1 ? 'cCleanN' : 'cClean1', { n: listBars(ex, clean) }));
       if (r.timing >= 88 && r.total > 3) good.push(t('cSteady')); if (!good.length) good.push(t(lastE && r.state[lastE.i] !== 'miss' ? 'cEnd' : 'cTried'));
       // the bars with the most trouble, in playing order; single slips are named too, even when no exercise is needed
       var bad = Object.keys(r.bars).map(Number).filter(function (n) { return r.bars[n].ok < r.bars[n].n; }).sort(function (x, y) { return r.bars[x].ok / r.bars[x].n - r.bars[y].ok / r.bars[y].n || x - y; }).slice(0, 4).sort(function (x, y) { return x - y; });
       if (r.drift) probs.push({ html: t(r.drift > 0 ? 'cRush' : 'cDrag') });
-      bad.forEach(function (n) { var x = barText(r, ex, n - ex.firstBar); if (x.html && !(r.drift && x.kind === 'time')) probs.push({ n: n, html: x.html }); });
+      bad.forEach(function (n) { var x = barText(r, ex, n - ex.firstBar); if (x.html && !(r.drift && x.kind === 'time')) probs.push({ n: n, at: barName(ex, n - ex.firstBar, n - ex.firstBar), html: x.html }); });
       // the exercise is for the bar that would raise the grade most
       var first = r.gain && r.gain[0] && (r.gain[0].up >= 2 || r.weak.length) ? r.gain[0].n : r.weak.length ? r.worst : null;
       if (first != null) fix = Coach.fixFor(r, ex, first - ex.firstBar, a, b);
@@ -77,7 +82,7 @@
       l.forEach(function (x) { var n = x.e.notes.slice().sort(function (p, q) { return q.midi - p.midi; })[0]; names.push(noteLabel(sp(n))); });
       function b(d, x) { return ' <button class="btn sm" data-do="' + d + '">▶ ' + x + '</button>'; }
       var s = [t('dHear') + b('hear', t('dHearB'))];
-      if (f.kind === 'time') s.push(t('dClap') + b('clap', t('dClapB'))); else if (f.kind === 'stop') s.push(t('dCross', { n: f.b + ex.firstBar })); else s.push(t('dSay') + ' <b>' + esc(names.slice(0, 12).join(' · ')) + (names.length > 12 ? ' …' : '') + '</b>');
+      if (f.kind === 'time') s.push(t('dClap') + b('clap', t('dClapB'))); else if (f.kind === 'stop') s.push(t('dCross', { n: Music.no(ex, f.b) })); else s.push(t('dSay') + ' <b>' + esc(names.slice(0, 12).join(' · ')) + (names.length > 12 ? ' …' : '') + '</b>');
       if (both) s.push(t('dHands') + b('R', t('dR')) + b('L', t('dL')));
       s.push(t('dLoop', { n: pct }) + b('loop', t('dLoopB', { n: pct })));
       s.push(t('dRec', { n: barName(ex, f.a, f.b) }) + ' <button class="btn sm primary" data-do="rec">● ' + t('dRecB') + '</button>');
