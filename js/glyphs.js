@@ -15,21 +15,48 @@ window.GLYPHS = {
  "r1": "M282 -109V-17C282 -2 270 9 256 9H26C11 9 0 -2 0 -17V-109C0 -123 11 -135 26 -135H256C270 -135 282 -123 282 -109Z",
  "r8": "M134 107C134 144 104 174 67 174C30 174 0 144 0 107C0 86 12 68 27 56C36 50 45 45 55 43C63 41 72 39 81 39C95 39 109 42 120 46C134 50 143 54 156 61C158 62 160 62 161 62C165 62 166 58 166 53C166 50 166 46 165 42C162 27 90 -172 72 -238C72 -250 95 -251 101 -251C112 -251 126 -249 136 -241C139 -239 237 112 237 112C241 130 246 146 247 151C247 161 237 166 235 167C233 167 230 167 224 163C217 157 167 97 134 97Z"
 };
-// line icons for buttons, all drawn on the same 24 by 24 grid
+// Icons, all drawn for this app on the same 24 by 24 grid: lines 2 wide with round ends, solid where something sounds or can be pressed.
+// Ic(name) takes the color of the text around it. The instruments are drawn from real proportions (classical guitar; piano keys F to B in one frame).
 window.Ic = (function () {
   var P = {
-    play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke-linejoin="round"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
-    piano: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M9 13v6.5M15 13v6.5"/><path d="M7.4 4.5V13h3.2V4.5M13.4 4.5V13h3.2V4.5" fill="currentColor"/>',
-    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/>', rec: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/>',
-    pace: '<path d="M4 12a8 8 0 1 1 2.6 5.9"/><path d="M4 20v-4.2h4.2M12 7.5V12l3 2"/>', more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-    loop: '<path d="M17 3l3.5 3.5L17 10M7 21l-3.5-3.5L7 14"/><path d="M20.5 6.5H8a4.5 4.5 0 0 0-4.5 4.5v1M3.5 17.5H16a4.5 4.5 0 0 0 4.5-4.5v-1"/>',
-    back: '<path d="M15 5l-7 7 7 7"/>', pages: '<rect x="4" y="3" width="12" height="16" rx="1.5"/><path d="M8 21.5h10.5a1.5 1.5 0 0 0 1.5-1.5V7M7.5 8h5M7.5 11.5h5M7.5 15h3"/>',
-    guitar: '<path d="M14.6 9.4c-1.5-1.5-3.6-1.4-4.8-.2-.7.7-.7 1.5-1.5 1.9-1.1.5-2.6.3-3.9 1.6-2 2-1.9 4.9 0 6.9s4.9 2 6.9 0c1.3-1.3 1.1-2.8 1.6-3.9.4-.8 1.2-.8 1.9-1.5 1.2-1.2 1.3-3.3-.2-4.8z"/><circle cx="10.4" cy="13.6" r="1.6"/><path d="M13.4 10.6 19.6 4.4M18.2 3l2.8 2.8"/>',
-    star: '<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z" fill="currentColor"/>', pen: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>', moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
-    metro: '<path d="M8.8 3.5h6.4L19 20.5H5z"/><path d="M12 16.5l5.6-9.4M6.2 16.5h11.6"/>', cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>',
-    gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.8"/>'
+    play: '<path d="M6.5 5.3v13.4a1.6 1.6 0 0 0 2.44 1.36l10.9-6.7a1.6 1.6 0 0 0 0-2.72L8.94 3.94A1.6 1.6 0 0 0 6.5 5.3z" fill="currentColor" stroke="none"/>',
+    stop: '<rect x="5" y="5" width="14" height="14" rx="2.6" fill="currentColor" stroke="none"/>',
+    guitar: '<g transform="translate(14.08 9.92) scale(0.0308) rotate(45)" fill="currentColor" stroke="none"><path fill-rule="evenodd" d="M0 0H40C104 0 150 38 150 100C150 151 122 168 122 212C122 262 196 284 196 368C196 448 124 494 0 494S-196 448 -196 368C-196 284 -122 262 -122 212C-122 168 -150 151 -150 100C-150 38 -104 0 -40 0ZM-56 176a56 56 0 1 0 112 0a56 56 0 1 0 -112 0ZM-66 342h132a20 20 0 0 1 0 40h-132a20 20 0 0 1 0 -40Z"/><path d="M-37 14V-198L-56 -224V-326Q-56 -340 -42 -340H42Q56 -340 56 -326V-224L37 -198V14Z"/><path d="M-80 -252H80M-80 -304H80" stroke="currentColor" stroke-width="26"/></g>',
+    mic: '<rect x="8.3" y="2" width="7.4" height="12.6" rx="3.7" fill="currentColor" stroke="none"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/>',
+    rec: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>',
+    wait: '<path d="M5 2.8h14M5 21.2h14M7 2.8v3.4c0 3 5 4.3 5 5.8s-5 2.8-5 5.8v3.4M17 2.8v3.4c0 3-5 4.3-5 5.8s5 2.8 5 5.8v3.4"/>',
+    more: '<path d="M3 7h9.5M18.5 7H21M3 17h2.5M11.5 17H21"/><circle cx="15.5" cy="7" r="3"/><circle cx="8.5" cy="17" r="3"/>',
+    loop: '<path d="M17 2l3.8 3.8L17 9.6M7 22l-3.8-3.8L7 14.4"/><path d="M20.3 5.8H8a4.8 4.8 0 0 0-4.8 4.8v0.9M3.7 18.2H16a4.8 4.8 0 0 0 4.8-4.8v-0.9"/>',
+    metro: '<path d="M15.6 6L15 3.6a1 1 0 0 0-1-0.8H9.8a1 1 0 0 0-1 0.8L5 20a1 1 0 0 0 1 1.2h12a1 1 0 0 0 1-1.2l-1.5-6.5"/><path d="M11.5 16.5L20 4.5"/>',
+    back: '<path d="M15 4.5L7.5 12l7.5 7.5"/>',
+    left: '<path d="M20 12H4.5M11 5.5L4.5 12l6.5 6.5"/>',
+    right: '<path d="M4 12h15.5M13 5.5l6.5 6.5-6.5 6.5"/>',
+    ext: '<path d="M14 3.5h6.5V10M20 4L11.5 12.5M18 14v4.5a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/>',
+    check: '<path d="M4.5 12.8l5 5L19.5 7" stroke-width="2.6"/>',
+    redo: '<path d="M20.5 3.5V9H15M20 9a8.6 8.6 0 1 0 0.6 4.5"/>',
+    pages: '<path d="M8 2.8h7.5L20 7.3V16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2z" transform="translate(1 0)"/><path d="M15.5 3v4.8h5M3.5 7.5V19a2.5 2.5 0 0 0 2.5 2.5h10"/>',
+    note: '<path d="M9 17.5V5.2l11-2.4v12.4M9 9.2l11-2.4"/><ellipse cx="6" cy="17.8" rx="3.7" ry="3" transform="rotate(-18 6 17.8)" fill="currentColor" stroke="none"/><ellipse cx="17" cy="15.5" rx="3.7" ry="3" transform="rotate(-18 17 15.5)" fill="currentColor" stroke="none"/>',
+    reading: '<path d="M2 6h20M2 12h20M2 18h20" stroke-width="1.6"/><path d="M15.5 15V2.5" stroke-width="2.4"/><ellipse cx="11.6" cy="15.3" rx="4.9" ry="3.8" transform="rotate(-18 11.6 15.3)" fill="currentColor" stroke="none"/>',
+    tuner: '<path d="M7 2.5V9a5 5 0 0 0 10 0V2.5M12 14V21.5" stroke-width="2.8"/>',
+    star: '<path d="M12 2.3c0.5 0 0.90.3 1.10.7l2.5 5.2 5.70.8c1 0.1 1.4 1.30.7 2l-4.2 4 1 5.7c0.2 1-0.8 1.7-1.7 1.3L12 19.3 6.9 22c-0.90.4-1.9-0.3-1.7-1.3l1-5.7-4.2-4c-0.7-0.7-0.3-1.90.7-2l5.7-0.8L10.9 3c0.2-0.40.6-0.7 1.1-0.7z" fill="currentColor" stroke="none"/>',
+    pen: '<path d="M3.5 20.5l1.2-5L16.2 4a2.7 2.7 0 0 1 3.8 3.8L8.5 19.3zM14 6.2l3.8 3.8"/>',
+    person: '<circle cx="12" cy="7.5" r="4.5"/><path d="M3.5 21.5c0.5-4.7 3.9-7 8.5-7s8 2.3 8.5 7"/>',
+    sun: '<circle cx="12" cy="12" r="4.3"/><path d="M12 1.8v2.4M12 19.8v2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M1.8 12h2.4M19.8 12h2.4M6.5 17.5l-1.7 1.7M19.2 4.8l-1.7 1.7"/>',
+    moon: '<path d="M20.8 14.2A9 9 0 1 1 9.8 3.2a7.2 7.2 0 0 0 11 11z"/>',
+    cal: '<rect x="3" y="4.5" width="18" height="17" rx="2.6"/><path d="M3.5 10.5h17M8 2.2v4.3M16 2.2v4.3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6.8V12l3.5 2.2"/>',
+    gear: '<path d="M10.02 5.6L10.24 2.87L13.76 2.87L13.98 5.6A6.7 6.7 0 0 1 15.13 6.07L17.22 4.3L19.7 6.78L17.93 8.87A6.7 6.7 0 0 1 18.4 10.02L21.13 10.24L21.13 13.76L18.4 13.98A6.7 6.7 0 0 1 17.93 15.13L19.7 17.22L17.22 19.7L15.13 17.93A6.7 6.7 0 0 1 13.98 18.4L13.76 21.13L10.24 21.13L10.02 18.4A6.7 6.7 0 0 1 8.87 17.93L6.78 19.7L4.3 17.22L6.07 15.13A6.7 6.7 0 0 1 5.6 13.98L2.87 13.76L2.87 10.24L5.6 10.02A6.7 6.7 0 0 1 6.07 8.87L4.3 6.78L6.78 4.3L8.87 6.07A6.7 6.7 0 0 1 10.02 5.6Z"/><circle cx="12" cy="12" r="2.9"/>',
+    piano: '<rect x="2" y="3.5" width="20" height="17" rx="2.8"/><path d="M8.7 13v7M15.3 13v7" stroke-width="1.8"/><path d="M6.5 3.5h4.4v9.6a1.1 1.1 0 0 1-1.1 1.1H7.6a1.1 1.1 0 0 1-1.1-1.1zM13.1 3.5h4.4v9.6a1.1 1.1 0 0 1-1.1 1.1h-2.2a1.1 1.1 0 0 1-1.1-1.1z" fill="currentColor" stroke="none"/>'
   };
   return function (n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; };
 })();
+// Pictures of the instruments in color for the home page, and the app's own mark (a treble clef)
+window.Art = (function () {
+  var P = {
+    guitar: '<g transform="translate(37.74 26.26) scale(0.0851) rotate(45)"><path d="M-80 -252H80M-80 -304H80" stroke="#5E2A10" stroke-width="28" stroke-linecap="round"/><path d="M0 0H40C104 0 150 38 150 100C150 151 122 168 122 212C122 262 196 284 196 368C196 448 124 494 0 494S-196 448 -196 368C-196 284 -122 262 -122 212C-122 168 -150 151 -150 100C-150 38 -104 0 -40 0Z" fill="#E89A3C" stroke="#5E2A10" stroke-width="20" stroke-linejoin="round"/><path d="M-37 120V-198L-56 -224V-326Q-56 -340 -42 -340H42Q56 -340 56 -326V-224L37 -198V120Z" fill="#5E2A10"/><circle cx="0" cy="176" r="62" fill="#3A1A0A"/><path d="M-72 344h144a20 20 0 0 1 0 40h-144a20 20 0 0 1 0 -40Z" fill="#5E2A10"/></g>',
+    piano: '<rect x="3" y="9" width="58" height="46" rx="7" fill="#5E2A10"/><path d="M7 13h15.8v35.5a2.5 2.5 0 0 1 -2.5 2.5h-10.8a2.5 2.5 0 0 1 -2.5 -2.5z" fill="#FFFDF8"/><path d="M24.1 13h15.8v35.5a2.5 2.5 0 0 1 -2.5 2.5h-10.8a2.5 2.5 0 0 1 -2.5 -2.5z" fill="#FFFDF8"/><path d="M41.2 13h15.8v35.5a2.5 2.5 0 0 1 -2.5 2.5h-10.8a2.5 2.5 0 0 1 -2.5 -2.5z" fill="#FFFDF8"/><path d="M17.7 13h11.5v20.5a2 2 0 0 1 -2 2h-7.5a2 2 0 0 1 -2 -2zM34.8 13h11.5v20.5a2 2 0 0 1 -2 2h-7.5a2 2 0 0 1 -2 -2z" fill="#1E1512"/>'
+  }, n = 0;
+  // every picture gets its own gradient name: a page can show the same one twice
+  return function (k) { n++; return '<svg class="art" viewBox="0 0 64 64" aria-hidden="true">' + P[k].replace(/(id="|url\(#)(\w+)/g, '$1$2' + n) + '</svg>'; };
+})();
+window.Mark = '<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="34" transform="translate(11.1 19.35) scale(.0152 -.0152)" d="' + GLYPHS.clef + '"/></svg>';

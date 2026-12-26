@@ -28,7 +28,7 @@
     // the panel: permission, choice, live level, try again, and what to do when it is blocked
     open: function (err, after) {
       var modal = document.getElementById('modal'), st = null, raf = 0, dead = false, node;
-      stopSound(); dialog('<h2>' + t('micT') + '</h2><div class="micbox"></div><div class="row center"><button class="btn" data-again>↻ ' + t('micAgain') + '</button><button class="btn primary" data-x>' + t('micDone') + '</button></div><p class="small muted">' + t('micNote') + '</p>');
+      stopSound(); dialog('<h2>' + t('micT') + '</h2><div class="micbox"></div><div class="row center"><button class="btn" data-again>' + Ic('redo') + ' ' + t('micAgain') + '</button><button class="btn primary" data-x>' + t('micDone') + '</button></div><p class="small muted">' + t('micNote') + '</p>');
       var dlg = modal.firstChild, box = modal.querySelector('.micbox');
       function close() { if (dead) return; dead = true; cancelAnimationFrame(raf); watch.disconnect(); if (node) node.disconnect(); stopS(st); Music.setMic(false); }
       var watch = new MutationObserver(function () { if (!dlg.isConnected) close(); }); watch.observe(modal, { childList: true });
@@ -47,7 +47,7 @@
         (function f() {
           if (dead || !box.isConnected) return; an.getFloatTimeDomainData(d); var m = 0; for (var i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); top = Math.max(m, top * .93);
           bar.style.width = Math.max(0, Math.min(100, 100 + 20 * Math.log10(top + 1e-6) * 1.9)) + '%'; bar.className = top > .97 ? 'hot' : '';
-          if (!ok && top > .03) { ok = true; say.innerHTML = '<b class="ok-ink">✓ ' + t('micOk') + '</b>'; } else if (!ok && Date.now() - t0 > 6000) say.textContent = t('micSilent');
+          if (!ok && top > .03) { ok = true; say.innerHTML = '<b class="ok-ink">' + Ic('check') + ' ' + t('micOk') + '</b>'; } else if (!ok && Date.now() - t0 > 6000) say.textContent = t('micSilent');
           raf = requestAnimationFrame(f);
         })();
       }
