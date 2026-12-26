@@ -71,25 +71,30 @@
     var h = ratios.length >> 1, drift = ratios.length >= 10 ? median(ratios.slice(0, h)) / median(ratios.slice(h)) : 1;
     drift = drift > 1.12 ? 1 : drift < .89 ? -1 : 0;
     // sounds that belong to no note: skip quiet ones, and overtones or echoes of notes that were right
-    var t0 = on.length ? on[0].at - .3 : 0, t1 = on.length ? on[on.length - 1].at + beat : 0, extra = got.filter(function (g, q) {
+    var t0 = on.length ? on[0].at - .3 : 0, t1 = on.length ? on[on.length - 1].at + beat : 0, wrong = got.map(function (g, q) {
       if (used[q]) return false; if (exact) return true; if (g.amp < .42 || g.dur < .09 || g.at < t0 || g.at > t1) return false;
       return !got.some(function (h, z) { var d = Math.abs(g.midi - h.midi); return used[z] && h.at < g.at + .08 && h.at + h.dur > g.at - .3 && (d % 12 === 0 || d === 19 || d === 28); });
-    }).length;
+    }), extra = wrong.filter(Boolean).length;
     // for a missing note: was another, unused sound heard where it should have been? Overtones of neighbours do not count
-    var lost = {}; want.forEach(function (w, a) {
+    var lost = {}, gone = []; want.forEach(function (w, a) {
       if (hit[a] != null) return; var p = null, q = null; on.forEach(function (o) { if (o.beat <= w.beat) p = o; else if (!q) q = o; });
       var at = p && q ? p.at + (q.at - p.at) * (w.beat - p.beat) / (q.beat - p.beat) : p ? p.at + (w.beat - p.beat) * beat : q ? q.at - (q.beat - w.beat) * beat : 0, as = null, bd = 9;
       got.forEach(function (g, z) { var d = Math.abs(g.midi - w.midi), far = Math.abs(g.at - at) / beat; if (used[z] || used['s' + z] || g.amp < .38 || d > 7 || far > .35) return; if (!exact && got.some(function (o, y) { var e = g.midi - o.midi; return used[y] && Math.abs(o.at - g.at) < .12 && (e === 12 || e === 19 || e === 24 || e === 28); })) return; if (d + far < bd) { bd = d + far; as = z; } });
-      if (as != null) used['s' + as] = 1; (lost[w.i] = lost[w.i] || []).push({ midi: w.midi, as: as == null ? null : got[as].midi });
+      if (as != null) used['s' + as] = 1; gone.push({ at: at, midi: w.midi, i: w.i }); (lost[w.i] = lost[w.i] || []).push({ midi: w.midi, as: as == null ? null : got[as].midi });
     });
     var right = hit.filter(function (x) { return x != null; }).length, bars = {}, state = {};
     want.forEach(function (w, a) { var b = bars[w.bar] = bars[w.bar] || { ok: 0, n: 0 }; b.n++; if (hit[a] != null) b.ok++; if (hit[a] == null) state[w.i] = 'miss'; else if (!state[w.i]) state[w.i] = late[w.i] || 'ok'; });
     Object.keys(late).forEach(function (i) { var w = want.filter(function (x) { return x.i === +i; })[0]; bars[w.bar].ok -= .4; });
+    // what was really played, note by note, for listening back: right, too early or late, or not in the music ("bad"), and what was left out
+    var play = got.map(function (g, q) { return { at: g.at, dur: g.dur, midi: g.midi, i: -1, st: wrong[q] ? 'bad' : '' }; }); want.forEach(function (w, a) { if (hit[a] != null) { play[hit[a]].i = w.i; play[hit[a]].st = late[w.i] || 'ok'; } });
+    // the same for each printed note, so that one missed note does not color the whole chord; not listed among the bars' own states
+    var heads = {}; want.forEach(function (w, a) { var h = heads[w.i] = heads[w.i] || {}, z = hit[a] == null ? 'miss' : late[w.i] ? 'late' : 'ok'; if (!h[w.midi] || z === 'miss' || h[w.midi] === 'ok') h[w.midi] = z; }); Object.defineProperty(state, 'heads', { value: heads });
+    play.sort(function (x, y) { return x.at - y.at; }); play.reduce(function (i, x) { if (x.st === 'bad') { x.by = i; return i; } return x.i >= 0 ? x.i : i; }, on.length ? on[0].i : 0);
     var acc = right / N, tim = on.length > 1 ? good / (on.length - 1) : right ? 1 : 0;
     var score = Math.max(0, Math.round(100 * (acc * .7 + acc * tim * .3) - Math.min(10, 40 * extra / N)));
     var worst = Object.keys(bars).map(Number).sort(function (a, b) { return bars[a].ok / bars[a].n - bars[b].ok / bars[b].n || a - b; })[0];
     var weak = Object.keys(bars).map(Number).filter(function (b) { return bars[b].ok / bars[b].n < .8; }).sort(function (a, b) { return bars[a].ok / bars[a].n - bars[b].ok / bars[b].n || a - b; }).slice(0, 3).sort(function (a, b) { return a - b; });
-    return { score: score, notes: Math.round(acc * 100), timing: Math.round(tim * 100), right: right, total: N, extra: extra, bpm: on.length > 2 ? Math.round(60 / beat) : 0, weak: weak, worst: worst, bars: bars, lost: lost, gap: off, drift: drift, state: state, heard: got.length };
+    return { score: score, notes: Math.round(acc * 100), timing: Math.round(tim * 100), right: right, total: N, extra: extra, bpm: on.length > 2 ? Math.round(60 / beat) : 0, weak: weak, worst: worst, bars: bars, lost: lost, gap: off, drift: drift, state: state, heard: got.length, play: play, gone: gone };
   }
   function wanted(ex, a, b, hand, way) { var want = []; Music.path(ex, a, b, way).forEach(function (s) { var a0 = ex.barAt[s.a], z0 = ex.barAt[s.b + 1]; ex.events.forEach(function (e, i) { if (e.start < a0 - 1e-6 || e.start > z0 - 1e-6) return; var bar = Music.barOf(ex, e.start); e.notes.slice().sort(function (x, y) { return x.midi - y.midi; }).forEach(function (n) { if (!n.tied && (!hand || (n.hand === 'L' ? 'L' : 'R') === hand)) want.push({ beat: e.start - a0 + s.at, midi: n.midi, i: i, bar: bar + ex.firstBar }); }); }); }); return want; }
   // the whole piece may be played with all of its repeats, with some or with none: the way that fits best counts, so a repeat left out costs nothing
@@ -99,7 +104,13 @@
     var off = {}, r = go(true), z = go(); if (r.score >= 97) return r;
     ex.way.signs.forEach(function (s) { var o = Object.assign({}, off), x; o[s] = 1; x = go(o); if (x.score > r.score) { r = x; off = o; } }); return z.score >= r.score ? z : r;
   }
-  window.Grade = {
+  // where a recording that covers only a part begins and ends: bars at either end that were not played at all are not counted as wrong
+  function part(r, ex, a, b, few) {
+    function f(k) { var x = r.bars[k + ex.firstBar]; return x ? Math.max(0, x.ok) / x.n : null; } var lo = a, hi = b, k, n, s; while (lo < hi && !(f(lo) >= .5)) lo++; while (hi > lo && !(f(hi) >= .5)) hi--;
+    function none(x, y) { n = s = 0; for (k = x; k <= y; k++) if (f(k) != null) { n++; s += f(k); } return n >= few && s / n < .15; }
+    if (!none(a, lo - 1)) lo = a; if (!none(hi + 1, b)) hi = b; return lo === a && hi === b || !(f(lo) >= .5 || f(hi) >= .5) ? null : [lo, hi];
+  }
+  window.Grade = { part: part,
     load: model, hear: hear, compare: compare, wanted: wanted,
     // key presses from a digital piano: [seconds, length, key, strength]; nothing has to be guessed from sound
     keys: function (list, ex, a, b, hand) {
@@ -107,10 +118,11 @@
       got.forEach(function (n) { if (n.at - g0 > .045) g0 = n.at; n.g = g0; }); got.sort(function (x, y) { return x.g - y.g || x.midi - y.midi; });
       return best(ex, a, b, hand, got, true);
     },
+    fit: function (got, ex, a, b, hand) { return best(ex, a, b, hand, got); },
     // notes already heard through the microphone: [seconds, length, key, clearness from 0 to 1]
     heard: function (list, ex, a, b, hand) { return best(ex, a, b, hand, list.map(function (n) { return { at: n[0], dur: n[1], midi: n[2], amp: n[3] }; })); },
     run: function (buf, from, ex, a, b, progress, hand) {
-      return hear(buf, from, progress).then(function (got) { return best(ex, a, b, hand, got); });
+      return hear(buf, from, progress).then(function (got) { var r = best(ex, a, b, hand, got); r.got = got; return r; });
     }
   };
 })();

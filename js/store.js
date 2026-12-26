@@ -138,7 +138,7 @@
   // what the family sees of a recording: one per piece and day, the newest replaces the earlier one
   Takes.share = function (x) {
     var day = Store.day(new Date(x.at)); Object.keys(P.takes).forEach(function (id) { var m = P.takes[id]; if (m.sum && m.at < Date.now() - 30 * 864e5) { delete m.sum; m.t = Date.now(); } if (!m.del && m.key === x.key && Store.day(new Date(m.at)) === day) { m.del = true; m.t = Date.now(); } });
-    var ty = (x.blob.type || 'audio/webm').split(';')[0]; P.takes[x.rid] = { key: x.key, name: x.name, at: x.at, secs: x.secs, type: x.blob.type, ext: /mp4|aac/.test(ty) ? 'm4a' : /ogg/.test(ty) ? 'ogg' : /wav/.test(ty) ? 'wav' : 'webm', from: x.from, a: x.a, b: x.b, t: Date.now() };
+    var ty = (x.blob.type || 'audio/webm').split(';')[0]; P.takes[x.rid] = { key: x.key, name: x.name, at: x.at, secs: x.secs, type: x.blob.type, ext: /mp4|aac/.test(ty) ? 'm4a' : /ogg/.test(ty) ? 'ogg' : /wav/.test(ty) ? 'wav' : 'webm', from: x.from, a: x.a, b: x.b, t: Date.now() }; if (x.keys) P.takes[x.rid].k = 1; if (x.hand) P.takes[x.rid].hand = x.hand;
     Store.progress(true); if (window.Sync) Sync.changed(true);
   };
   Takes.unshare = function (rid) { var m = P.takes[rid]; if (m && !m.del) { m.del = true; m.t = Date.now(); Store.progress(true); if (window.Sync) Sync.changed(true); } };

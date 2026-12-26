@@ -21,7 +21,7 @@
     var c = d[0] & 0xf0, on = c === 0x90 && d[2] > 0, off = c === 0x80 || c === 0x90 && !d[2];
     if (on) { held[d[1]] = 1; sound(d[1], d[2]); dispatchEvent(new Event('midikey')); tell({ on: true, midi: d[1], vel: d[2] / 127, at: at }); }
     else if (off) { delete held[d[1]]; release(d[1]); tell({ on: false, midi: d[1], at: at }); }
-    else if (c === 0xb0 && d[1] === 64) { if (pedal !== d[2] >= 64 && Midi.onpedal) Midi.onpedal(d[2] >= 64, at); pedal = d[2] >= 64; if (!pedal) Object.keys(voices).forEach(function (k) { if (!held[k]) release(k); }); }
+    else if (c === 0xb0 && d[1] === 64) { if (pedal !== d[2] >= 64) { if (Midi.onpedal) Midi.onpedal(d[2] >= 64, at); dispatchEvent(new CustomEvent('pianopedal', { detail: { down: d[2] >= 64, at: at } })); } pedal = d[2] >= 64; if (!pedal) Object.keys(voices).forEach(function (k) { if (!held[k]) release(k); }); }
   }
   function hook() { var l = inputs(); l.forEach(function (i) { i.onmidimessage = S.midi === false ? null : msg; }); if (l.length) via('sys'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); }
   // how the piano was connected last, so that the app knows what to offer when it is missing

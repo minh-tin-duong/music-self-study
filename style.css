@@ -171,7 +171,7 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 .btn.danger .i { color:inherit; }
 .px.big .opts { position:absolute; right:0; bottom:calc(70px + env(safe-area-inset-bottom)); z-index:5; width:min(100%,460px); max-height:calc(100% - 84px); overflow:auto; padding:14px 18px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 30px #0003; flex-direction:column; align-items:flex-start; gap:4px; } .px.big .opts .spd { display:none; } .px.big .opts p { flex-basis:auto; margin-top:6px; } .px.big .opts .barsel { min-height:44px; }
 .px.big .deck.orig .paper, .deck.orig .inst, .deck:not(.orig) .orpg { display:none; } .px.big .deck.orig > .orpg { flex:1 1 0; min-height:0; overflow:auto; overscroll-behavior:contain; } .orpg .ownpages { margin:0; }
-.px.big:has(.grade) .deck { height:62vh; height:62dvh; } .px.big:has(.grade) .inst { display:none; }
+.px.big:has(.grade):not(.rev) .deck { height:62vh; height:62dvh; } .px.big:has(.grade):not(.rev) .inst { display:none; }
 @media (max-width:1000px) { .px.big .ctl .lg { display:none; } .px.big .ctl .st { display:inline; } .px.big .play { min-width:96px; } .px.big .ctl .again .st { display:none; } .px.big .ctl { gap:6px 8px; } .px.big .ctl .btn { padding-inline:10px; } }
 @media (max-width:760px) { .deckbar .lg { display:none; } .deckbar .pstat .btn, .deckbar .clock { min-height:40px; } .deckbar .clock span { display:none; } }
 @media (max-width:640px) {
@@ -184,3 +184,14 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 button.step-h { min-height:44px; } .evt .tag, .tag.warn { white-space:normal; }
 @media (max-width:980px) { .tabs .clock span { display:none; } .tabs a { padding-inline:10px; } }
 @media (max-width:640px) { .tabs .who { position:sticky; left:0; z-index:1; background:var(--card); box-shadow:-10px 0 0 var(--card); } }
+/* recording, and what was really played */
+.mute .inst, .blind .inst { display:none !important; } .taping .key.dn > :first-child { fill:#4b9fe3 !important; }
+.rvbar { display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; padding:6px 8px; background:var(--card); border:1px solid var(--line); border-radius:12px; } .rvbar[hidden] { display:none; } .rvbar .btn { min-height:40px; display:inline-flex; align-items:center; gap:8px; } .rvbar [data-md] { margin-left:auto; } .rvs { font-size:22px; } .rvs small { font-size:13px; color:var(--muted); font-weight:500; } .rvl { display:flex; flex-wrap:wrap; gap:2px 14px; font-size:15px; } .rvc::before { content:''; display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; background:#2f9e55; } .rvc.bad::before { background:#d6342a; } .rvc.off::before { background:#e39a1d; } .rvc.gone::before { background:none; box-shadow:inset 0 0 0 2px #d6342a; }
+.ped { font-size:13px; font-weight:600; padding:3px 10px; border-radius:20px; background:var(--accent); color:#fff; } .ped[hidden] { display:none; }
+.key[data-p=ok] > :first-child { fill:#2f9e55 !important; } .key[data-p=on] > :first-child { fill:#4b9fe3 !important; } .key[data-p=off] > :first-child { fill:#e39a1d !important; } .key[data-p=bad] > :first-child { fill:#d6342a !important; } .key[data-p=gone] > :first-child { fill:#f6c9c5 !important; stroke:#d6342a !important; stroke-width:2.5 !important; stroke-dasharray:4 3; } .key[data-p] .kc { fill:#10151c; }
+.wr { position:absolute; z-index:1; padding:0 5px; border-radius:5px; background:#d6342a; color:#fff; font-size:12px; font-weight:700; line-height:17px; pointer-events:none; white-space:nowrap; }
+@media (max-width:640px) { .rvbar { gap:4px 10px; } .rvl { order:3; flex-basis:100%; font-size:13px; gap:2px 12px; } }
+@media (max-height:500px) { .rev .rvl { font-size:13px; } }
+.osmd .ev .vf-notehead.h-ok { fill:var(--good); stroke:var(--good); } .osmd .ev .vf-notehead.h-miss { fill:var(--bad); stroke:var(--bad); } .osmd .ev .vf-notehead.h-late { fill:var(--late); stroke:var(--late); }
+.px.big .ctl .btn.danger:hover { background:var(--bad); }
+@media (max-width:640px) { .pstat.mini .pcon b { display:none; } }

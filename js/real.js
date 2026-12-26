@@ -253,12 +253,21 @@
   }
   // plays saved keys with the app's own piano; long silences are shortened
   function player(box, parts) {
-    var ev = [], at = 0, start = {}, ctx = Music.audio(), out = ctx.createGain(), pos = 0, t0 = 0, k = 0, iv = null, live = [], buf = {}; out.gain.value = .9; out.connect(ctx.destination);
-    parts.forEach(function (c) { var z = null, map = start[c.id] = []; at += ev.length ? 1.5 : 0; sustain(c.n, c.p).forEach(function (n) { if (z) at += Math.min(2500, Math.max(0, n[0] - z)) / 1000; z = n[0]; map.push([n[0] / 1000, at]); ev.push([at, Math.min(n[1] / 1000, 8), n[2], n[3] / 100]); }); });
+    var ev = [], press = [], feet = [], at = 0, start = {}, ctx = Music.audio(), out = ctx.createGain(), pos = 0, t0 = 0, k = 0, iv = null, live = [], buf = {}; out.gain.value = .9; out.connect(ctx.destination);
+    parts.forEach(function (c) { var z = null, map = start[c.id] = []; at += ev.length ? 1.5 : 0; sustain(c.n, c.p).forEach(function (n, q) { if (z) at += Math.min(2500, Math.max(0, n[0] - z)) / 1000; z = n[0]; map.push([n[0] / 1000, at]); ev.push([at, Math.min(n[1] / 1000, 8), n[2], n[3] / 100]); press.push([at, c.n[q][1] / 1000, n[2]]); });
+      for (var y = 0; c.p && map.length && y + 1 < c.p.length; y += 2) { var s0 = c.p[y] / 1000, g = 0; while (g + 1 < map.length && map[g + 1][0] <= s0) g++; feet.push([map[g][1] + Math.max(-.5, Math.min(2.5, s0 - map[g][0])), c.p[y + 1]]); } });
     var len = ev.length ? ev[ev.length - 1][0] + 2 : 0; function mm(x) { return Math.floor(x / 60) + ':' + ('0' + Math.floor(x % 60)).slice(-2); }
-    box.innerHTML = '<div class="row nomt rlp"><button class="btn primary" data-p>▶ ' + t('playBtn') + '</button><input type="range" min="0" max="' + Math.ceil(len) + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted" data-t></span></div>'; var b = box.querySelector('[data-p]'), sl = box.querySelector('input'), tx = box.querySelector('[data-t]');
+    box.innerHTML = '<div class="row nomt rlp"><button class="btn primary" data-p>▶ ' + t('playBtn') + '</button><input type="range" min="0" max="' + Math.ceil(len) + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted" data-t></span><span class="ped" hidden>' + t('rvPed') + '</span></div><div class="inst"></div>';
+    // the keys and the pedal that were really used, lit in time with the sound
+    var ks = box.querySelector('.inst'), pd = box.querySelector('.ped'), all = ev.map(function (e) { return e[2]; }), kw = Math.min(box.clientWidth || 600, 1100), lit = ''; if (ev.length) ks.innerHTML = Music.keyboard([], [Math.min.apply(null, all), Math.max.apply(null, all)], kw, 120);
+    function lamps(on) {
+      var now = {}; if (on) press.forEach(function (e) { if (e[0] <= pos && pos < e[0] + Math.max(.14, e[1])) now[e[2]] = 1; }); var s = Object.keys(now).join(); if (s !== lit) { lit = s; ks.querySelectorAll('.key').forEach(function (g) { if (now[g.dataset.m]) g.dataset.p = 'on'; else delete g.dataset.p; }); }
+      var d = 0; if (on) feet.forEach(function (f) { if (f[0] <= pos) d = f[1]; }); pd.hidden = !d;
+    }
+    function frame() { if (!iv) return; pos = Math.max(0, ctx.currentTime - t0); lamps(true); requestAnimationFrame(frame); }
+    var b = box.querySelector('[data-p]'), sl = box.querySelector('input'), tx = box.querySelector('[data-t]');
     function show() { if (document.activeElement !== sl || iv) sl.value = pos; tx.textContent = mm(pos) + ' / ' + mm(len); }
-    function stop() { clearInterval(iv); iv = null; playing = false; live.forEach(function (s) { try { s.stop(); } catch (e) { /* already over */ } }); live = []; b.textContent = '▶ ' + t('playBtn'); show(); }
+    function stop() { clearInterval(iv); iv = null; playing = false; live.forEach(function (s) { try { s.stop(); } catch (e) { /* already over */ } }); live = []; b.textContent = '▶ ' + t('playBtn'); show(); lamps(false); }
     function play(from) {
       stop(); stopSound(); if (from != null) pos = from; if (pos >= len - .5) pos = 0; b.textContent = t('loading'); var ps = {}; ev.forEach(function (e) { ps[e[2]] = 1; }); ctx.resume();
       return Promise.all(Object.keys(ps).map(function (m) { return buf[m] || Music.ready('piano', +m).then(function (s) { buf[m] = s; }, function () {}); })).then(function () {
@@ -267,7 +276,7 @@
           if (!box.isConnected) return stop(); pos = Math.max(0, ctx.currentTime - t0); if (pos >= len) { pos = 0; return stop(); }
           while (k < ev.length && ev[k][0] < pos + .4) { var e = ev[k++], s = buf[e[2]]; if (!s) continue; var src = Music.source(ctx, s), g = ctx.createGain(), w = Math.max(ctx.currentTime, t0 + e[0]); g.gain.value = s.g * (.4 + 2.2 * e[3] * e[3]); g.gain.setTargetAtTime(0, w + e[1], .07); src.connect(g); g.connect(out); src.start(w, s.at); src.stop(w + e[1] + .6); live.push(src); } if (live.length > 200) live = live.slice(-100);
           show();
-        }, 120);
+        }, 120); frame();
       });
     }
     b.onclick = function () { if (iv) stop(); else play(); }; sl.oninput = function () { pos = +sl.value; if (iv) play(pos); else show(); }; show(); App.cleanup.push(stop);

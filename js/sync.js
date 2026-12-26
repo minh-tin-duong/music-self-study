@@ -53,6 +53,9 @@
 
   // ---- recordings: one per piece and day; the newest replaces the earlier one
   function path(who, id, m) { return '/contents/takes/' + who + '/' + id + '.' + m.ext; }
+  // beside a recording from a connected piano: the keys and the pedal, so that listening back can light them on every device
+  function tpath(who, id) { return '/contents/takes/' + who + '/' + id + '.json'; }
+  function rub(p) { return call(at(p)).then(function (f) { return call(at(p), { method: 'DELETE', body: { message: 'remove', sha: f.sha } }); }).catch(function (e) { if (!e.gone) throw e; }); }
   function takes() {
     return Takes.all().then(function (all) {
       var jobs = [], old = Date.now() - KEEP * 864e5, freed = false;
@@ -61,8 +64,8 @@
         Object.keys(ts).forEach(function (id) {
           var m = ts[id], mine = all.filter(function (x) { return x.rid === id; })[0];
           if (m.up && !m.del && m.at < old) { m.del = true; m.t = Date.now(); }
-          if (m.del && m.up) jobs.push(function () { return call(at(path(who, id, m))).then(function (f) { return call(at(path(who, id, m)), { method: 'DELETE', body: { message: 'remove', sha: f.sha } }); }).catch(function (e) { if (!e.gone) throw e; }).then(function () { m.up = 0; m.t = Date.now(); freed = dirty = true; Store.progress(true); }); });
-          else if (!m.del && !m.up && mine && m.at > Date.now() - 30 * 864e5 && mine.blob.size < 40e6) jobs.push(function () { return mine.blob.arrayBuffer().then(function (b) { return call(at(path(who, id, m)), { method: 'PUT', slow: 1, body: { message: 'recording', content: b64(b) } }); }).catch(function (e) { if (!e.clash) throw e; }).then(function () { m.up = 1; m.t = Date.now(); dirty = true; Store.progress(true); if (Sync.onstate) Sync.onstate(); }); });
+          if (m.del && m.up) jobs.push(function () { return rub(path(who, id, m)).then(function () { if (m.k) return rub(tpath(who, id)); }).then(function () { m.up = 0; m.t = Date.now(); freed = dirty = true; Store.progress(true); }); });
+          else if (!m.del && !m.up && mine && m.at > Date.now() - 30 * 864e5 && mine.blob.size < 40e6) jobs.push(function () { return (mine.keys ? call(at(tpath(who, id)), { method: 'PUT', slow: 1, body: { message: 'recording', content: b64(new TextEncoder().encode(JSON.stringify({ v: 1, k: mine.keys, p: mine.p }))) } }).catch(function (e) { if (!e.clash) throw e; }) : Promise.resolve()).then(function () { return mine.blob.arrayBuffer(); }).then(function (b) { return call(at(path(who, id, m)), { method: 'PUT', slow: 1, body: { message: 'recording', content: b64(b) } }); }).catch(function (e) { if (!e.clash) throw e; }).then(function () { m.up = 1; m.t = Date.now(); dirty = true; Store.progress(true); if (Sync.onstate) Sync.onstate(); }); });
         });
       });
       return Plays.all().then(function (l) { keyJobs(l, jobs, old); }).then(function () { return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()); }).then(function () { if (freed || cfg.n > 300) return compact(); });
@@ -148,6 +151,8 @@
     off: function () { cfg = {}; etag = rvTag = shTag = shSha = ''; shIx = null; gone([]); rvAt = 0; Review.clear(); saveCfg(); },
     // the sound of a recording: from this device if it was made here, else from the private repository
     sound: function (who, id) { return Takes.all().then(function (l) { var x = l.filter(function (z) { return z.rid === id; })[0], m = Family.profiles[who].data.takes[id]; if (x) return x.blob; if (!cfg.token || !m.up) throw { gone: 1 }; return call(at(path(who, id, m)), { raw: 1, slow: 1 }).then(function (b) { return new Blob([b], { type: m.type }); }); }); },
+    // the keys and the pedal of a recording: {keys, p}, or nothing for a recording by microphone
+    takeKeys: function (who, id) { return Takes.all().then(function (l) { var x = l.filter(function (z) { return z.rid === id; })[0], m = Family.profiles[who].data.takes[id]; if (x) return x.keys ? { keys: x.keys, p: x.p } : null; if (!m.k || !cfg.token || !m.up) return null; return call(at(tpath(who, id)), { raw: 1, slow: 1 }).then(function (b) { return b.text(); }).then(function (s) { s = JSON.parse(s); return { keys: s.k, p: s.p }; }); }).catch(function () { return null; }); },
     // the keys of one part: {n: flat list}, from this device or the private repository
     keys: function (who, id) { return Plays.all().then(function (l) { var x = l.filter(function (z) { return z.rid === id; })[0], m = Family.profiles[who].data.plays[id]; if (x) return x; if (!cfg.token || !m.up) throw { gone: 1 }; return call(at(kpath(who, id)), { raw: 1, slow: 1 }).then(function (b) { return b.text(); }).then(JSON.parse); }); },
     invite: function () { return location.origin + location.pathname + '#/join/' + btoa(JSON.stringify([cfg.token, cfg.repo])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },

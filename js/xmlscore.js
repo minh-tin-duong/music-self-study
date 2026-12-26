@@ -109,7 +109,7 @@
       var R = ex.osmd.EngravingRules; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; ex.osmd.render();
       // lines whose notes and beams reach into the next line's height are set a little further apart, once, so that each can be shown alone
       var close = lines(ex, zoom); if (close > 0 && !ex.apart) { ex.apart = true; R.MinSkyBottomDistBetweenSystems += close / (10 * zoom) + .4; ex.osmd.render(); lines(ex, zoom); }
-      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { try { var g = R.GNote(n.src), el = g && g.getSVGGElement && g.getSVGGElement(); if (el) { el.classList.add('ev'); el.dataset.i = i; } } catch (err) { /* a note without a drawing */ } }); });
+      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { try { var g = R.GNote(n.src), el = g && g.getSVGGElement && g.getSVGGElement(); if (el) { el.classList.add('ev'); el.dataset.i = i; (el.midis = el.midis || []).push(n.midi); } } catch (err) { /* a note without a drawing */ } }); });
     }
   };
   // where each line of music is on the page, in pixels; returns how far neighbors overlap at most
