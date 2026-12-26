@@ -77,8 +77,8 @@
       Ble.connect(false).catch(function (e) { if (e.name !== 'NotFoundError') Midi.open(); });
     },
     // the panel: connect by Bluetooth or cable, see the keys light up, and a guide for each kind of device
-    open: function () {
-      if (!App.known()) return App.ready(Midi.open);
+    open: function (at) {
+      if (!App.known()) return App.ready(function () { Midi.open(at); });
       var modal = document.getElementById('modal'), un = null, d = MicPick.device(), say = ''; stopSound(); if (d === 'safari') d = 'mac'; if (d === 'other') d = 'win';
       dialog('<h2>' + t('miT') + '</h2><div class="micbox mibox" role="status"></div><div class="row center"><button class="btn primary" data-ble>' + t('miBle') + '</button><button class="btn" data-again>' + t('miUsb') + '</button><button class="btn" data-mic2>' + Ic('mic') + ' ' + t('miMic') + '</button></div><div class="miguide"></div><div class="row center"><button class="btn" data-x>' + t('micDone') + '</button></div>');
       var dlg = modal.firstChild, box = modal.querySelector('.mibox'), guide = modal.querySelector('.miguide'), $$ = function (x) { return modal.querySelector(x); };
@@ -90,11 +90,17 @@
       $$('[data-ble]').hidden = !Ble.can && !APP; $$('[data-again]').hidden = !Midi.usb;
       $$('[data-ble]').onclick = function () { if (APP) { var back = S.midi === false || Midi.freed; wanted(); if (back) native(); else APP.showBluetoothPicker(); say = md(t('miNat')); draw(); ask().catch(function () {}); } else blue(false); }; $$('[data-again]').onclick = go;
       function list(k) { return '<ol class="todo">' + t(k).split('|').map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ol>'; }
+      // the left end of the keyboard, with the key that starts pairing for sound
+      function pairKey() {
+        var o = ''; for (var i = 0; i < 8; i++) o += '<rect x="' + (i * 40 + 1) + '" y="1" width="40" height="130" rx="4" fill="#fff" stroke="#8b919c"/><text x="' + (i * 40 + 21) + '" y="120" text-anchor="middle" font-size="16" fill="#4a5160">' + (i + 1) + '</text>';
+        [1, 3, 4, 6, 7].forEach(function (x, k) { o += '<rect x="' + (x * 40 - 11) + '" y="1" width="24" height="82" rx="3" fill="' + (k === 1 ? '#f0874c' : '#22272e') + '" stroke="#22272e"/>'; });
+        return '<figure class="pairkey"><svg viewBox="0 0 322 132" role="img" aria-label="' + esc(t('mgSpkKey')) + '">' + o + '</svg><figcaption class="small">' + t('mgSpkKey') + '</figcaption></figure>';
+      }
       function help() {
         var ios = d === 'ios' && !Midi.usb;
         guide.innerHTML = '<h3>' + t('mgT') + '</h3><div class="seg" role="group" aria-label="' + t('mgDev') + '">' + ['mac', 'win', 'ios', 'android'].map(function (x) { return '<button class="btn sm' + (x === d ? ' primary' : '') + '" aria-pressed="' + (x === d) + '" data-dev="' + x + '">' + t('mg_' + x) + '</button>'; }).join('') + '</div>' +
           (ios ? '<p>' + t('mgIos') + '</p>' : d === 'ios' ? '<details open><summary>' + t('mgBle') + '</summary>' + list('mgNat') + '</details><details><summary>' + t('mgUsb') + '</summary>' + list('miSteps') + '</details>' : '<details open><summary>' + t('mgBle') + '</summary><p class="small">' + md(t('mgKind')) + '</p>' + list('mgBle1') + (d === 'mac' ? '<p class="small">' + md(t('mgMac')) + '</p>' : '') + '</details><details><summary>' + t('mgUsb') + '</summary>' + list('miSteps') + (d === 'android' ? '<p class="small">' + t('mgOtg') + '</p>' : '') + '</details>') +
-          '<details' + (ios ? ' open' : '') + '><summary>' + t('mgMic') + '</summary>' + list('mgMic1') + '</details>' + (d === 'ios' ? '' : '<details class="mifix"><summary>' + t('mgFix') + '</summary>' + list('mgFix_' + d) + (Ble.can ? '<button class="btn sm" data-all>' + t('miAll') + '</button>' : '') + '</details>');
+          '<details' + (ios && at !== 'spk' ? ' open' : '') + '><summary>' + t('mgMic') + '</summary>' + list('mgMic1') + '</details>' + '<details class="mispk"' + (at === 'spk' ? ' open' : '') + '><summary>' + t('mgSpk') + '</summary><p class="small">' + md(t('mgSpkW')) + '</p>' + (APP ? '<p class="small">' + md(t('mgSpkNat')) + '</p>' : '') + list('mgSpk1') + pairKey() + '<p class="small">' + md(t('mgSpkOff')) + '</p></details>' + (d === 'ios' ? '' : '<details class="mifix"><summary>' + t('mgFix') + '</summary>' + list('mgFix_' + d) + (Ble.can ? '<button class="btn sm" data-all>' + t('miAll') + '</button>' : '') + '</details>');
         guide.querySelectorAll('[data-dev]').forEach(function (b) { b.onclick = function () { d = b.dataset.dev; help(); }; }); var a = guide.querySelector('[data-all]'); if (a) a.onclick = function () { blue(true); };
       }
       function draw() {
@@ -121,7 +127,7 @@
         wanted(); say = t('miAsk'); draw();
         ask().then(function () { say = '<b>' + t('miNone') + '</b> ' + t('miNoneN'); draw(); }, function () { say = '<b>' + t('miDenied') + '</b><br>' + md(t('miDeniedN')); draw(); });
       }
-      state.push(draw); help(); draw();
+      state.push(draw); help(); draw(); if (at === 'spk') guide.querySelector('.mispk').scrollIntoView({ block: 'start' });
       un = Midi.listen(function (e) { keys(); var p = box.querySelector('.mik'); if (e.on && p) p.innerHTML = '<b class="ok-ink">✓ ' + t('miKey', { n: esc(noteLabel(Music.nameOf(e.midi).replace('#', '♯'))) }) + '</b> ' + t('miReady'); });
       if (acc || !Ble.can && Midi.usb && !APP) go();
     }

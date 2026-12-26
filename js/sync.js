@@ -97,6 +97,8 @@
         var e = ix[x.id], t = x.t || x.at; if (gone().indexOf(x.id) >= 0) return;
         if (!e) return jobs.push(function () { return send(x).then(function (files) { ix[x.id] = { title: x.title, by: x.by, course: x.course, who: x.who, type: x.type, files: files, at: x.at, t: t }; changed = true; }); });
         if (e.del) return jobs.push(function () { fresh = true; return Sheets.del(x.id); });
+// `v` in the index: the files themselves are newer than the copy on this device
+        if ((e.v || 0) > (x.v || 0)) return jobs.push(function () { return fetchSheet(x.id, e).then(function (n) { if (t > e.t) { n.title = e.title = x.title; n.t = e.t = t; changed = true; } fresh = true; return Sheets.put(n); }); });
         if (t > e.t) { e.title = x.title; e.t = t; changed = true; } else if (e.t > t) jobs.push(function () { x.title = e.title; x.by = e.by; x.who = e.who; x.conv = e.conv; x.t = e.t; fresh = true; return Sheets.put(x); });
       });
       Object.keys(ix).forEach(function (id) { var e = ix[id]; if (e.del || have[id] || gone().indexOf(id) >= 0) return; jobs.push(function () { return fetchSheet(id, e).then(function (x) { fresh = true; return Sheets.put(x); }); }); });
@@ -114,7 +116,7 @@
   function readers(k) { (k === 'xml' ? ['osmd/osmd.js'] : k === 'pdf' ? ['pdfjs/pdf.min.js', 'pdfjs/pdf.worker.min.js'] : []).forEach(function (f) { if (navigator.serviceWorker && navigator.serviceWorker.controller) fetch('vendor/' + f + '?v=' + App.version).catch(function () {}); }); }
   function fetchSheet(id, e) {
     var by = {}; return e.files.reduce(function (p, z) { return p.then(function () { return call(at('/contents/sheets/' + id + '/' + z.f), { raw: 1, slow: 1 }); }).then(function (b) { return z.k === 'xml' ? b.text() : new Blob([b], { type: z.type || (z.k === 'pdf' ? 'application/pdf' : 'image/jpeg') }); }).then(function (d) { (by[z.k] = by[z.k] || []).push(d); }); }, Promise.resolve()).then(function () {
-      Object.keys(by).forEach(readers); var x = { id: id, who: e.who, course: e.course, title: e.title, by: e.by, conv: e.conv, type: e.type, data: e.type === 'img' ? by.img : by[e.type][0], at: e.at, t: e.t }, o = Object.keys(by).filter(function (k) { return k !== e.type; })[0]; if (o) x.more = { type: o, data: o === 'img' ? by.img : by[o][0] }; return x;
+      Object.keys(by).forEach(readers); var x = { id: id, who: e.who, course: e.course, title: e.title, by: e.by, conv: e.conv, type: e.type, data: e.type === 'img' ? by.img : by[e.type][0], at: e.at, t: e.t, v: e.v }, o = Object.keys(by).filter(function (k) { return k !== e.type; })[0]; if (o) x.more = { type: o, data: o === 'img' ? by.img : by[o][0] }; return x;
     });
   }
   // git keeps old versions; start the history again so that deleted recordings and old copies do not pile up

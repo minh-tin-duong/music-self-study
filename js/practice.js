@@ -35,7 +35,7 @@
     host.innerHTML = '<div class="deck">' +
       '<div class="px-h"><b>' + esc(L(ex.title)) + '</b>' + (o.big ? '' : '<a class="btn sm" href="#/' + inst.id + '/play/' + encodeURIComponent(ex.id) + '">' + t('big') + '</a>') + '</div>' +
       (ex.sight ? '<p class="sight small"><b>' + t('sight') + '</b> ' + t('sightText') + ' <button class="btn sm ghost unl">' + t('sightDone') + '</button></p>' : '') + '<div class="paper"><div class="sheet" tabindex="0"></div><div class="under"></div><div class="foot2"><div class="picked" hidden></div><div class="status" role="status" aria-live="polite"></div></div></div><div class="inst"></div>' +
-      '<div class="ctl"><span class="tg">' + btn('primary play', 'play', 'playBtn') + (inst.view === 'keyboard' && Midi.can ? btn('pianob', 'piano', 'poBtn', 'poS') : '') + (o.big ? '<button class="btn again" aria-pressed="false">' + Ic('loop') + '<span class="st sm1">' + t('loop') + '</span></button>' : '') + '</span>' +
+      '<div class="ctl"><span class="tg">' + btn('primary play', 'play', 'playBtn') + (inst.view === 'keyboard' && (Midi.can || MicPick.device() === 'ios') ? btn('pianob', 'piano', 'poBtn', 'poS') : '') + (o.big ? '<button class="btn again" aria-pressed="false">' + Ic('loop') + '<span class="st sm1">' + t('loop') + '</span></button>' : '') + '</span>' +
       pm('tg') +
       (ex.chords ? '<label class="barsel">' + t('sound') + ' <select data-snd><option value="backing">' + t('sBack') + '</option><option value="all">' + t('sAll') + '</option><option value="none">' + t('sNone') + '</option></select></label>' : '') +
       '<span class="tg">' + btn('own', 'pace', 'ownPace', 'paceS') + btn('recb', 'rec', 'recGrade', 'recS') + '</span>' + (o.big ? '' : MicPick.button('ghost') + (inst.view === 'keyboard' ? Midi.button('ghost') : '')) + btn('ghost more', 'more', 'options', 'optS') + '</div>' +
@@ -174,7 +174,7 @@
     if ($('[data-hand]')) $('[data-hand]').onchange = function () { hands = opts.hand = this.value || null; if (player.playing) again(); else if (wait) endWait(); };
     // the connected piano plays the sheet; without one, the button leads to the connection panel
     if (pianoB) pianoB.onclick = function () {
-      if (rec || locked) return; if (player.playing) return player.stop(); if (!Midi.ready()) return Midi.open(); if (!Midi.sends()) { status.textContent = t('poNo'); return; }
+      if (rec || locked) return; if (player.playing) return player.stop(); if (!Midi.ready()) return Midi.open(Midi.can ? '' : 'spk'); if (!Midi.sends()) { status.textContent = t('poNo'); return; }
       endWait(); claim(); sheet._l = null; opts.hand = hands; opts.piano = true; face(pianoB, 'stop', 'stop'); Out.start(function () { player.stop(); status.textContent = t('poLost'); }, !!hands); atPlace(); host.classList.add('going'); player.start();
     };
     function say(x) { status.innerHTML = '<span class="reco"><i></i>' + x + '</span>'; }

@@ -180,3 +180,7 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
   .px.big .ctl .spd .btn { display:none; } .px.big .ctl .spd output { min-width:52px; align-self:center; } .px.big .opts .spd { display:inline-flex; } .deckbar { gap:2px; } .deckbar .btn.ghost { padding-inline:8px; }
 }
 @media (max-height:500px) { .px.big .inst { display:none; } .deckbar { min-height:44px; } .dt small { display:none; } .px.big .deck { gap:6px; padding-top:6px; min-height:220px; } .px.big .ctl { padding:2px 8px; } .px.big .ctl .btn, .px.big .play { min-height:40px; } .px.big .opts { bottom:56px; max-height:calc(100% - 62px); } }
+.pairkey { margin:0 0 12px; } .pairkey svg { display:block; width:100%; max-width:420px; height:auto; }
+button.step-h { min-height:44px; } .evt .tag, .tag.warn { white-space:normal; }
+@media (max-width:980px) { .tabs .clock span { display:none; } .tabs a { padding-inline:10px; } }
+@media (max-width:640px) { .tabs .who { position:sticky; left:0; z-index:1; background:var(--card); box-shadow:-10px 0 0 var(--card); } }
