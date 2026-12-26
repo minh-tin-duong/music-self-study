@@ -136,7 +136,7 @@
     return names().then(function (nm) { return a[2] === 'take' ? takePage(a[1], a[3], nm) : a[2] === 'real' ? Real.page(a[1], a[3], function (k, m) { return title(data(a[1]), nm, k, m); }, Store.name(a[1])) || onePage(a[1], nm) : a[1] ? onePage(a[1], nm) : listPage(nm); });
   };
   // today's grade and the newest word from the review
-  function dayLine(id, p) { var n = Review.score(p, Store.day()), d = Review.last(id), r = d && Review.get(id, d), x = r && (L(r.parent) || L(r.good)); var s = Day.reals(Store.day(), p); return (n == null ? '' : '<p>' + t('rvToday') + ' <b>' + n + '/100</b></p>') + (s >= 60 ? '<p>🎹 ' + t('rlToday', { a: Math.round(s / 60), b: Day.goal(p).min }) + '</p>' : '') + (x ? '<p class="rvn">' + esc(x) + '</p>' : ''); }
+  function dayLine(id, p) { var n = Review.score(p, Store.day()), d = Review.last(id), r = d && Review.get(id, d), x = r && (L(r.parent) || L(r.good)); var s = Day.reals(Store.day(), p); return (n == null ? '' : '<p>' + t('rvToday') + ' <b>' + n + '/100</b></p>') + (s >= 60 ? '<p>' + Ic('piano') + ' ' + t('rlToday', { a: Math.round(s / 60), b: Day.goal(p).min }) + '</p>' : '') + (x ? '<p class="rvn">' + esc(x) + '</p>' : ''); }
   function listPage(nm) {
     var ids = Store.live();
     A.frame(null, '', '<a class="back" href="#/">← ' + t('home') + '</a><div class="hero"><h1>' + t('family') + '</h1><p class="muted">' + t('familyT') + '</p></div>' + (Sync.on() ? '' : '<div class="card fam"><p>' + t('familyNoSync') + '</p><a class="btn primary" href="#/settings" id="tosync">' + t('syGoSet') + '</a></div>') + ids.map(function (id) {

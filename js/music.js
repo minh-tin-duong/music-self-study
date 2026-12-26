@@ -184,45 +184,68 @@
 
   // ------------------------------------------------------------------ keyboard
   var BLACK = { 1: 1, 3: 1, 6: 1, 8: 1, 10: 1 };
-  function keyboard(dots, range) {
-    var lo = Math.min(range[0], range[1] - 12), hi = Math.max(range[1], range[0] + 12), m, x = 0, w = '', b = '', at = {}, t = '';
+  // width: how wide it will be drawn, in pixels; a narrow keyboard gets longer keys, so that it can be read and touched
+  // the drawn keyboard. With a width it fills that width: whole octaves around the notes of the piece, a name on every white key
+  function keyboard(dots, range, width, height) {
+    var lo = Math.min(range[0], range[1] - 12), hi = Math.max(range[1], range[0] + 12), m, x = 0, w = '', b = '';
     while (BLACK[lo % 12]) lo--; while (BLACK[hi % 12]) hi++;
     while (hi - lo < 16) { hi++; if (BLACK[hi % 12]) hi++; }
+    function whites() { var n = 0; for (var k = lo; k <= hi; k++) if (!BLACK[k % 12]) n++; return n; }
+    // a wide screen has room for more: add keys on both sides in turn until a white key is about 38 px wide at most
+    for (var turn = 0; width && width / whites() > 38 && (lo > 21 || hi < 108); turn++) { if (turn % 2 ? lo > 21 : hi >= 108) { lo--; if (BLACK[lo % 12]) lo--; } else { hi++; if (BLACK[hi % 12]) hi++; } }
+    var n = whites(), px = width ? width / (n * 24) : 1, T = width ? Math.max(90, Math.min(height, 60 + width * .16)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8;
     var by = {}; dots.forEach(function (d) { by[d.midi] = d; });
     for (m = lo; m <= hi; m++) {
-      var d = by[m], blk = BLACK[m % 12], cx = blk ? x - 7.5 : x, wd = blk ? 15 : 24, cl = (blk ? 'kb' : 'kw') + (d ? ' on ' + (d.cls || '') : ''), ht = blk ? 66 : 106;
-      var r = '<g class="key" data-m="' + m + '"><rect class="' + cl + '" x="' + cx + '" y="1" width="' + wd + '" height="' + ht + '" rx="2"/>';
-      if (d && d.label) r += '<g class="kd ' + (d.cls || '') + '"><circle cx="' + (cx + wd / 2) + '" cy="' + (ht - 14) + '" r="8.5"/>' + text(cx + wd / 2, ht - 9.5, d.label, '') + '</g>';
-      if (m === 60 && !d) r += text(cx + wd / 2, 101, 'C4', 'kc');
+      var d = by[m], blk = BLACK[m % 12], cx = blk ? x - 7.5 : x, wd = blk ? 15 : 24, cl = (blk ? 'kb' : 'kw') + (d ? ' on ' + (d.cls || '') : ''), ht = blk ? KH : T, name = 'C D EF G A B'[m % 12];
+      var r = '<g class="key" data-m="' + m + '"><rect class="' + cl + '" x="' + cx + '" y="1" width="' + wd + '" height="' + ht + '" rx="2"/>', low = T - f * .55;
+      if (d && d.label) r += '<g class="kd ' + (d.cls || '') + '"><circle cx="' + (cx + wd / 2) + '" cy="' + (blk || !width ? ht - 14 : low - f * 1.1 - 10) + '" r="8.5"/>' + text(cx + wd / 2, (blk || !width ? ht - 14 : low - f * 1.1 - 10) + 4.5, d.label, '') + '</g>';
+      if (width ? !blk && (24 * px > 13 || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + (cx + wd / 2) + '" y="' + low + '" style="font-size:' + f.toFixed(1) + 'px">' + name + (name === 'C' && (!width || 24 * px > 17) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
       r += '</g>'; if (blk) b += r; else { w += r; x += 24; }
     }
-    return '<svg class="kbd" viewBox="-1 0 ' + (x + 2) + ' 109" style="max-width:' + Math.max(460, x * 1.7) + 'px" role="img" aria-label="Keyboard">' + w + b + '</svg>';
+    return '<svg class="kbd' + (width ? ' full' : '') + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + (width ? '' : ' style="max-width:' + Math.max(460, x * 1.7) + 'px"') + ' role="img" aria-label="Keyboard">' + w + b + '</svg>';
   }
 
   // ------------------------------------------------------------------ sound
-  var ctx, out, micOn = false, bufs = {}, RANGE = { guitar: [38, 84], piano: [33, 96] };
+  var ctx, out, seen = null, micOn = false, bufs = {}, RANGE = { guitar: [38, 84], piano: [33, 96] };
   function audio() {
     // iPhone and iPad: play even when the side switch is on silent
     try { if (navigator.audioSession) navigator.audioSession.type = micOn || window.Listen && Listen.busy() ? 'play-and-record' : 'playback'; } catch (e) {}
-    if (!ctx) {
+    // an iPhone or iPad can leave the sound engine standing still after a call, another app or a locked screen: then it is made anew
+    var w = performance.now(), dead = ctx && (ctx.state === 'closed' || ctx.state === 'running' && seen && w - seen[0] > 400 && ctx.currentTime === seen[1]);
+    if (!ctx || dead) {
+      if (ctx) try { ctx.close(); } catch (e) { /* closed already */ }
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       out = ctx.createDynamicsCompressor(); out.threshold.value = -8; out.connect(ctx.destination);
     }
-    if (ctx.state !== 'running') ctx.resume();
-    return ctx;
+    if (ctx.state !== 'running') ctx.resume().catch(function () {});
+    seen = [w, ctx.currentTime]; return ctx;
   }
+  // true once the sound clock moves; a clock that does not is replaced once
+  function awake(again) {
+    var c = ctx, a = c.currentTime, t0 = performance.now(); return new Promise(function (ok) {
+      (function look() {
+        if (c.state === 'running' && c.currentTime !== a) return ok(true); if (performance.now() - t0 < 700) return setTimeout(look, 25); if (again || c !== ctx) return ok(false);
+        try { c.close(); } catch (e) { /* closed already */ } ctx = null; audio(); awake(true).then(ok);
+      })();
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(function () {}); });
   function sample(set, midi) {
-    var m = set + '/' + Math.max(RANGE[set][0], Math.min(RANGE[set][1], midi));
+    var near = Math.max(RANGE[set][0], Math.min(RANGE[set][1], midi)), m = set + '/' + near;
+    if (near !== midi) return sample(set, near).then(function (s) { return Object.assign({}, s, { r: Math.pow(2, (midi - near) / 12) }); });    // beyond the recorded keys: the nearest one, tuned
     if (!bufs[m]) bufs[m] = fetch('samples/' + m + '.mp3').then(function (r) { if (!r.ok) throw new Error('sample ' + m); return r.arrayBuffer(); })
       .then(function (a) { return new Promise(function (ok, no) { audio().decodeAudioData(a, ok, no); }); })
-      .then(function (b) { var d = b.getChannelData(0), i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; return { b: b, at: Math.max(0, i / b.sampleRate - .002) }; })
+      .then(function (b) { var d = b.getChannelData(0), i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; return { b: b, r: 1, at: Math.max(0, i / b.sampleRate - .002), g: set === 'piano' ? even(d, i, b.sampleRate, near) : 1 }; })
       .catch(function (e) { delete bufs[m]; throw e; });
     return bufs[m];
   }
+  // the recorded keys differ in loudness by up to 10 dB: bring them to one smooth line, a little stronger in the bass, which small speakers and ears lose first
+  function even(d, i, sr, m) { var e = 0, n = Math.min(d.length - i, sr * .5 | 0); for (var k = 0; k < n; k++) e += d[i + k] * d[i + k]; var db = 10 * Math.log10(e / n + 1e-9), want = -28 - (m - 33) * .17; return Math.max(.6, Math.min(3, Math.pow(10, (want - db) / 20))); }
+  function source(c, s) { var x = c.createBufferSource(); x.buffer = s.b; x.playbackRate.value = s.r; return x; }
   var live = [];
   function pluck(s, when, dur, vol) {
-    var src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = s.b; src.connect(g); g.connect(out);
-    var v = 2.6 * (vol || 1), end = when + Math.min(dur, 2.8);
+    var src = source(ctx, s), g = ctx.createGain(); src.connect(g); g.connect(out);
+    var v = 2 * s.g * (vol || 1), end = when + Math.min(dur, 2.8);
     g.gain.setValueAtTime(v, when); g.gain.setValueAtTime(v, end); g.gain.exponentialRampToValueAtTime(.001, end + .15);
     src.start(when, s.at); src.stop(end + .2); live.push(src); src.onended = function () { live = live.filter(function (x) { return x !== src; }); };
   }
@@ -234,7 +257,7 @@
   function playNote(set, m, d) { audio(); return sample(set, m).then(function (s) { pluck(s, ctx.currentTime + .02, d || 2.5); }); }
   // one key of a digital piano, sounding into "to" until it is let go
   function voice(set, m, vel, to) {
-    var off = false, src, g; sample(set, m).then(function (s) { if (off) return; src = ctx.createBufferSource(); g = ctx.createGain(); src.buffer = s.b; g.gain.value = .5 + 2.6 * vel * vel; src.connect(g); g.connect(to); src.start(0, s.at); }).catch(function () {});
+    var off = false, src, g; sample(set, m).then(function (s) { if (off) return; src = source(ctx, s); g = ctx.createGain(); g.gain.value = s.g * (.4 + 2.2 * vel * vel); src.connect(g); g.connect(to); src.start(0, s.at); }).catch(function () {});
     return { stop: function () { off = true; if (!src) return; var n = ctx.currentTime; g.gain.setTargetAtTime(0, n, .06); try { src.stop(n + .5); } catch (e) {} src = null; } };
   }
   function chime() { audio(); [76, 80, 83].forEach(function (m, i) { sample('piano', m).then(function (s) { pluck(s, ctx.currentTime + .05 + i * .13, 1.2, .8); }); }); }
@@ -250,40 +273,71 @@
     });
     return r;
   }
+  // ---- the sustain pedal. Printed marks win (ex.peds). Without any, the app's own choice: down with the harmony of the left hand,
+  // up and down again at each bar and whenever the harmony changes, and none under scales or fast runs. Spans of [down, up] in beats.
+  var CH = [[0, 4, 7], [0, 3, 7], [0, 4, 7, 10], [0, 3, 7, 10], [0, 4, 7, 11], [0, 3, 6, 9], [0, 3, 6, 10], [0, 5, 7], [0, 2, 7]];
+  function chordal(pc) { if (pc.length < 2) return true; for (var r = 0; r < 12; r++) for (var k = 0; k < CH.length; k++) if (pc.every(function (p) { return CH[k].indexOf((p - r + 12) % 12) >= 0; })) return true; return false; }
+  function pedal(ex) {
+    if (ex.peds && ex.peds.length) return ex.peds; if (ex.auto) return ex.auto;
+    var u = ex.unit === .5 && ex.bpb % 1.5 === 0 ? 1.5 : 1, r = [], all = [];
+    ex.events.forEach(function (e) { e.notes.forEach(function (n) { all.push({ at: e.start, m: n.midi, d: n.dur, low: n.hand === 'L' || n.midi < 55 }); }); });
+    for (var b = 0; b < ex.bars; b++) {
+      var a = ex.barAt[b], z = ex.barAt[b + 1], bar = all.filter(function (n) { return n.at >= a - 1e-6 && n.at < z - 1e-6; }), low = bar.filter(function (n) { return n.low; }), step = 0, moves = 0;
+      for (var q = 1; q < low.length; q++) if (low[q].at > low[q - 1].at) { moves++; if (Math.abs(low[q].m - low[q - 1].m) <= 2 && low[q].m !== low[q - 1].m) step++; }
+      if (!low.length || z - a < .3 || step > moves / 3) continue;
+      var pc = [], s = a, on = [];
+      for (var t = a; t < z - 1e-6; t += u) {
+        var now = []; low.forEach(function (n) { if (n.at >= t - 1e-6 && n.at < t + u - 1e-6 && now.indexOf(n.m % 12) < 0) now.push(n.m % 12); });
+        var both = pc.concat(now.filter(function (p) { return pc.indexOf(p) < 0; }));
+        if (t > a && now.length && !chordal(both)) { on.push([s, t]); s = t; pc = now; } else pc = both;
+      }
+      on.push([s, z]); on.forEach(function (x) { if (!bar.some(function (n) { return n.at < x[1] && n.low && n.at >= x[0] - 1e-6; })) return; var top = bar.filter(function (n) { return !n.low && n.at >= x[0] - 1e-6 && n.at < x[1] - 1e-6; }); var hues = []; top.concat(low.filter(function (n) { return n.at >= x[0] - 1e-6 && n.at < x[1] - 1e-6; })).forEach(function (n) { if (hues.indexOf(n.m % 12) < 0) hues.push(n.m % 12); }); if (top.length / Math.max(1, (x[1] - x[0])) < 3.5 || chordal(hues)) r.push(x); });
+    }
+    return ex.auto = r;
+  }
   /* Player. A run is: count-in beats, then passes over the chosen bars. opts are read live, so tempo and
      click can change while it plays. */
   function Player(ex, opts, cb) {
     var timer, raf, run = null, self = this;
     this.playing = false;
+    // notes for the connected piano follow the page's own clock, so they never depend on the sound of this device
+    function clock() { return run && run.piano ? performance.now() / 1000 : ctx.currentTime; }
     function T(g) { return run.t0 + (g - run.g0) * 60 / run.bpm; }
-    function now() { return run.g0 + (ctx.currentTime - run.t0) * run.bpm / 60; }
+    function now() { return run.g0 + (clock() - run.t0) * run.bpm / 60; }
     function rebase(g, bpm) { run.t0 = T(g); run.g0 = g; run.bpm = bpm; }
     this.setTempo = function () { if (run && self.playing) rebase(now() + .15 * run.bpm / 60 > run.next ? run.next : now(), ex.bpm * opts.speed); };
     this.start = function () {
       if (self.playing) return Promise.resolve();
       audio(); self.playing = true; var token = run = {};
-      var need = {}; var piano = opts.piano, off = Infinity, back = piano ? [] : backing(ex);
+      var need = {}; var piano = token.piano = opts.piano, back = piano ? [] : backing(ex);
       if (!piano) { ex.events.forEach(function (e) { e.notes.forEach(function (n) { need[n.midi] = 1; }); }); back.forEach(function (b) { need[b.midi] = 1; }); }
-      // the same moment on the clock of the piano's notes; the sound clock moves in small steps, so its best reading counts
-      function ms(at) { off = Math.min(off, performance.now() - ctx.currentTime * 1000); return at * 1000 + off; }
-      return Promise.all(Object.keys(need).map(function (m) { return sample(ex.sound, +m).then(function (s) { need[m] = s; }); })).then(function () {
+      function ms(at) { return at * 1000; }
+      return Promise.all(Object.keys(need).map(function (m) { return sample(ex.sound, +m).then(function (s) { need[m] = s; }); })).then(function () { return piano || awake(); }).then(function (ok) {
         if (!self.playing || run !== token) return;
-        var from = ex.barAt[opts.from], len = ex.barAt[opts.to + 1] - from; if (len < .01) return self.stop();
-        var unit = ex.unit, ci = ex.count || ex.bpb, clicks = [];
+        if (!ok) throw new Error('no sound clock');
+        var from = ex.barAt[opts.from], len = ex.barAt[opts.to + 1] - from, lead = opts.start == null ? 0 : Math.max(0, Math.min(len - .1, opts.start - from)); if (len < .01) return self.stop();
+        var unit = ex.unit, ci = opts.now ? 0 : ex.count || ex.bpb, clicks = [];
         for (var c = 0; c < ci - 1e-6; c += unit) clicks.push({ at: c - ci, strong: c === 0 });
         for (var b = opts.from; b <= opts.to; b++) for (c = 0; ex.barAt[b] + c < ex.barAt[b + 1] - 1e-6; c += unit) clicks.push({ at: ex.barAt[b] + c - from, strong: c === 0, bar: 1 });
-        run = { t0: ctx.currentTime + .12, g0: 0, bpm: ex.bpm * opts.speed, next: 0, pass: 0 };
+        opts.now = false; var peds = opts.pedal ? pedal(ex).map(function (x) { return [Math.max(0, x[0] - from), Math.min(len, x[1] - from)]; }).filter(function (x) { return x[1] - x[0] > .05; }) : [];
+        function held(at) { for (var k = 0; k < peds.length; k++) if (at >= peds[k][0] - 1e-6 && at < peds[k][1] - .02) return peds[k][1]; return at; }
+        run = { piano: piano }; run.t0 = clock() + .12; Object.assign(run, { g0: 0, bpm: ex.bpm * opts.speed, next: 0, pass: 0 });
         var evs = ex.events.map(function (e, i) { return { e: e, i: i, at: e.start - from, hold: Math.max.apply(null, e.notes.map(function (n) { return n.dur; })) }; }).filter(function (o) { return o.at > -1e-6 && o.at < len - 1e-6; });
-        var passes = opts.loop ? Infinity : 1, total = ci + passes * len;
+        var passes = opts.loop ? Infinity : 1, total = ci + passes * len - lead;
         var tick = function () {
           var horizon = now() + .25 * run.bpm / 60, step = .25;
           while (run.next < horizon && run.next < total) {
-            var g = run.next, rel = g - ci, inPass = rel < 0 ? rel : rel - Math.floor(rel / len + 1e-9) * len;
+            var g = run.next, rel = g - ci, inPass = rel < 0 ? rel : rel + lead - Math.floor((rel + lead) / len + 1e-9) * len;
             var w = Math.min(step, rel < 0 ? -rel : len - inPass); if (w < 1e-6) w = step;
             if (rel > 1e-6 && inPass < 1e-6) { run.pass++; if (opts.trainer && opts.speed < 1) { opts.speed = Math.min(1, Math.round((opts.speed + .05) * 100) / 100); rebase(g, ex.bpm * opts.speed); cb.speed && cb.speed(opts.speed); } }
-clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1e-6 && (!k.bar || opts.click) && (rel < 0) === !k.bar) click(T(g + k.at - inPass), k.strong); });
+clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1e-6 && (!k.bar || opts.click) && (rel < 0) === !k.bar) click(T(g + k.at - inPass) + (piano ? ctx.currentTime - clock() : 0), k.strong); });
+            // the foot follows the hand: up on the beat, down again a moment later, so that the new harmony is clean
+            if (piano && rel >= 0) peds.forEach(function (p) {
+              if (p[0] >= inPass - 1e-6 && p[0] < inPass + w - 1e-6 || rel < 1e-6 && p[0] < inPass && p[1] > inPass + .1) { var d0 = ms(T(g + Math.max(0, p[0] - inPass))); Out.pedal(true, d0 + 70); }
+              if (p[1] > inPass + 1e-6 && p[1] <= inPass + w + 1e-6) Out.pedal(false, ms(T(g + p[1] - inPass)) - 5);
+            });
             if (rel >= 0 && opts.sound !== 'none') {
-              if (opts.sound !== 'backing') evs.forEach(function (o) { if (o.at >= inPass - 1e-6 && o.at < inPass + w - 1e-6) o.e.notes.forEach(function (n) { if (opts.hand && (n.hand === 'L' ? 'L' : 'R') !== opts.hand) return; if (piano) return Out.note(n.midi, ms(T(g + o.at - inPass)), n.dur * 60000 / run.bpm * .95 - 10, (n.hand === 'L' ? 52 : 62) - (o.e.notes.length > 3 ? 4 : 0)); var d = ex.ring ? Math.max(n.dur, ex.bpb - ((o.at + from) % ex.bpb)) : n.dur; pluck(need[n.midi], T(g + o.at - inPass), d * 60 / run.bpm + .1, o.e.notes.length > 1 ? .75 : 1); }); });
+              if (opts.sound !== 'backing') evs.forEach(function (o) { if (o.at >= inPass - 1e-6 && o.at < inPass + w - 1e-6) o.e.notes.forEach(function (n) { if (opts.hand && (n.hand === 'L' ? 'L' : 'R') !== opts.hand) return; if (piano) return Out.note(n.midi, ms(T(g + o.at - inPass)), n.dur * 60000 / run.bpm * .95 - 10, (n.hand === 'L' ? 70 : 76) - (o.e.notes.length > 3 ? 4 : 0)); var d = ex.ring ? Math.max(n.dur, ex.bpb - ((o.at + from) % ex.bpb)) : n.dur; if (peds.length) d = Math.max(d, held(o.at + d - .02) - o.at); pluck(need[n.midi], T(g + o.at - inPass), d * 60 / run.bpm + .1, o.e.notes.length > 1 ? .75 : 1); }); });
               back.forEach(function (b) { var at = b.at - from; if (at >= inPass - 1e-6 && at < inPass + w - 1e-6) pluck(need[b.midi], T(g + at - inPass), b.dur * 60 / run.bpm, .4); });
             }
             run.next += w;
@@ -295,7 +349,7 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
           if (!self.playing) return;
           var g = now(), rel = g - ci;
           if (rel < 0) cb.count && cb.count(Math.max(1, Math.ceil(-rel / unit - 1e-6)));
-          else { var p = rel % len, cur = []; evs.forEach(function (o) { if (p >= o.at && p < o.at + Math.max(.2, o.e.dur)) cur.push(o.i); }); cb.at && cb.at(rel < passes * len ? cur : [], from + p, rel); }
+          else { var p = (rel + lead) % len, cur = []; evs.forEach(function (o) { if (p >= o.at && p < o.at + Math.max(.2, o.e.dur)) cur.push(o.i); }); cb.at && cb.at(rel < total - ci ? cur : [], from + p, rel); }
           raf = requestAnimationFrame(paint);
         };
         paint();
@@ -342,5 +396,5 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
     this.stop = function () { self.want = false; self.on = false; micOn = false; clearTimeout(raf); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
   }
 
-  window.Music = { sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, playNote: playNote, voice: voice, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
+  window.Music = { sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, playNote: playNote, voice: voice, source: source, pedal: pedal, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, Player: Player, Metronome: Metronome, Mic: Mic };
 })();

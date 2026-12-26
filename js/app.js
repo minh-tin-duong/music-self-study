@@ -18,18 +18,19 @@
   function mins(sec) { return Math.round(sec / 60); }
 
   // ------------------------------------------------------------------ frame
-  var GEAR = icon('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.8"/>'), barSeen = window.IntersectionObserver && new IntersectionObserver(function (l) { document.body.classList.toggle('nobar', !l[l.length - 1].isIntersecting); });
+  var GEAR = Ic('gear'), barSeen = window.IntersectionObserver && new IntersectionObserver(function (l) { document.body.classList.toggle('nobar', !l[l.length - 1].isIntersecting); });
   function frame(i, tab, body, cls) {
     if (i) { Clock.course = i; Day.def = i.goal; }
-    app.innerHTML = '<header class="appbar"><a class="brand" href="#/"><span class="logo">♪</span><span>' + t('app') + '</span></a><span class="grow"></span>' +
+    if (cls === 'stand') app.innerHTML = '<header class="deckbar"><a class="btn ghost bk" href="' + href(i.id, tab) + '" aria-label="' + t(tab) + '">' + Ic('back') + '</a><div class="dt" id="dt"></div><span id="dx"></span><div class="pstat mini" id="ps" role="status" hidden></div>' + Clock.pill() + '<a class="btn ghost" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a></header><p class="nonet" role="status">' + t('noNet') + '</p><main class="stand">' + body + '</main>';
+    else app.innerHTML = '<header class="appbar"><a class="brand" href="#/"><span class="logo">♪</span><span>' + t('app') + '</span></a><span class="grow"></span>' +
       '<button class="btn ghost chip-me" id="me" aria-haspopup="dialog">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>') + '<span>' + esc(Store.name(S.who)) + '</span><i id="sy"></i></button><label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang"><option value="en">English</option><option value="vi">Vietnamese</option></select></label>' +
       '<button class="btn ghost" id="theme" aria-label="' + t(S.theme === 'dark' ? 'light' : 'dark') + '">' + (S.theme === 'dark' ? icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>') + '<span>' + t('light') : icon('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>') + '<span>' + t('dark')) + '</span></button><a class="btn ghost gear" href="#/settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>' + GEAR + '<span>' + t('settings') + '</span></a></header>' +
       (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">, ' + esc(L(i.level)).toLowerCase() + '</span> ▾</a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].concat(i.events ? [['events', href(i.id, 'events')]] : []).map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '>' + t(x[0]) + '</a>'; }).join('') + '<span class="grow"></span><span class="tabr"><a class="gear2" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a>' + Clock.pill() + '</span></nav>' + (i.view === 'keyboard' ? '<div class="pstat" id="ps" role="status" hidden></div>' : '') : '') +
-      '<p class="nonet" role="status">' + t('noNet') + '</p><main class="wrap ' + (cls || '') + '">' + body + '</main>' + (cls === 'stand' ? '' : '<footer class="foot wrap small muted"><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></footer>');
-    var l = document.getElementById('lang'); l.value = S.lang; l.onchange = function () { S.lang = l.value; Store.settings(); route(true); };
+      '<p class="nonet" role="status">' + t('noNet') + '</p><main class="wrap ' + (cls || '') + '">' + body + '</main>' + '<footer class="foot wrap small muted"><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></footer>';
+    var l = document.getElementById('lang'); if (l) l.value = S.lang; if (l) l.onchange = function () { S.lang = l.value; Store.settings(); route(true); };
     [].forEach.call(document.querySelectorAll('#theme,[data-theme-btn]'), function (b) { b.onclick = function () { S.theme = S.theme === 'dark' ? 'light' : 'dark'; Store.settings(); route(true); }; });
     // the Settings button stays in reach in the tab bar when the top bar is out of view
-    if (barSeen) { barSeen.disconnect(); document.body.classList.remove('nobar'); barSeen.observe(app.querySelector('.appbar')); }
+    if (barSeen) { barSeen.disconnect(); document.body.classList.remove('nobar'); if (l) barSeen.observe(app.querySelector('.appbar')); }
     // keep the open tab in view, clear of the practice clock that covers the right end
     function tabs() { var on = app.querySelector('.tabs .on'); if (!on) return; var ck = on.parentNode.querySelector('.tabr'); var room = on.parentNode.clientWidth - (ck ? ck.offsetWidth : 0) - 12, end = on.offsetLeft + on.offsetWidth; on.parentNode.scrollLeft = end <= room ? 0 : on.offsetLeft + (on.offsetWidth - room) / 2; }
     tabs(); setTimeout(tabs, 0); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(tabs);
@@ -210,11 +211,11 @@
       lib.forEach(function (p) { (lv[p.level] = lv[p.level] || []).push(p); });
       function best(id) { var g = P.grades[i.id + '/' + id]; return g ? '<span class="tag ok">' + g.best + '/100</span>' : ''; }
       function libHtml() {
-        var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>♪ ' + esc(L(p.title)) + '</b><span class="muted small">' + esc(L(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
+        var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(L(p.title)) + '</b><span class="muted small">' + esc(L(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
         var ks = Object.keys(lv).map(Number), mine = ks.filter(function (n) { return n >= a && n <= b; }), rest = ks.filter(function (n) { return n < a || n > b; });
         return mine.map(one).join('') + (rest.length ? '<details class="more"><summary>' + t('otherSheets') + '</summary>' + rest.map(one).join('') + '</details>' : '');
       }
-      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p></div><section id="own"></section>' + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + Object.keys(by).map(function (w) { return '<h3 class="phase">' + t('week', { n: w }) + '</h3><div class="plist">' + by[w].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>♪ ' + esc(L(p.title)) + '</b><span class="muted small">' + p.bars + ' ' + t('bars').toLowerCase() + ' · ' + p.bpm + ' bpm</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; }).join('')); App.own.block($('#own'), i);
+      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p></div><section id="own"></section>' + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + Object.keys(by).map(function (w) { return '<h3 class="phase">' + t('week', { n: w }) + '</h3><div class="plist">' + by[w].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(L(p.title)) + '</b><span class="muted small">' + p.bars + ' ' + t('bars').toLowerCase() + ' · ' + p.bpm + ' bpm</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; }).join('')); App.own.block($('#own'), i);
     });
   }
   function pPlay(i, id, fx) {
@@ -222,8 +223,8 @@
     return Promise.all([pieces(i).catch(function () { return {}; }), sheets(i)]).then(function (r) {
       var m = r[0]; r[1].forEach(function (x) { m[x.id] = x; });
       if (!m[id]) return pMissing();
-      frame(i, 'pieces', '<a class="back" href="' + href(i.id, 'pieces') + '">← ' + t('pieces') + '</a><div id="stand"></div>', 'stand');
-      var p; mount($('#stand'), m[id], i, { big: true, fix: fx && P.focus[i.id + '/' + id] }).then(function (x) { p = x; }); var onKey = function (e) { if (e.code === 'Space' && !/^(INPUT|SELECT|BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); if (p) p.play(); } };
+      frame(i, 'pieces', '<div id="stand"></div>', 'stand');
+      var p; mount($('#stand'), m[id], i, { big: true, by: m[id].composer && L(m[id].composer), fix: fx && P.focus[i.id + '/' + id] }).then(function (x) { p = x; }); var onKey = function (e) { if (e.code === 'Space' && !/^(INPUT|SELECT|BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); if (p) p.play(); } };
       addEventListener('keydown', onKey); cleanup.push(function () { removeEventListener('keydown', onKey); });
       var rk = i.id + '/' + id; if (P.review[rk] && P.review[rk].due <= Store.day()) { var dd = Math.min(30, P.review[rk].days * 2); P.review[rk] = { due: Store.addDays(dd), days: dd, t: Date.now() }; Store.progress(); }
     });

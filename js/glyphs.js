@@ -15,3 +15,16 @@ window.GLYPHS = {
  "r1": "M282 -109V-17C282 -2 270 9 256 9H26C11 9 0 -2 0 -17V-109C0 -123 11 -135 26 -135H256C270 -135 282 -123 282 -109Z",
  "r8": "M134 107C134 144 104 174 67 174C30 174 0 144 0 107C0 86 12 68 27 56C36 50 45 45 55 43C63 41 72 39 81 39C95 39 109 42 120 46C134 50 143 54 156 61C158 62 160 62 161 62C165 62 166 58 166 53C166 50 166 46 165 42C162 27 90 -172 72 -238C72 -250 95 -251 101 -251C112 -251 126 -249 136 -241C139 -239 237 112 237 112C241 130 246 146 247 151C247 161 237 166 235 167C233 167 230 167 224 163C217 157 167 97 134 97Z"
 };
+// line icons for buttons, all drawn on the same 24 by 24 grid
+window.Ic = (function () {
+  var P = {
+    play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke-linejoin="round"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
+    piano: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M9 13v6.5M15 13v6.5"/><path d="M7.4 4.5V13h3.2V4.5M13.4 4.5V13h3.2V4.5" fill="currentColor"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/>', rec: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/>',
+    pace: '<path d="M4 12a8 8 0 1 1 2.6 5.9"/><path d="M4 20v-4.2h4.2M12 7.5V12l3 2"/>', more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    loop: '<path d="M17 3l3.5 3.5L17 10M7 21l-3.5-3.5L7 14"/><path d="M20.5 6.5H8a4.5 4.5 0 0 0-4.5 4.5v1M3.5 17.5H16a4.5 4.5 0 0 0 4.5-4.5v-1"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>', pages: '<rect x="4" y="3" width="12" height="16" rx="1.5"/><path d="M8 21.5h10.5a1.5 1.5 0 0 0 1.5-1.5V7M7.5 8h5M7.5 11.5h5M7.5 15h3"/>',
+    gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.8"/>'
+  };
+  return function (n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; };
+})();

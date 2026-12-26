@@ -16,12 +16,12 @@
   // the piano that was heard last, else the first one
   function port() { var l = outputs(); return l.filter(function (o) { return from && o.name === from.name; })[0] || l[0]; }
   function take(d, at) {
-    if (window.Out && Out.deaf()) return;                        // the app itself is playing the piano
+    if (window.Out && Out.deaf() && !((d[0] & 0xe0) === 0x80 && (held[d[1]] || Out.duet(d[1])))) return;                        // the app itself is playing the piano
     if ((d[0] & 0xef) === 0x89) return;                          // channel 10 is the rhythm box, not the keys
     var c = d[0] & 0xf0, on = c === 0x90 && d[2] > 0, off = c === 0x80 || c === 0x90 && !d[2];
     if (on) { held[d[1]] = 1; sound(d[1], d[2]); dispatchEvent(new Event('midikey')); tell({ on: true, midi: d[1], vel: d[2] / 127, at: at }); }
     else if (off) { delete held[d[1]]; release(d[1]); tell({ on: false, midi: d[1], at: at }); }
-    else if (c === 0xb0 && d[1] === 64) { pedal = d[2] >= 64; if (!pedal) Object.keys(voices).forEach(function (k) { if (!held[k]) release(k); }); }
+    else if (c === 0xb0 && d[1] === 64) { if (pedal !== d[2] >= 64 && Midi.onpedal) Midi.onpedal(d[2] >= 64, at); pedal = d[2] >= 64; if (!pedal) Object.keys(voices).forEach(function (k) { if (!held[k]) release(k); }); }
   }
   function hook() { var l = inputs(); l.forEach(function (i) { i.onmidimessage = S.midi === false ? null : msg; }); if (l.length) via('sys'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); }
   // how the piano was connected last, so that the app knows what to offer when it is missing
@@ -33,7 +33,7 @@
   // the keys as sound, into the recording only: the piano itself is what the player hears
   function sound(m, v) { if (!sink) return; release(m); voices[m] = Music.voice('piano', m, v / 127, sink); }
   function release(m) { if (!voices[m] || pedal && !held[m]) return; voices[m].stop(); delete voices[m]; }
-  function label() { document.querySelectorAll('[data-midi]').forEach(function (b) { b.innerHTML = '🎹 ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')); }); document.querySelectorAll('[data-off]').forEach(function (b) { b.hidden = !Midi.frees(); }); document.documentElement.classList.toggle('has-midi', Midi.ready()); if (window.Real) Real.strip(); }
+  function label() { document.querySelectorAll('[data-midi]').forEach(function (b) { b.innerHTML = Ic('piano') + ' ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')); }); document.querySelectorAll('[data-letgo]').forEach(function (b) { b.hidden = !Midi.frees(); }); document.documentElement.classList.toggle('has-midi', Midi.ready()); if (window.Real) Real.strip(); }
   // in every open tab of the app: whatever sounds is ended first, then the connection
   var tabs = window.BroadcastChannel ? new BroadcastChannel('music-piano-off') : null; if (tabs) tabs.onmessage = function () { letGo(true); };
   function letGo(other) {
@@ -54,10 +54,10 @@
     sends: function () { return Ble.on() ? Ble.sends() : outputs().length > 0; },
     send: function (d, at) { if (Ble.on()) return Ble.send(d); var o = port(); if (!o) return false; try { if (at) o.send(d, at); else o.send(d); return true; } catch (e) { return false; } },
     drain: function () { if (Ble.on()) Ble.drain(); else { var o = port(); if (o && o.clear) try { o.clear(); } catch (e) { /* not in every browser */ } } },
-    button: function (cls) { return '<button class="btn ' + (cls || 'sm ghost') + '" data-midi>🎹 ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')) + '</button>'; },
+    button: function (cls) { return '<button class="btn ' + (cls || 'sm ghost') + '" data-midi>' + Ic('piano') + ' ' + (Midi.ready() ? '✓ ' + t('miOn') : t('miB')) + '</button>'; },
     // lets the piano go, so that another device can take it; it stays free until someone presses Connect again
     frees: function () { return Midi.ready() && (!APP || typeof APP.disconnectPiano === 'function'); }, freed: false,
-    offButton: function (cls) { return '<button class="btn ' + (cls || 'sm') + '" data-off' + (Midi.frees() ? '' : ' hidden') + '>' + t('miOff1') + '</button>'; },
+    offButton: function (cls) { return '<button class="btn ' + (cls || 'sm') + '" data-letgo' + (Midi.frees() ? '' : ' hidden') + '>' + t('miOff1') + '</button>'; },
     off: function () { if (tabs) tabs.postMessage('off'); letGo(); },
     // a sound stream made from the key presses, for the recorder
     stream: function () {
@@ -80,7 +80,7 @@
     open: function () {
       if (!App.known()) return App.ready(Midi.open);
       var modal = document.getElementById('modal'), un = null, d = MicPick.device(), say = ''; stopSound(); if (d === 'safari') d = 'mac'; if (d === 'other') d = 'win';
-      dialog('<h2>' + t('miT') + '</h2><div class="micbox mibox" role="status"></div><div class="row center"><button class="btn primary" data-ble>' + t('miBle') + '</button><button class="btn" data-again>' + t('miUsb') + '</button><button class="btn" data-mic2>🎤 ' + t('miMic') + '</button></div><div class="miguide"></div><div class="row center"><button class="btn" data-x>' + t('micDone') + '</button></div>');
+      dialog('<h2>' + t('miT') + '</h2><div class="micbox mibox" role="status"></div><div class="row center"><button class="btn primary" data-ble>' + t('miBle') + '</button><button class="btn" data-again>' + t('miUsb') + '</button><button class="btn" data-mic2>' + Ic('mic') + ' ' + t('miMic') + '</button></div><div class="miguide"></div><div class="row center"><button class="btn" data-x>' + t('micDone') + '</button></div>');
       var dlg = modal.firstChild, box = modal.querySelector('.mibox'), guide = modal.querySelector('.miguide'), $$ = function (x) { return modal.querySelector(x); };
       dlg.classList.add('roomy');
       function end() { if (un) un(); un = null; state = state.filter(function (f) { return f !== draw; }); watch.disconnect(); label(); }
@@ -127,7 +127,7 @@
     }
   };
   Ble.onmidi = function (d, at) { if (S.midi !== false) take(d, at); }; Ble.onchange = function () { if (Ble.on()) via('ble'); drop(); if (window.Out) Out.change(); state.slice().forEach(function (f) { f(); }); label(); };
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-off]')) return Midi.off(); if (e.target.closest && e.target.closest('[data-quick]')) return Midi.quick(); if (e.target.closest && e.target.closest('[data-midi]') && !isPractising()) Midi.open(); });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-letgo]')) return Midi.off(); if (e.target.closest && e.target.closest('[data-quick]')) return Midi.quick(); if (e.target.closest && e.target.closest('[data-midi],[data-chip]') && !isPractising(true)) Midi.open(); });
   // allowed before on this device: connect again without asking
   if (S.midi !== false && S.via === 'ble') Ble.known();
   if (Midi.usb && S.midi !== false && navigator.permissions) navigator.permissions.query({ name: 'midi' }).then(function (p) { if (p.state === 'granted') return ask(); }).catch(function () {});

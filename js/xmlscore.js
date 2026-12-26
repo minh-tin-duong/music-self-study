@@ -28,6 +28,18 @@
     });
     return out;
   }
+  // printed pedal marks: [bar, beat in the bar, down?]
+  function pedals(xml) {
+    var out = [], part = new DOMParser().parseFromString(xml, 'application/xml').querySelector('part'), div = 1; if (!part || xml.indexOf('<pedal') < 0) return out; function num(el, q) { var x = el.querySelector(q); return x ? +x.textContent : 0; }
+    [].forEach.call(part.querySelectorAll(':scope > measure'), function (m, b) {
+      var at = 0; [].forEach.call(m.children, function (c) {
+        if (c.tagName === 'attributes') div = num(c, 'divisions') || div; if (c.tagName === 'backup') at -= num(c, 'duration') / div; if (c.tagName === 'forward') at += num(c, 'duration') / div;
+        if (c.tagName === 'direction') [].forEach.call(c.querySelectorAll('pedal'), function (p) { var y = p.getAttribute('type'), t = Math.max(0, at + num(c, 'offset') / div); if (y === 'stop' || y === 'change') out.push([b, t, false]); if (y === 'start' || y === 'change' || y === 'resume') out.push([b, t, true]); });
+        if (c.tagName === 'note' && !c.querySelector('chord') && !c.querySelector('grace')) at += num(c, 'duration') / div;
+      });
+    });
+    return out;
+  }
   // bars of a first ending, when a later ending follows
   function skipped(xml) {
     var out = {}, ms = new DOMParser().parseFromString(xml, 'application/xml').querySelectorAll('part:first-of-type > measure'), open = null;
@@ -42,7 +54,7 @@
     open: function (xml, meta, inst) {
       return load().then(function () {
         var box = document.createElement('div'); box.className = 'osmd';
-        var o = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawCredits: false, drawingParameters: 'compacttight', followCursor: false });
+        var o = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawCredits: false, drawingParameters: 'compacttight', followCursor: false, drawMeasureNumbersOnlyAtSystemStart: true });
         return o.load(xml).then(function () {
           var none = {}, ms = o.Sheet.SourceMeasures, tech = typeof xml === 'string' && xml.indexOf('<') >= 0 && xml.slice(0, 2) !== 'PK' ? hints(xml) : none, skip = tech === none ? {} : skipped(xml), recs = [], byNote = new Map(), at = 0, barAt = [];
           ms.forEach(function (m, b) {
@@ -59,22 +71,30 @@
             }); }); });
             at += len;
           });
-          barAt.push(at); recs.sort(function (a, b) { return a.start - b.start || a.midi - b.midi; });
+          barAt.push(at); var peds = [], dn = null; (tech === none ? [] : pedals(xml)).forEach(function (p) { if (skip[p[0]]) return; var x = barAt[p[0]] + p[1]; if (dn != null && x > dn) peds.push([dn, x]); dn = p[2] ? x : null; }); if (dn != null) peds.push([dn, at]);
+          recs.sort(function (a, b) { return a.start - b.start || a.midi - b.midi; });
           if (!recs.length) throw new Error('no notes');
           var ev = []; recs.forEach(function (r) { var e = ev[ev.length - 1]; if (!e || r.start - e.start > .01) ev.push(e = { start: r.start, notes: [] }); if (!e.notes.some(function (n) { return n.midi === r.midi; })) e.notes.push(r); });
           ev.forEach(function (e) { e.dur = Math.min.apply(null, e.notes.map(function (n) { return n.dur; })); });
           var ts = ms[Math.min(1, ms.length - 1)].ActiveTimeSignature, unit = ts && ts.Denominator >= 8 ? .5 : 1, full = ts ? ts.RealValue * 4 : 4, pick = barAt[1] < full - .01 && ms.length > 1;
           var frets = inst.view === 'fretboard' && recs.every(function (r) { return r.string; });
-          return { id: meta.id, title: meta.title, bpm: meta.bpm || Math.round(o.Sheet.DefaultStartTempoInBpm) || 72, bpb: full, unit: unit, count: full, firstBar: meta.firstBar || (pick ? 0 : 1), bars: ms.length, barAt: barAt, events: ev, view: inst.view === 'fretboard' && !frets ? 'none' : inst.view, sound: inst.samples, credit: meta.credit, sight: meta.kind === 'sight-reading', osmd: o, box: box };
+          return { id: meta.id, title: meta.title, bpm: meta.bpm || Math.round(o.Sheet.DefaultStartTempoInBpm) || 72, bpb: full, unit: unit, count: full, firstBar: meta.firstBar || (pick ? 0 : 1), bars: ms.length, barAt: barAt, peds: peds, events: ev, view: inst.view === 'fretboard' && !frets ? 'none' : inst.view, sound: inst.samples, credit: meta.credit, sight: meta.kind === 'sight-reading', osmd: o, box: box };
         });
       });
     },
     // draw into the page and mark each note's drawing with its event number
     draw: function (ex, host, zoom) {
-      host.replaceChildren(ex.box); ex.osmd.zoom = zoom; ex.osmd.render();
-      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { try { var g = ex.osmd.EngravingRules.GNote(n.src), el = g && g.getSVGGElement && g.getSVGGElement(); if (el) { el.classList.add('ev'); el.dataset.i = i; } } catch (err) { /* a note without a drawing */ } }); });
-      // where each line of music is on the page, in pixels
-      ex.lines = []; ex.osmd.GraphicSheet.MusicPages.forEach(function (p) { p.MusicSystems.forEach(function (s) { var b = s.PositionAndShape, y = b.AbsolutePosition.y; ex.lines.push([(y + b.BorderTop) * 10 * zoom, (y + b.BorderBottom) * 10 * zoom]); }); });
+      var R = ex.osmd.EngravingRules; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; ex.osmd.render();
+      // lines whose notes and beams reach into the next line's height are set a little further apart, once, so that each can be shown alone
+      var close = lines(ex, zoom); if (close > 0 && !ex.apart) { ex.apart = true; R.MinSkyBottomDistBetweenSystems += close / (10 * zoom) + .4; ex.osmd.render(); lines(ex, zoom); }
+      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { try { var g = R.GNote(n.src), el = g && g.getSVGGElement && g.getSVGGElement(); if (el) { el.classList.add('ev'); el.dataset.i = i; } } catch (err) { /* a note without a drawing */ } }); });
     }
   };
+  // where each line of music is on the page, in pixels; returns how far neighbors overlap at most
+  function lines(ex, zoom) {
+    var l = ex.lines = [], y0 = ex.box.getBoundingClientRect().top; ex.osmd.GraphicSheet.MusicPages.forEach(function (p) { p.MusicSystems.forEach(function (s) { var b = s.PositionAndShape, y = b.AbsolutePosition.y; l.push([(y + b.BorderTop) * 10 * zoom, (y + b.BorderBottom) * 10 * zoom]); }); });
+    var mid = l.map(function (x) { return x.slice(); });
+    ex.box.querySelectorAll('.vf-stavenote,.vf-beam').forEach(function (g) { var b = g.getBoundingClientRect(), a = b.top - y0, z = b.bottom - y0, m = (a + z) / 2, k = 0, d = 1e9; if (!b.height) return; mid.forEach(function (x, i) { var q = Math.max(x[0] - m, m - x[1], 0) + Math.abs((x[0] + x[1]) / 2 - m) / 1e4; if (q < d) { d = q; k = i; } }); l[k][0] = Math.min(l[k][0], a - 2); l[k][1] = Math.max(l[k][1], z + 2); });
+    return l.reduce(function (m, x, k) { return k ? Math.max(m, l[k - 1][1] - x[0]) : m; }, 0);
+  }
 })();

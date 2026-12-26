@@ -24,6 +24,9 @@
     var gap = e.at - lastAt; lastAt = Math.max(lastAt, e.at); gap = gap > 5000 ? 500 : Math.max(0, gap); cur.ms += gap; part += gap;
     if (part >= 1000) { Day.real(Math.floor(part / 1000)); part %= 1000; }
   }
+  function foot(down, at) { if (!cur || cur.mic || !on()) return; (cur.p = cur.p || []).push(Math.max(0, Math.round(at - cur.p0)), down ? 1 : 0); }
+  // how long each note really sounds, with the pedal held after the key is let go. p: [ms, 1 or 0, ms, 1 or 0, ...]
+  function sustain(n, p) { if (!p || !p.length) return n; return n.map(function (x) { var e = x[0] + x[1], d = false, u = e; for (var k = 0; k + 1 < p.length; k += 2) { if (p[k] <= e) d = !!p[k + 1]; else if (d && !p[k + 1]) { u = p[k]; break; } } return [x[0], d ? Math.max(x[1], Math.min(u === e ? 4000 : u - x[0], 8000)) : x[1], x[2], x[3]]; }); }
   // the same from the microphone (js/listen.js): notes that begin at "at" (page time in ms), complete up to "upto"
   function heard(l, upto) {
     var wall = Date.now() - performance.now(); heardTo = wall + upto;
@@ -37,7 +40,7 @@
   }
   function flat(n) { var o = [], z = 0; n.forEach(function (x) { o.push(x[0] - z, x[1], x[2], x[3]); z = x[0]; }); return o; }
   function unflat(f) { var o = [], z = 0; for (var k = 0; k + 3 < f.length; k += 4) o.push([z += f[k], f[k + 1], f[k + 2], f[k + 3]]); return o; }
-  function keep(c, done) { c.saved = c.n.length; c.kept = Date.now(); return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), ms: c.ms, seen: c.seen, runs: c.runs, free: c.free, counted: c.counted, mic: c.mic, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
+  function keep(c, done) { c.saved = c.n.length; c.kept = Date.now(); return Plays.put({ id: c.rid, rid: c.rid, who: c.who, at: c.at, n: flat(c.n), p: c.p, ms: c.ms, seen: c.seen, runs: c.runs, free: c.free, counted: c.counted, mic: c.mic, done: done ? 1 : 0, t: Date.now() }).catch(function (e) { console.warn(e); }); }
   // the short account the family sees; full detail only for the best whole run of a piece, or the last one if there is none
   function tell(c) {
     var D = (Family.profiles[c.who] || {}).data; if (!D) return; var l = c.n[c.n.length - 1], best = {}; if (!l) return;
@@ -241,7 +244,7 @@
   function mins(s) { return s < 60 ? t('rlUnder') : t('min', { n: Math.round(s / 60) }); }
   function html(who, p, d, names) {
     var s = Day.reals(d, p), l = sittings(p, d); if (!s && !l.length) return '';
-    return '<div class="rl"><h4>🎹 ' + t('rlT') + '</h4><p><b>' + mins(s) + '</b> <span class="muted">' + t('rlOf', { n: Day.goal(p).min }) + '</span></p>' + l.map(function (z) {
+    return '<div class="rl"><h4>' + Ic('piano') + ' ' + t('rlT') + '</h4><p><b>' + mins(s) + '</b> <span class="muted">' + t('rlOf', { n: Day.goal(p).min }) + '</span></p>' + l.map(function (z) {
       var ks = []; z.runs.forEach(function (x) { var n = names(x.r.k, x.r); if (ks.indexOf(n) < 0) ks.push(n); }); z.free.forEach(function (x) { var n = x.f.name || t('rlFree'); if (ks.indexOf(n) < 0) ks.push(n); });
       return '<a class="recrow" href="#/family/' + who + '/real/' + z.id + '"><span class="grow"><b>' + hm(z.at) + '–' + hm(z.end) + '</b><small class="muted">' + mins(z.secs) + ' · ' + (ks.length ? esc(ks.slice(0, 4).join(', ')) + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : t('rlFree')) + '</small></span><span class="btn sm">▶ ' + t('hearIt') + '</span></a>';
     }).join('') + '<p class="small muted">' + t('rlNote') + '</p></div>';
@@ -249,7 +252,7 @@
   // plays saved keys with the app's own piano; long silences are shortened
   function player(box, parts) {
     var ev = [], at = 0, start = {}, ctx = Music.audio(), out = ctx.createGain(), pos = 0, t0 = 0, k = 0, iv = null, live = [], buf = {}; out.gain.value = .9; out.connect(ctx.destination);
-    parts.forEach(function (c) { var z = null, map = start[c.id] = []; at += ev.length ? 1.5 : 0; c.n.forEach(function (n) { if (z) at += Math.min(2500, Math.max(0, n[0] - z)) / 1000; z = n[0]; map.push([n[0] / 1000, at]); ev.push([at, Math.min(n[1] / 1000, 8), n[2], n[3] / 100]); }); });
+    parts.forEach(function (c) { var z = null, map = start[c.id] = []; at += ev.length ? 1.5 : 0; sustain(c.n, c.p).forEach(function (n) { if (z) at += Math.min(2500, Math.max(0, n[0] - z)) / 1000; z = n[0]; map.push([n[0] / 1000, at]); ev.push([at, Math.min(n[1] / 1000, 8), n[2], n[3] / 100]); }); });
     var len = ev.length ? ev[ev.length - 1][0] + 2 : 0; function mm(x) { return Math.floor(x / 60) + ':' + ('0' + Math.floor(x % 60)).slice(-2); }
     box.innerHTML = '<div class="row nomt rlp"><button class="btn primary" data-p>▶ ' + t('playBtn') + '</button><input type="range" min="0" max="' + Math.ceil(len) + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted" data-t></span></div>'; var b = box.querySelector('[data-p]'), sl = box.querySelector('input'), tx = box.querySelector('[data-t]');
     function show() { if (document.activeElement !== sl || iv) sl.value = pos; tx.textContent = mm(pos) + ' / ' + mm(len); }
@@ -260,7 +263,7 @@
         if (!box.isConnected || iv) return; t0 = ctx.currentTime + .1 - pos; k = 0; while (k < ev.length && ev[k][0] < pos) k++; b.textContent = '■ ' + t('stop');
         playing = true; iv = setInterval(function () {
           if (!box.isConnected) return stop(); pos = Math.max(0, ctx.currentTime - t0); if (pos >= len) { pos = 0; return stop(); }
-          while (k < ev.length && ev[k][0] < pos + .4) { var e = ev[k++], s = buf[e[2]]; if (!s) continue; var src = ctx.createBufferSource(), g = ctx.createGain(), w = Math.max(ctx.currentTime, t0 + e[0]); src.buffer = s.b; g.gain.value = .5 + 2.6 * e[3] * e[3]; g.gain.setTargetAtTime(0, w + e[1], .07); src.connect(g); g.connect(out); src.start(w, s.at); src.stop(w + e[1] + .6); live.push(src); } if (live.length > 200) live = live.slice(-100);
+          while (k < ev.length && ev[k][0] < pos + .4) { var e = ev[k++], s = buf[e[2]]; if (!s) continue; var src = Music.source(ctx, s), g = ctx.createGain(), w = Math.max(ctx.currentTime, t0 + e[0]); g.gain.value = s.g * (.4 + 2.2 * e[3] * e[3]); g.gain.setTargetAtTime(0, w + e[1], .07); src.connect(g); g.connect(out); src.start(w, s.at); src.stop(w + e[1] + .6); live.push(src); } if (live.length > 200) live = live.slice(-100);
           show();
         }, 120);
       });
@@ -281,7 +284,7 @@
     }).join('') + '<div class="row"><a class="btn sm" href="#/' + (course() || { id: 'piano-intermediate' }).id + '/pieces">' + t('rlSheet') + '</a><button class="btn sm" id="rlre">' + t('rlRe') + '</button> <span class="small" id="rlrm" role="status"></span></div>' : '') + '<p class="small muted">' + t('rlRunN') + '</p></div><p><button class="btn ghost" id="rld">' + t('rlDel') + '</button></p>');
     document.querySelectorAll('.rlf input').forEach(function (e) { e.onchange = function () { var x = z.free[+e.closest('.rlf').dataset.q], m = Family.profiles[who].data.plays[x.id]; x.f.name = e.value.trim() || undefined; m.t = Date.now(); Store.progress(true); Sync.changed(true); }; });
     document.getElementById('rld').onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = t('delSure'); this.classList.add('danger'); return; } z.ids.forEach(function (i) { var x = Family.profiles[who].data.plays[i]; x.del = true; delete x.runs; x.t = Date.now(); }); Plays.all().then(function (l) { l.forEach(function (x) { if (z.ids.indexOf(x.rid) >= 0) Plays.del(x.id); }); }); Store.progress(true); Sync.changed(true); location.hash = back; };
-    return Promise.all(z.ids.map(function (i) { return Sync.keys(who, i).then(function (o) { return { id: i, n: unflat(o.n) }; }, function (e) { return { id: i, n: [], e: e }; }); })).then(function (l) {
+    return Promise.all(z.ids.map(function (i) { return Sync.keys(who, i).then(function (o) { return { id: i, n: unflat(o.n), p: o.p }; }, function (e) { return { id: i, n: [], e: e }; }); })).then(function (l) {
       var box = document.getElementById('rlp'); if (!box) return; var ok = l.filter(function (x) { return x.n.length; }); if (!ok.length) { box.innerHTML = '<p>' + t((l[0].e || {}).gone ? 'notYet' : 'soundErr') + '</p>'; return; }
       var pl = player(box, ok); document.querySelectorAll('.rlr').forEach(function (b) { b.onclick = function () { var x = rows[+b.dataset.q].x; pl.at(x.id, x.r.o); }; }); document.querySelectorAll('.rlf [data-hear]').forEach(function (b) { b.onclick = function () { var x = z.free[+b.parentNode.dataset.q]; pl.at(x.id, x.f.o); }; });
       var re = document.getElementById('rlre'); if (re) re.onclick = function () { re.disabled = true; document.getElementById('rlrm').textContent = t('loading'); recheck(who, ok).then(function (n) { if (n) return App.route(true); re.disabled = false; document.getElementById('rlrm').textContent = t('rlReNo'); }); };
@@ -294,13 +297,21 @@
     }); }, Promise.resolve()).then(function () { if (found) { Store.progress(true); Sync.changed(true); } return found; });
   }
   // the strip under the tabs: is the piano on, and is the playing being saved
+  // the same in the slim bar of a sheet page
+  function small(r) {
+    function b(at, ic, txt, cls) { return '<button class="btn sm ' + (cls || '') + '" ' + at + ' aria-label="' + txt + '" title="' + txt + '">' + Ic(ic) + '<span class="lg">' + txt + '</span></button>'; }
+    if (Listen.busy()) return Listen.small(); if (!(Clock.course && Clock.course.view === 'keyboard')) return '';
+    if (r) return '<button class="btn sm pcon" data-chip aria-label="' + t('miOn') + (on() ? '. ' + t('rlSaving') : '') + '" title="' + (on() ? t('rlSaving') : t('rlOff')) + '">' + Ic('piano') + '<span class="lg">' + t('pcOn') + '</span>' + (on() ? '<i class="dotr"></i>' + (Day.reals() ? '<b>' + mins(Day.reals()) + '</b>' : '') : '') + '</button>';
+    return (Midi.can ? b(S.midi !== false && S.via ? 'data-quick' : 'data-chip', 'piano', t('miB')) : '') + (Listen.can ? b('data-listen="start"', 'mic', t('lsStart'), 'primary') : '');
+  }
   function strip() {
-    var el = document.getElementById('ps'); if (!el) return; var c = course(), r = Midi.ready(), h = '';
+    var el = document.getElementById('ps'); if (!el) return; var c = course(), r = Midi.ready(), h = '', mini = el.classList.contains('mini');
+    if (mini) h = small(r); else
     if (Listen.busy()) h = Listen.html();
     else if (c && Clock.course && Clock.course.view === 'keyboard' && (r || Midi.freed || !document.querySelector('.lsrow') || S.midi !== false && S.via && Midi.can)) {
-      if (r) h = '<span class="on">🎹 ✓ ' + t('miOn') + '</span> <span>' + (on() ? '<i class="dotr"></i>' + t('rlSaving') + (Day.reals() ? ' · <b>' + mins(Day.reals()) + '</b>' : '') : t('rlOff')) + '</span> ' + Midi.offButton('sm');
-      else if (Midi.freed) h = '<span>🎹 ' + t('miFree') + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) + '</span> <button class="btn sm" data-quick>' + t('miB') + '</button>' + (Listen.can ? ' ' + Listen.button('sm') : '');
-      else if (S.midi !== false && S.via && Midi.can) h = Ble.waiting() ? '<span>🎹 ' + t('rlWait') + '</span>' : '<span>🎹 ' + t(S.via === 'ble' ? 'rlTap' : 'rlPlug') + '</span> <button class="btn sm primary" data-quick>' + t('miB') + '</button>' + (Listen.can ? ' ' + Listen.button('sm') : '');
+      if (r) h = '<span class="on">' + Ic('piano') + ' ✓ ' + t('miOn') + '</span> <span>' + (on() ? '<i class="dotr"></i>' + t('rlSaving') + (Day.reals() ? ' · <b>' + mins(Day.reals()) + '</b>' : '') : t('rlOff')) + '</span> ' + Midi.offButton('sm');
+      else if (Midi.freed) h = '<span>' + Ic('piano') + ' ' + t('miFree') + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) + '</span> <button class="btn sm" data-quick>' + t('miB') + '</button>' + (Listen.can ? ' ' + Listen.button('sm') : '');
+      else if (S.midi !== false && S.via && Midi.can) h = Ble.waiting() ? '<span>' + Ic('piano') + ' ' + t('rlWait') + '</span>' : '<span>' + Ic('piano') + ' ' + t(S.via === 'ble' ? 'rlTap' : 'rlPlug') + '</span> <button class="btn sm primary" data-quick>' + t('miB') + '</button>' + (Listen.can ? ' ' + Listen.button('sm') : '');
       if (!r) h = Listen.html() || h || (Listen.can ? '<span>' + t('lsOffer') + '</span> ' + Listen.button() : '');
     }
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
@@ -315,7 +326,7 @@
   function mend() {
     var now = Date.now(); return Plays.all().then(function (l) {
       var real = {}; return l.reduce(function (p, x) {
-        var D = (Family.profiles[x.who] || {}).data, m = D && D.plays && D.plays[x.rid], c = { rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), ms: x.ms, seen: x.seen, runs: x.runs || [], free: x.free, counted: x.counted, mic: x.mic }; if (!D || Family.profiles[x.who].del) return p;
+        var D = (Family.profiles[x.who] || {}).data, m = D && D.plays && D.plays[x.rid], c = { rid: x.rid, who: x.who, at: x.at, n: unflat(x.n), p: x.p, ms: x.ms, seen: x.seen, runs: x.runs || [], free: x.free, counted: x.counted, mic: x.mic }; if (!D || Family.profiles[x.who].del) return p;
         var k = x.who + ' ' + Store.day(new Date(x.at)); if (!m || !m.del) real[k] = (real[k] || 0) + x.ms;
         if (x.done) { if (x.at < now - 30 * 864e5 && m && (m.up || m.del)) Plays.del(x.id); else if (!m) tell(c); return p; }
         return cur && cur.rid === x.rid || x.t > now - 90000 ? p : p.then(function () { return finish(c); });
@@ -323,14 +334,14 @@
     }).catch(function (e) { console.warn(e); });
   }
   window.Real = {
-    on: on, keys: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, active: function () { return Listen.active() || Real.keys(); }, heard: heard, mins: mins, sounding: function () { return playing; }, meet: meet, match: match, clear: clear, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib, find: find, beat: beat,
+    on: on, keys: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, active: function () { return Listen.active() || Real.keys(); }, heard: heard, mins: mins, sounding: function () { return playing; }, meet: meet, match: match, clear: clear, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib, find: find, beat: beat, sustain: sustain,
     // while the record button is used, the recording is what gets graded
     recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close, mend: mend, // may the page load a new release by itself? Not with a Bluetooth piano, connected or expected back: after a reload it needs a press again
     // the app was playing the piano until then: that time is not the learner's
     skip: function (at) { lastAt = Math.max(lastAt, at); },
     idle: function () { return !cur && !busy && !Out.busy() && !Listen.busy() && Date.now() - lastKey > 60000 && !Ble.on() && !(Ble.waiting() && Date.now() - Ble.since() < 3 * 3600000); }
   };
-  addEventListener('sheetsnew', function () { own = ''; }); Midi.listen(key); setInterval(function () { tick(); strip(); }, 1000);
+  addEventListener('sheetsnew', function () { own = ''; }); Midi.listen(key); Midi.onpedal = foot; setInterval(function () { tick(); strip(); }, 1000);
   addEventListener('pagehide', function () { if (cur) { tell(cur); keep(cur); Store.now(); } });
   setTimeout(mend, 5000); setInterval(function () { if (!cur && !busy && !document.hidden) mend(); }, 60000);
 })();

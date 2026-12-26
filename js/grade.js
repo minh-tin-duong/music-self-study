@@ -102,8 +102,8 @@
     },
     // notes already heard through the microphone: [seconds, length, key, clearness from 0 to 1]
     heard: function (list, ex, a, b, hand) { return compare(wanted(ex, a, b, hand), list.map(function (n) { return { at: n[0], dur: n[1], midi: n[2], amp: n[3] }; }), ex.bpm); },
-    run: function (buf, from, ex, a, b, progress) {
-      var want = wanted(ex, a, b);
+    run: function (buf, from, ex, a, b, progress, hand) {
+      var want = wanted(ex, a, b, hand);
       return hear(buf, from, progress).then(function (got) { return compare(want, got, ex.bpm); });
     }
   };

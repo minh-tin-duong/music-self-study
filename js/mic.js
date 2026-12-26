@@ -24,7 +24,7 @@
       if (!S.mic) return get(WANT);
       return get(Object.assign({ deviceId: { exact: S.mic } }, WANT)).catch(function (e) { if (why(e) === 'blocked') throw e; return get(WANT); });
     },
-    button: function (cls) { return '<button class="btn ' + (cls || 'sm ghost') + '" data-mic>🎤 ' + t('micSet') + '</button>'; },
+    button: function (cls) { return '<button class="btn ' + (cls || 'sm ghost') + '" data-mic>' + Ic('mic') + ' ' + t('micSet') + '</button>'; },
     // the panel: permission, choice, live level, try again, and what to do when it is blocked
     open: function (err, after) {
       var modal = document.getElementById('modal'), st = null, raf = 0, dead = false, node;

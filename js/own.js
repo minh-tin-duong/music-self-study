@@ -60,25 +60,28 @@
     // one of the learner's own sheets
     play: function (i, id) {
       return Sheets.get(id).catch(function () {}).then(function (x) {
-        A.frame(i, 'pieces', '<a class="back" href="' + A.href(i.id, 'pieces') + '">← ' + t('pieces') + '</a>' + (x ? '<div id="stand"></div>' + (x.conv ? '<p class="note small">' + t('ownConv') + '</p>' : '') + '<div class="row ownb"><button class="btn sm ghost" id="rn">' + t('ownName') + '</button><button class="btn sm ghost" id="rm">' + t('ownDel') + '</button></div>' : '<div class="card"><p>' + t('ownGone') + '</p></div>'), x && x.type === 'xml' ? 'stand' : '');
+        var xml = x && x.type === 'xml';
+        A.frame(i, 'pieces', (xml ? '' : '<a class="back" href="' + A.href(i.id, 'pieces') + '">← ' + t('pieces') + '</a>') + (x ? '<div id="stand"></div>' + (x.conv ? '<p class="note small">' + t('ownConv') + '</p>' : '') + '<div class="row ownb"><button class="btn sm ghost" id="rn">' + t('ownName') + '</button><button class="btn sm ghost" id="rm">' + t('ownDel') + '</button></div>' : '<div class="card"><p>' + t('ownGone') + '</p></div>'), xml ? 'stand' : '');
         if (!x) return;
         $('#rm').onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = t(Sync.on() ? 'ownDelAll' : 'ownDelSure'); return; } Sheets.del(id).then(function () { if (Sync.on()) Sync.dropSheet(id); location.hash = A.href(i.id, 'pieces'); }); };
         $('#rn').onclick = function () {
           dialog('<h2>' + t('ownName') + '</h2><input type="text" maxlength="80" aria-label="' + t('ownName') + '"><div class="row center"><button class="btn primary">' + t('saveB') + '</button></div>'); var m = document.getElementById('modal'), f = m.querySelector('input'); f.value = x.title; f.focus();
           m.querySelector('.btn').onclick = function () { if (f.value.trim()) { x.title = f.value.trim(); x.t = Date.now(); Sheets.put(x).then(function () { Sync.changed(true); A.route(); }); } };
         };
-        if (x.more) {
-          var mb = document.createElement('button'), pg = null, main = $('main'); mb.className = 'btn sm origb'; mb.textContent = t('ownOrig'); $('main .back').after(mb);
-          mb.onclick = function () { var on = main.classList.toggle('orig'); mb.textContent = t(on ? 'ownBack' : 'ownOrig'); if (!pg) { pg = document.createElement('div'); pg.className = 'orpg'; $('#stand').before(pg); show(pg, x.more); } dispatchEvent(new Event('resize')); scrollTo(0, 0); };
-        }
-        if (x.type === 'xml') return A.mount($('#stand'), { id: id, title: x.title, xmlText: x.data, own: true }, i, { big: true });
-        pages(i, x);
+        if (!xml) return pages(i, x);
+        return A.mount($('#stand'), { id: id, title: x.title, xmlText: x.data, own: true }, i, { big: true, by: x.by }).then(function (p) {
+          if (!p || !x.more) return p;
+          // the pages the notes came from, in the place of the notes, with the same toolbar
+          var mb = document.createElement('button'), pg = null, deck = $('.deck'); mb.className = 'btn ghost origb'; mb.innerHTML = Ic('pages') + '<span class="lg">' + t('ownOrig') + '</span>'; mb.title = t('ownOrig'); mb.setAttribute('aria-label', t('ownOrig')); mb.setAttribute('aria-pressed', 'false'); $('#dx').appendChild(mb);
+          mb.onclick = function () { var on = deck.classList.toggle('orig'); mb.setAttribute('aria-pressed', on); mb.querySelector('span').textContent = t(on ? 'ownBack' : 'ownOrig'); if (!pg) { pg = document.createElement('div'); pg.className = 'orpg'; $('.deck .paper').before(pg); show(pg, x.more); } };
+          return p;
+        });
       });
     }
   };
   // short list for the favorites of a practice hour and the Daily practice page
   A.own.picks = function (box, i) {
-    return mine(i).then(function (l) { if (!box.isConnected) return; box.innerHTML = l.length ? '<div class="chips">' + l.map(function (x) { return '<a class="chip" href="' + A.href(i.id, 'play', x.id) + '">♪ ' + esc(x.title) + '</a>'; }).join('') + '</div>' : '<p class="small muted">' + t('ownNone') + ' <a href="' + A.href(i.id, 'pieces') + '">' + t('ownAdd') + '</a></p>'; });
+    return mine(i).then(function (l) { if (!box.isConnected) return; box.innerHTML = l.length ? '<div class="chips">' + l.map(function (x) { return '<a class="chip" href="' + A.href(i.id, 'play', x.id) + '">' + esc(x.title) + '</a>'; }).join('') + '</div>' : '<p class="small muted">' + t('ownNone') + ' <a href="' + A.href(i.id, 'pieces') + '">' + t('ownAdd') + '</a></p>'; });
   };
   addEventListener('sheetsnew', function () { var i = Clock.course, o = document.getElementById('own'); if (!i) return; if (o && !isPractising()) A.own.block(o, i); [].forEach.call(document.querySelectorAll('[data-fav]'), function (b) { A.own.picks(b, i); }); });
   // PDF or photos: the pages, and a plain recording without a grade
