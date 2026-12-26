@@ -124,7 +124,7 @@
     // draw into the page and mark each note's drawing with its event number; per: at most so many bars in a line, all lines to the full width
     // room: more space between the lines, in pixels
     draw: function (ex, host, zoom, per, room) {
-      var R = ex.osmd.EngravingRules, n, wide = host.clientWidth >= 700; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; if (ex.gap == null) ex.gap = R.MinSkyBottomDistBetweenSystems; R.MinSkyBottomDistBetweenSystems = ex.gap + (room || 0) / (10 * zoom);
+      var R = ex.osmd.EngravingRules, n, wide = host.clientWidth >= 700; ex.drawn = [zoom, per || 0]; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; if (ex.gap == null) ex.gap = R.MinSkyBottomDistBetweenSystems; R.MinSkyBottomDistBetweenSystems = ex.gap + (room || 0) / (10 * zoom);
       // notes as far apart as in a printed book where the page is wide enough
       R.VoiceSpacingMultiplierVexflow = wide ? .9 : .68; R.VoiceSpacingAddendVexflow = wide ? 3 : 2;
       R.TabBeamsRendered = false; R.RenderXMeasuresPerLineAkaSystem = per || 0; R.StretchLastSystemLine = !!per; ex.osmd.render();

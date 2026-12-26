@@ -77,12 +77,12 @@
     },
     fixFor: function (r, ex, bar, a, b) {
       var k = barText(r, ex, bar).kind, g = range(r, ex, a || 0, b == null ? ex.bars - 1 : b, k, bar), own = r.bpm ? Math.min(1, r.bpm / ex.bpm) : .8;
-      return { a: g[0], b: g[1], kind: k, speed: Math.max(.4, Math.min(.8, Math.round(own * 15) / 20)) };
+      var f = { a: g[0], b: g[1], kind: k, speed: Math.max(.4, Math.min(.8, Math.round(own * 15) / 20)) }; if (r.hand) f.h = r.hand; return f;
     },
-    // the short exercise, as numbered steps with a button each
+    // the short exercise, as numbered steps with a button each; h: the learner played this hand alone
     drill: function (ex, inst, f) {
-      var pct = Math.round(f.speed * 100), l = evs(ex, f.a, f.b), names = [], both = inst.view === 'keyboard' && l.some(function (x) { return x.e.notes.some(function (n) { return n.hand === 'L'; }); }) && l.some(function (x) { return x.e.notes.some(function (n) { return n.hand !== 'L'; }); });
-      l.forEach(function (x) { var n = x.e.notes.slice().sort(function (p, q) { return q.midi - p.midi; })[0]; names.push(noteLabel(sp(n))); });
+      var pct = Math.round(f.speed * 100), l = evs(ex, f.a, f.b), names = [], both = !f.h && inst.view === 'keyboard' && l.some(function (x) { return x.e.notes.some(function (n) { return n.hand === 'L'; }); }) && l.some(function (x) { return x.e.notes.some(function (n) { return n.hand !== 'L'; }); });
+      l.forEach(function (x) { var n = x.e.notes.filter(function (z) { return !f.h || (z.hand === 'L') === (f.h === 'L'); }).sort(function (p, q) { return q.midi - p.midi; })[0]; if (n) names.push(noteLabel(sp(n))); });
       function b(d, x) { return ' <button class="btn sm' + (d === 'hear' ? ' primary' : '') + '" data-do="' + d + '">▶ ' + x + '</button>'; }
       var s = [t('dHear') + b('hear', t('dHearB'))];
       if (f.kind === 'time') s.push(t('dClap') + b('clap', t('dClapB'))); else if (f.kind === 'stop') s.push(t('dCross', { n: Music.no(ex, f.b) })); else s.push(t('dSay') + ' <b>' + esc(names.slice(0, 12).join(' · ')) + (names.length > 12 ? ' …' : '') + '</b>');

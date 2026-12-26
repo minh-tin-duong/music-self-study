@@ -445,7 +445,7 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
           // the screen needs about 25 ms to show a change, and the notes for a real piano leave a little early: the lights start that much
           // sooner, and later when the sound itself comes late (Bluetooth headphones)
           var g = now() + (piano ? .045 : Math.max(-.4, .025 - (ctx.outputLatency || .025))) * run.bpm / 60, rel = g - ci;
-          if (rel < 0) cb.count && cb.count(Math.max(1, Math.ceil(-rel / unit - 1e-6)));
+          if (rel < 0) cb.count && cb.count(Math.max(1, Math.min(Math.round(ci / unit), Math.ceil(-rel / unit - 1e-6))));
           else { var p = back2((rel + lead) % len), seg = segs.filter(function (s) { return p >= s.at - 1e-6; }).pop() || segs[0]; cb.at && cb.at(rel < total - ci ? ex.barAt[seg.a] + p - seg.at : null, seg); }
           raf = requestAnimationFrame(paint);
         };

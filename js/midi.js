@@ -93,7 +93,7 @@
     // the panel: connect by Bluetooth or cable, see the keys light up, and a guide for each kind of device
     open: function (at) {
       
-      var modal = document.getElementById('modal'), un = null, d = MicPick.device(), say = ''; stopSound(); if (d === 'safari') d = 'mac'; if (d === 'other') d = 'win';
+      var modal = document.getElementById('modal'), un = null, d = MicPick.device(), say = ''; stopSound(); if (d === 'safari') d = 'mac'; if (d === 'other') d = 'win'; if (APP) d = 'ios';
       dialog('<h2>' + t('miT') + '</h2><div class="micbox mibox" role="status"></div><div class="row center"><button class="btn primary" data-ble>' + t('miBle') + '</button><button class="btn" data-again>' + t('miUsb') + '</button><button class="btn" data-mic2>' + Ic('mic') + ' ' + t('miMic') + '</button></div><div class="miguide"></div><div class="row center"><button class="btn" data-x>' + t('micDone') + '</button></div>');
       var dlg = modal.firstChild, box = modal.querySelector('.mibox'), guide = modal.querySelector('.miguide'), $$ = function (x) { return modal.querySelector(x); };
       dlg.classList.add('roomy');
@@ -112,7 +112,7 @@
       }
       function help() {
         var ios = d === 'ios' && !Midi.usb;
-        guide.innerHTML = '<h3>' + t('mgT') + '</h3><div class="seg" role="group" aria-label="' + t('mgDev') + '">' + ['mac', 'win', 'ios', 'android'].map(function (x) { return '<button class="btn sm' + (x === d ? ' primary' : '') + '" aria-pressed="' + (x === d) + '" data-dev="' + x + '">' + t('mg_' + x) + '</button>'; }).join('') + '</div>' +
+        guide.innerHTML = '<h3>' + t('mgT') + '</h3>' + (APP ? '' : '<div class="seg" role="group" aria-label="' + t('mgDev') + '">' + ['mac', 'win', 'ios', 'android'].map(function (x) { return '<button class="btn sm' + (x === d ? ' primary' : '') + '" aria-pressed="' + (x === d) + '" data-dev="' + x + '">' + t('mg_' + x) + '</button>'; }).join('') + '</div>') +
           (ios ? '<p>' + t('mgIos') + '</p>' : d === 'ios' ? '<details open><summary>' + t('mgBle') + '</summary>' + list('mgNat') + '</details><details><summary>' + t('mgUsb') + '</summary>' + list('miSteps') + '</details>' : '<details open><summary>' + t('mgBle') + '</summary><p class="small">' + md(t('mgKind')) + '</p>' + (Ble.can ? '' : '<p class="small note">' + md(t('mgNoBle')) + '</p>') + list('mgBle1') + (d === 'mac' ? '<p class="small">' + md(t('mgMac')) + '</p>' : '') + '</details><details><summary>' + t('mgUsb') + '</summary>' + list('miSteps') + (d === 'android' ? '<p class="small">' + t('mgOtg') + '</p>' : '') + '</details>') +
           '<details' + (ios && at !== 'spk' ? ' open' : '') + '><summary>' + t('mgMic') + '</summary>' + list('mgMic1') + '</details>' + '<details class="mispk"' + (at === 'spk' ? ' open' : '') + '><summary>' + t('mgSpk') + '</summary><p class="small">' + md(t('mgSpkW')) + '</p>' + (APP ? '<p class="small">' + md(t('mgSpkNat')) + '</p>' : '') + list('mgSpk0') + '<p class="small">' + md(t('mgSpkOff')) + '</p><details class="incas"><summary>' + t('mgSpkCas') + '</summary>' + list('mgSpk1') + pairKey() + '</details></details>' + (d === 'ios' ? '' : '<details class="mifix"><summary>' + t('mgFix') + '</summary>' + list('mgFix_' + d) + (Ble.can ? '<button class="btn sm" data-all>' + t('miAll') + '</button>' : '') + '</details>');
         guide.querySelectorAll('[data-dev]').forEach(function (b) { b.onclick = function () { d = b.dataset.dev; help(); }; }); var a = guide.querySelector('[data-all]'); if (a) a.onclick = function () { blue(true); };
