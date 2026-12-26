@@ -8,7 +8,8 @@
   var align = Grade.align, clear = Grade.clear;
   var REST = 6000, END = 45000, LONG = 15 * 60000, LEAST = 8;
   var cur = null, down = {}, lastAt = 0, lastKey = 0, part = 0, busy = false, mine = !navigator.locks, asked = 0, pend = [], awake = false, heardTo = 0, playing = false, rec = [], lib = {}, loading = null, planned = '';
-  function course() { var c = P.set.course ? App.course(P.set.course) : Clock.course; return c && c.view === 'keyboard' ? c : null; }
+  // the learner's own course, or the piano course on the screen when the own course is another instrument: what is played on the piano always counts
+  function course() { var o = Clock.course, c = P.set.course && App.course(P.set.course); if (!c || c.view !== 'keyboard') c = o; return c && c.view === 'keyboard' ? c : null; }
   function on() { return P.set.real !== false && Midi.ready() && !!course(); }
 
   // ------------------------------------------------------------------ saving the keys
@@ -304,14 +305,15 @@
     return (Midi.can ? b(S.midi !== false && S.via ? 'data-quick' : 'data-chip', 'piano', t('miB')) : '') + (Listen.can ? b('data-listen="start"', 'mic', t('lsStart'), 'primary') : '');
   }
   function strip() {
-    var el = document.getElementById('ps'); if (!el) return; var c = course(), r = Midi.ready(), h = '', mini = el.classList.contains('mini');
+    var el = document.getElementById('ps'); if (!el) return; var here = !!document.querySelector('.lsrow'), hear = function (c) { return Listen.can && !here ? ' ' + Listen.button(c) : ''; }, c = course(), r = Midi.ready(), h = '', mini = el.classList.contains('mini');
     if (mini) h = small(r); else
     if (Listen.busy()) h = Listen.html();
-    else if (c && Clock.course && Clock.course.view === 'keyboard' && (r || Midi.freed || !document.querySelector('.lsrow') || S.midi !== false && S.via && Midi.can)) {
+    else if (c && Clock.course && Clock.course.view === 'keyboard' && (r || Midi.freed || !here || S.midi !== false && S.via && Midi.can)) {
       if (r) h = '<span class="on">' + Ic('piano') + ' ' + Ic('check') + ' <span class="tabL">' + t('miOn') + '</span><span class="tabS">' + t('pcOn') + '</span></span> <span>' + (on() ? '<i class="dotr"></i><span class="tabL">' + t(Sync.on() ? 'rlSaving' : 'rlSave1') + '</span><span class="tabS">' + t('rlSavS') + '</span>' + (Day.reals() ? '<span class="tabL"> · <b>' + mins(Day.reals()) + '</b></span>' : '') : t('rlOff')) + '</span> ' + Midi.offButton('sm');
-      else if (Midi.freed) h = '<span>' + Ic('piano') + ' ' + t('miFree') + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) + '</span> <button class="btn sm" data-quick>' + t('miB') + '</button>' + (Listen.can ? ' ' + Listen.button('sm') : '');
-      else if (S.midi !== false && S.via && Midi.can) h = Ble.waiting() ? '<span>' + Ic('piano') + ' ' + t('rlWait') + '</span>' : '<span>' + Ic('piano') + ' ' + t(S.via === 'ble' ? 'rlTap' : 'rlPlug') + '</span> <button class="btn sm primary" data-quick>' + t('miB') + '</button>' + (Listen.can ? ' ' + Listen.button('sm') : '');
-      if (!r) h = Listen.html() || h || (Listen.can ? '<span>' + t('lsOffer') + '</span> ' + Listen.button() : '');
+      else if (Midi.freed) h = '<span>' + Ic('piano') + ' ' + t('miFree') + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) + '</span> <button class="btn sm" data-quick>' + t('miB') + '</button>' + hear('sm');
+      else if (S.midi !== false && S.via && Midi.can) h = Ble.waiting() ? '<span>' + Ic('piano') + ' ' + t('rlWait') + '</span>' : '<span>' + Ic('piano') + ' ' + t(S.via === 'ble' ? 'rlTap' : 'rlPlug') + '</span> <button class="btn sm primary" data-quick>' + t('miB') + '</button>' + hear('sm');
+      // where a piano can never be connected (browsers on iPhone and iPad) its absence is not worth a word
+      if (!r) h = Listen.html() || h || (Midi.can && hear() ? '<span>' + t('lsOffer') + '</span>' : '') + hear();
     }
     // the same button elsewhere on the page: while the microphone is on it finishes
     document.querySelectorAll('.app [data-listen], main [data-listen]').forEach(function (b) { if (el.contains(b)) return; var on1 = Listen.busy(), k = on1 ? 'stop' : 'start'; if (b.dataset.listen === k) return; b.dataset.listen = k; b.innerHTML = Ic(on1 ? 'stop' : 'mic') + ' ' + t(on1 ? 'lsFin' : 'lsStart'); });

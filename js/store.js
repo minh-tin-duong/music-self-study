@@ -101,7 +101,7 @@
   window.Store = {
     // light or dark as the device is set, until the learner chooses
     dark: function () { return S.theme ? S.theme === 'dark' : !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches; },
-    settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', Store.dark() ? 'dark' : 'light'); document.documentElement.lang = S.lang === 'zh' ? 'zh-Hans' : S.lang; },
+    settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', Store.dark() ? 'dark' : 'light'); var bar = document.querySelector('meta[name=theme-color]'); if (bar) bar.content = Store.dark() ? '#3d2010' : '#7a3b17'; document.documentElement.lang = S.lang === 'zh' ? 'zh-Hans' : S.lang; },
     // save soon; tell sync unless only the clock moved
     progress: function (quiet) { clearTimeout(saveT); saveT = setTimeout(saveF, 200); if (!quiet && window.Sync) Sync.changed(); },
     now: function () { clearTimeout(saveT); saveF(); save('study.settings', S); },
@@ -154,12 +154,14 @@
     // a name that stands once for all languages, such as a composer: Chinese readers get it in their own characters too
     name: function (x) { var w = own(); return typeof x === 'string' && w && w.text[x] || L(x); }
   };
-  window.t = function (k, v) { var w = own(), x = TX[k] || [k, k], s = w && w.ui[k] || x[S.lang === 'vi' ? 1 : 0]; if (v) for (var x in v) s = s.split('{' + x + '}').join(v[x]); return s; };
-  window.L = function (o) { var w; return o == null ? '' : typeof o !== 'object' ? String(o) : o[S.lang] || (w = own()) && (w.text[o.en + '|' + o.vi] || w.text[o.en]) || o.en || ''; };
+  // Chinese lines may break between any two characters: a number stays with its unit (10 分钟, 第 1 乐章)
+  function knit(s) { return S.lang !== 'zh' ? s : s.replace(/第 (?=\d)/g, '第\u00a0').replace(/(\d) ([分小乐年美])([钟节章级时元])/g, '$1\u00a0$2\u2060$3').replace(/(\d) (?=[分周天月日年级首品弦指拍次秒个号](?![\u4e00-\u9fff]))/g, '$1\u00a0'); }
+  window.t = function (k, v) { var w = own(), x = TX[k] || [k, k], s = w && w.ui[k] || x[S.lang === 'vi' ? 1 : 0]; if (v) for (var z in v) s = s.split('{' + z + '}').join(v[z]); return knit(s).replace(/ × /g, '\u00a0×\u00a0'); };
+  window.L = function (o) { var w; return o == null ? '' : typeof o !== 'object' ? String(o) : o[S.lang] || (w = own()) && knit(w.text[o.en + '|' + o.vi] || w.text[o.en] || '') || o.en || ''; };
   window.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   window.md = function (o) { return esc(L(o)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
   // a work's number stays in one line with its letters: K. 545, Op. 100, No. 1
-  window.Whole = function (x) { return x.replace(/(^|[\s(])(K\.|Op\.|No\.|WoO|BWV|số|n\.º) (?=\d)/g, '$1$2\u00a0'); };
+  window.Whole = function (x) { return x.replace(/(^|[\s(])(K\.|Op\.|No\.|WoO|BWV|Anh\.|số|n\.º) (?=\d)/g, '$1$2\u00a0').replace('BWV Anh', 'BWV\u00a0Anh'); };
   // "G" in English and Chinese, "G (Sol)" in Vietnamese, "Sol (G)" in Spanish
   var DO = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
   window.noteLabel = function (name) { return S.lang === 'vi' && Music.SOLFA[name[0]] ? name + ' (' + Music.SOLFA[name[0]] + name.slice(1) + ')' : S.lang === 'es' && DO[name[0]] ? DO[name[0]] + name.slice(1) + ' (' + name + ')' : name; };

@@ -22,16 +22,26 @@
     s.buffer = buf; s.connect(o.destination); s.start(0, from);
     return o.startRendering().then(function (r) { var d = r.getChannelData(0), m = 0, i; for (i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); if (m > .003) for (i = 0; i < d.length; i++) d[i] *= .8 / m; return { data: d, peak: m }; });
   }
-  function hear(buf, from, progress) {
+  // span: the lowest and the highest note of the music. The model listens from B1 to F6, and further only for a piece that goes further
+  function hear(buf, from, progress, span) {
     return Promise.all([model(), mono(buf, from || 0)]).then(function (r) {
       if (r[1].peak < .003) return [];
       var F = [], O = [];
       return r[0].evaluateModel(r[1].data, function (f, o) { F.push.apply(F, f); O.push.apply(O, o); }, progress || function () {}).then(function () {
         var B = window.BasicPitchLib;
-        return B.noteFramesToTime(B.outputToNotesPoly(F, O, .5, .3, 6, true, 1400, 60)).map(function (n) { return { at: n.startTimeSeconds, dur: n.durationSeconds, midi: n.pitchMidi, amp: n.amplitude }; }).sort(function (a, b) { return a.at - b.at || a.midi - b.midi; });
+        return steps(B.noteFramesToTime(B.outputToNotesPoly(F, O, .5, .3, 6, true, Math.max(1400, hz(span ? span[1] + 1 : 0)), Math.min(60, hz(span ? span[0] - 1 : 60)))).map(function (n) { return { at: n.startTimeSeconds, dur: n.durationSeconds, midi: n.pitchMidi, amp: n.amplitude }; }).sort(function (a, b) { return a.at - b.at || a.midi - b.midi; }));
       });
     });
   }
+  // a step of one semitone, B to C: the stroke of the new note is sometimes given to the old one, which sounds a little longer, and the new note seems
+  // to begin only when that ends. The false stroke is much weaker than a real one; the new note gets its own beginning back
+  function steps(l) {
+    return l.filter(function (x) {
+      var same = function (a, b) { return Math.abs(a - b) < .06; }, y = l.some(function (p) { return p.midi === x.midi && p.at < x.at && same(p.at + p.dur, x.at); }) && l.filter(function (n) { return Math.abs(n.midi - x.midi) === 1 && same(x.at + x.dur, n.at) && x.amp < .85 * n.amp; })[0];
+      if (y) { y.dur += y.at - x.at; y.at = x.at; } return !y;
+    }).sort(function (a, b) { return a.at - b.at || a.midi - b.midi; });
+  }
+  function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[a.length >> 1] : 0; }
 
   /* want: [{beat, midi, i (event), bar}], got: [{at, midi, amp}]. The player may use any tempo and may stop and go on. */
@@ -92,7 +102,7 @@
     }
     var al, mt, own;
     function again(due, unit) {
-      var l = line(due, unit); if (al && l.n < al.n) return; al = l; mt = []; want.forEach(function (w, a) { if (l.hit[a] != null) mt.push({ b: w.beat, t: got[l.hit[a]].at }); });
+      var l = line(due, unit); if (al && l.n < al.n) return; al = l; al.due = due; al.unit = unit; mt = []; want.forEach(function (w, a) { if (l.hit[a] != null) mt.push({ b: w.beat, t: got[l.hit[a]].at }); });
       var q = []; for (var i = 4; i < mt.length; i++) if (mt[i].b - mt[i - 4].b > .4) q.push((mt[i].t - mt[i - 4].t) / (mt[i].b - mt[i - 4].b)); own = median(q) || best.spb;
     }
     function even() { again(want.map(function (w) { return best.t0 + w.beat * best.spb; }), best.spb); }
@@ -109,6 +119,20 @@
       if (hit[a] != null) return;
       want.forEach(function (p, b) { var d = w.beat - p.beat; if (hit[a] == null && hit[b] != null && Math.abs(d) < .13) for (var q = 0; q < M; q++) if (!used[q] && got[q].midi === w.midi && Math.abs(got[q].at - got[hit[b]].at - d * best.spb) < (Math.abs(d) < .01 ? .16 : .08)) { hit[a] = q; used[q] = 1; break; } });
     });
+    // a chord that is printed twice in a row and struck not quite together: its upper note can sound before the lower one, and then the note of the
+    // second chord has been taken for the first. Each of the two goes to its own chord
+    want.forEach(function (w, a) {
+      if (hit[a] != null) return; var due = al.due, lim = Math.min(.4 * al.unit, .25);
+      for (var b = Math.max(0, a - 12); b < Math.min(N, a + 13) && hit[a] == null; b++) if (hit[b] != null && want[b].midi === w.midi && Math.abs(got[hit[b]].at - due[a]) < lim) for (var q = 0; q < M; q++) if (!used[q] && got[q].midi === w.midi && Math.abs(got[q].at - due[b]) < lim) { hit[a] = hit[b]; hit[b] = q; used[q] = 1; break; }
+    });
+    // the right key at the wrong moment, too far from its place to be found above: it is late or early, not a missing note and a wrong one
+    want.forEach(function (w, a) { if (hit[a] != null) return; var due = al.due[a], bd = .35 * al.unit, as = -1; for (var q = 0; q < M; q++) if (!used[q] && got[q].midi === w.midi && Math.abs(got[q].at - due) < bd) { bd = Math.abs(got[q].at - due); as = q; } if (as >= 0) { hit[a] = as; used[as] = 1; } });
+    // a microphone can take a high note for the one an octave lower, or the other way round. Where most notes are right, such a sound at the right moment is
+    // the printed note, up to a quarter of all notes; a whole piece an octave too low stays wrong
+    if (!exact) {
+      var oct = []; want.forEach(function (w, a) { if (hit[a] != null) return; for (var q = 0; q < M; q++) if (!used[q] && Math.abs(got[q].midi - w.midi) === 12 && got[q].amp >= .3 && Math.abs(got[q].at - al.due[a]) < Math.min(.3 * al.unit, .12)) { oct.push([a, q]); used[q] = 1; break; } });
+      var few1 = oct.length <= .25 * N && hit.filter(function (x) { return x != null; }).length >= .6 * N; oct.forEach(function (o) { if (few1) { hit[o[0]] = o[1]; got[o[1]] = Object.assign({}, got[o[1]], { midi: want[o[0]].midi }); } else delete used[o[1]]; });
+    }
     // where the same notes come twice in a row and were played once, take the place that fits the time since the note before, so that
     // the part left out is marked as missing and not the part that was played
     var pace = []; want.forEach(function (w, a) { if (hit[a] == null) return; var z = pace[pace.length - 1], t = got[hit[a]].at; if (!z || w.beat - z.b > .01) pace.push({ b: w.beat, t: t }); });
@@ -122,6 +146,15 @@
     });
     // notes held over from before the place where the playing began: pressing them is right, leaving them out costs nothing
     if (want.some(function (w) { return w.opt; })) { var stay = want.map(function (w, a) { return a; }).filter(function (a) { return !want[a].opt || hit[a] != null; }); want = stay.map(function (a) { return want[a]; }); hit = stay.map(function (a) { return hit[a]; }); N = want.length; }
+    // two hands an octave apart, or a chord with its octave: for a microphone the upper note is hidden in the overtones of the lower one, and it hears only some
+    // of them. If it heard at least one in seven of them (with one hand alone it hears one in thirty), or most of the other notes of that hand, they were played, and the ones it missed are left out of the
+    // count; else a hand is missing, see below
+    if (!exact) {
+      var veil = want.map(function (w, a) { return want.some(function (x, b) { var d = w.midi - x.midi; return hit[b] != null && (d === 12 || d === 19 || d === 24) && Math.abs(x.beat - w.beat) < .01; }); }), under = {}, open = {};
+      want.forEach(function (w, a) { var o = (veil[a] ? under : open)[w.h] = (veil[a] ? under : open)[w.h] || [0, 0]; o[1]++; if (hit[a] != null) o[0]++; });
+      var keep1 = want.map(function (w, a) { return a; }).filter(function (a) { var o = open[want[a].h] || [0, 0], u = under[want[a].h]; return !veil[a] || hit[a] != null || !(u[0] >= Math.max(2, .15 * u[1]) || o[1] > 3 && o[0] >= .6 * o[1]); });
+      want = keep1.map(function (a) { return want[a]; }); hit = keep1.map(function (a) { return hit[a]; }); N = want.length;
+    }
     // rhythm: compare each gap between notes with the player's own usual beat
     var on = []; want.forEach(function (w, a) { if (hit[a] == null) return; var t = got[hit[a]].at, z = on[on.length - 1]; if (z && Math.abs(z.beat - w.beat) < .01) z.at = Math.min(z.at, t); else on.push({ beat: w.beat, at: t, i: w.i }); });
     var ratios = [], late = {}, off = {}; for (k = 1; k < on.length; k++) ratios.push((on[k].at - on[k - 1].at) / (on[k].beat - on[k - 1].beat));
@@ -129,8 +162,11 @@
     // allowed: a sixth of a beat, never more than two fifths of the time between the notes, and what Bluetooth or a microphone shifts; twice that in the last bar, where slowing down is good style
     var beat = median(ratios) || best.spb, good = 0, stops = 0, lastBar = want.length ? want[want.length - 1].bar : 0, barOf = {}; want.forEach(function (w) { barOf[w.i] = w.bar; });
     // expressive playing breathes: each gap may also be measured by the beat of the notes around it, up to an eighth faster or slower than the usual one
-    var near = function (k) { return Math.max(beat * .87, Math.min(beat * 1.13, median(ratios.slice(Math.max(0, k - 5), k + 4)))); };
-    for (k = 1; k < on.length; k++) { var gap = on[k].beat - on[k - 1].beat, err = (on[k].at - on[k - 1].at) / beat - gap, eb = (on[k].at - on[k - 1].at) / near(k) - gap; if (Math.abs(eb) < Math.abs(err)) err = eb; var end = barOf[on[k].i] === lastBar, may = Math.min(.4 * gap, Math.max(.16, .1 * gap)) + (exact ? .035 : .06) / beat; if (err > 1 && !end) { stops++; tr(barOf[on[k].i]).stop++; } if (Math.abs(err) <= may * (end ? 2 : 1)) good++; else { late[on[k].i] = err > 0 ? 'late' : 'early'; tr(barOf[on[k].i]).late++; } if (late[on[k].i]) off[on[k].i] = err; }
+    var local = function (k) { return Math.max(beat * .87, Math.min(beat * 1.13, median(ratios.slice(Math.max(0, k - 5), k + 4)))); };
+    for (k = 1; k < on.length; k++) { var gap = on[k].beat - on[k - 1].beat, err = (on[k].at - on[k - 1].at) / beat - gap, eb = (on[k].at - on[k - 1].at) / local(k) - gap; if (Math.abs(eb) < Math.abs(err)) err = eb; var end = barOf[on[k].i] === lastBar, may = Math.min(.4 * gap, Math.max(.16, .1 * gap)) + (exact ? .035 : .06) / beat; if (err > 1 && !end) { stops++; tr(barOf[on[k].i]).stop++; } if (Math.abs(err) <= may * (end ? 2 : 1)) good++; else { late[on[k].i] = err > 0 ? 'late' : 'early'; tr(barOf[on[k].i]).late++; } if (late[on[k].i]) off[on[k].i] = err; }
+    // a microphone sometimes hears one note late, and then the gap before it is too long and the gap after it too short. Where both together are
+    // right and the notes around are in time, only that note was out of its place: one mistake, not two, and it counts half, up to one note in twenty
+    if (!exact) { var one1 = Math.ceil(on.length / 20), at1 = function (q) { return on[q] ? off[on[q].i] || 0 : 0; }, lone = []; for (k = 1; k + 1 < on.length; k++) if (at1(k) && at1(k + 1) && Math.abs(at1(k) + at1(k + 1)) < .2 && ![-3, -2, -1, 2, 3, 4].some(function (d) { return at1(k + d); })) lone.push(k); lone.slice(0, one1).forEach(function (k) { good += 1.5; var i = on[k + 1].i; delete late[i]; delete off[i]; tr(barOf[i]).late--; }); }
     // steadily faster or slower from the first third to the last, with the middle in between
     var h = ratios.length / 3, d1 = median(ratios.slice(0, h)), d2 = median(ratios.slice(h, 2 * h)), d3 = median(ratios.slice(2 * h)), drift = 0;
     if (ratios.length >= 12) drift = d1 > d3 * 1.14 && d2 <= d1 && d2 >= d3 ? 1 : d3 > d1 * 1.14 && d2 >= d1 && d2 <= d3 ? -1 : 0;
@@ -139,16 +175,17 @@
     var t0 = on.length ? on[0].at - .3 : 0, t1 = on.length ? on[on.length - 1].at + beat : 0, clear = function (g) { return g.amp >= .42 && g.dur >= .09; }, far = function (g) { return g.at < t0 || g.at > t1; };
     // before and after the piece a microphone hears voices and chairs: left out, unless so much sounds there that it was playing
     var more = got.filter(function (g, q) { return !used[q] && clear(g) && far(g); }).length > Math.max(12, hit.filter(function (x) { return x != null; }).length / 2);
-    var wrong = got.map(function (g, q) {
+    var echo = {}, wrong = got.map(function (g, q) {
       if (used[q]) return false; if (exact) return true; if (!clear(g) || far(g) && !more) return false;
-      return !got.some(function (h, z) { var d = Math.abs(g.midi - h.midi); return used[z] && h.at < g.at + .08 && h.at + h.dur > g.at - .3 && (d % 12 === 0 || d === 19 || d === 28); });
+      // (a note that rings on can be heard again and again, each time another note begins)
+      return !(echo[q] = got.some(function (h, z) { var d = Math.abs(g.midi - h.midi); return (used[z] || echo[z] && !d) && h.at < g.at + .08 && h.at + h.dur > g.at - .3 && (d % 12 === 0 || d === 19 || d === 28); }));
     }), extra = wrong.filter(Boolean).length;
     // for a missing note: was another, unused sound heard where it should have been? Overtones of neighbours do not count
     var lost = {}, gone = [], swaps = 0, stead = {}; want.forEach(function (w, a) {
       if (hit[a] != null) return; tr(w.bar).miss++; var p = null, q = null; on.forEach(function (o) { if (o.beat <= w.beat) p = o; else if (!q) q = o; });
       var at = p && q ? p.at + (q.at - p.at) * (w.beat - p.beat) / (q.beat - p.beat) : p ? p.at + (w.beat - p.beat) * beat : q ? q.at - (q.beat - w.beat) * beat : 0, as = null, bd = 9;
       got.forEach(function (g, z) { var d = Math.abs(g.midi - w.midi), far = Math.abs(g.at - at) / beat; if (used[z] || used['s' + z] || g.amp < .38 || d > 7 || far > .35) return; if (!exact && got.some(function (o, y) { var e = g.midi - o.midi; return used[y] && Math.abs(o.at - g.at) < .12 && (e === 12 || e === 19 || e === 24 || e === 28); })) return; if (d + far < bd) { bd = d + far; as = z; } });
-      if (as != null) { used['s' + as] = 1; if (wrong[as]) { stead[as] = w; swaps++; tr(w.bar).swap++; } } gone.push({ at: at, midi: w.midi, i: w.i, h: w.h }); (lost[w.i] = lost[w.i] || []).push({ midi: w.midi, as: as == null ? null : got[as].midi });
+      if (as != null) { used['s' + as] = 1; if (wrong[as]) { stead[as] = w; swaps++; tr(w.bar).swap++; } } gone.push({ at: at, midi: w.midi, i: w.i, h: w.h }); (lost[w.i] = lost[w.i] || []).push({ midi: w.midi, as: as == null ? null : got[as].midi, by: as == null ? 0 : got[as].at - at });
     });
     var right = hit.filter(function (x) { return x != null; }).length, bars = {}, state = {};
     want.forEach(function (w, a) { var b = bars[w.bar] = bars[w.bar] || { ok: 0, n: 0 }; b.n++; if (hit[a] != null) b.ok++; if (hit[a] == null) state[w.i] = 'miss'; else if (!state[w.i]) state[w.i] = late[w.i] || 'ok'; });
@@ -157,10 +194,16 @@
     var play = got.map(function (g, q) { return { at: g.at, dur: g.dur, midi: g.midi, i: -1, st: wrong[q] ? 'bad' : '', to: stead[q] && stead[q].i, h: stead[q] && stead[q].h }; }); want.forEach(function (w, a) { if (hit[a] != null) { play[hit[a]].i = w.i; play[hit[a]].st = late[w.i] || 'ok'; } });
     // the same for each printed note, so that one missed note does not color the whole chord; not listed among the bars' own states
     var heads = {}; want.forEach(function (w, a) { var h = heads[w.i] = heads[w.i] || {}, z = hit[a] == null ? 'miss' : late[w.i] ? 'late' : 'ok'; if (!h[w.midi] || z === 'miss' || h[w.midi] === 'ok') h[w.midi] = z; }); Object.defineProperty(state, 'heads', { value: heads });
-    play.sort(function (x, y) { return x.at - y.at; }); play.reduce(function (i, x) { if (x.st === 'bad') { x.by = x.to != null ? x.to : i; return i; } return x.i >= 0 ? x.i : i; }, on.length ? on[0].i : 0);
+    play.sort(function (x, y) { return x.at - y.at; });
+    // where a wrong key stands on the sheet: at the note it was played for, else at the last right note; after that note, at the missed one that was due then
+    play.forEach(function (x) {
+      if (x.st !== 'bad') return; if (x.to != null) { x.by = x.to; return; } var p = null, q = null; on.forEach(function (o) { if (o.at <= x.at) p = o; else if (!q) q = o; });
+      var z = p || (q ? { beat: q.beat - (q.at - play[0].at) / beat, at: play[0].at, i: q.i } : { beat: want.length ? want[0].beat : 0, at: play[0].at, i: want.length ? want[0].i : 0 }), b = z.beat + (x.at - z.at) / beat + .2; x.by = z.i;
+      want.forEach(function (w, a) { if (hit[a] == null && w.beat > (p ? p.beat : -1) && w.beat <= b && (!q || w.beat < q.beat)) x.by = w.i; });
+    });
     var acc = right / N, tim = on.length > 1 ? good / (on.length - 1) : right ? 1 : 0;
     // one of two hands was hardly played, the other one was
-    var side = { L: [0, 0], R: [0, 0] }, one = ''; want.forEach(function (w, a) { var h = side[w.h]; if (h) { h[1]++; if (hit[a] != null) h[0]++; } }); ['L', 'R'].forEach(function (h) { var o = side[h === 'L' ? 'R' : 'L'], m = side[h]; if (m[1] >= Math.max(4, .1 * N) && m[0] < .3 * m[1] && o[0] >= .5 * o[1] && o[1]) one = h; });
+    var side = { L: [0, 0], R: [0, 0] }, one = ''; want.forEach(function (w, a) { var h = side[w.h]; if (h) { h[1]++; if (hit[a] != null) h[0]++; } }); ['L', 'R'].forEach(function (h) { var o = side[h === 'L' ? 'R' : 'L'], m = side[h]; if (m[1] >= Math.max(Math.min(4, .25 * N), .05 * N) && m[0] < .3 * m[1] && o[0] >= .5 * o[1] && o[1]) one = h; });
     var pts = points(right, N, extra, swaps, tim, stops, slide, one, exact), score = pts.score;
     // how hard each hand played, on average: for a tip only, it costs nothing
     var loud = { L: [0, 0], R: [0, 0] }; want.forEach(function (w, a) { var v = hit[a] != null && got[hit[a]].v, h = loud[w.h]; if (v && h) { h[0] += v; h[1]++; } }); loud = loud.L[1] >= 20 && loud.R[1] >= 20 ? loud.L[0] / loud.L[1] - loud.R[0] / loud.R[1] : 0;
@@ -228,6 +271,8 @@
     if (!cut) { end = r.heard > 3 && b < ex.bars - 1 ? tail(again(Infinity, a, b + 1), ex, b, hand) : Infinity; return { r: end < Infinity ? again(end, a, b) : r, a: a, b: b }; }
     var all = r; r = again(cut[1] < b ? tail(all, ex, cut[1], hand) : Infinity, cut[0], cut[1]);
     if (r.one && cut[1] < b && cut[1] > cut[0] && begun(r, ex, cut[1])) { cut[1]--; r = again(tail(all, ex, cut[1], hand), cut[0], cut[1]); }
+    // did the playing really stop there? As many wrong keys after it as half of the notes that are left out: it went on, and the whole piece counts
+    if (cut[1] < b) { var z = -1, rest1 = 0, on1 = 0; r.play.forEach(function (x) { if (x.i >= 0) z = Math.max(z, x.at); }); r.play.forEach(function (x) { if (x.st === 'bad' && x.at > z + .3) on1++; }); ex.events.forEach(function (e) { if (Music.barOf(ex, e.start) > cut[1] && Music.barOf(ex, e.start) <= b) e.notes.forEach(function (x) { if (!x.tied && (!hand || (x.hand === 'L' ? 'L' : 'R') === hand)) rest1++; }); }); if (on1 >= 4 && on1 >= .5 * rest1) return { r: all, a: a, b: b }; }
     return { r: r, a: cut[0], b: cut[1], few: cut[0] === cut[1] && r.right < 8 && r.score >= 50 };
   }
   // the best stretch shared by the played keys p[lo..hi) and the written notes w: right notes count up, wrong, extra and missing ones down
@@ -320,7 +365,12 @@
       if (!fits(0, lo)) lo = 0; if (!fits(hi, M)) hi = M; if (!lo && hi === M || top < many - 1 - .05 * (M - many)) return null;
       var r = grade(lo ? p[lo][4] / 1000 - .06 : -1, hi < M ? p[hi][4] / 1000 - .06 : Infinity); r.at = [a, b]; return r.few || !done(r) ? null : r;
     }
-    var once = many && pass(); if (cuts.length < 2) { best = cuts.length ? one(0) : full(); if (once && worth(once) > worth(best)) { best = once; best.r.tries = 1; } return best; }
+    var once = many && pass(); if (cuts.length < 2) {
+      best = cuts.length ? one(0) : full(); if (once && worth(once) > worth(best)) { best = once; best.r.tries = 1; }
+      // a microphone can hear so much beside the first or last notes that they were taken for something else: then the recording as a whole is the better reading
+      if (!exact && cuts.length && best.r.score < 95) { var f1 = full(); if (f1.r.score > best.r.score && worth(f1) > worth(best)) best = f1; }
+      return best;
+    }
     var most = top(cuts).n, lo = b, hi = a, n = 0, few = null;
     cuts.forEach(function (c, k) {
       n += c.n; if (c.n >= 8) { lo = Math.min(lo, c.lo); hi = Math.max(hi, c.hi); } if (c.n < .5 * most) return; var x = one(k); x.at = [c.lo, c.hi];
@@ -331,7 +381,7 @@
     // the recording as one piece of playing also counts, for a pass with a new start in the middle. But when the tries explain most of the keys and none
     // of them went beyond some bars, only those bars were practiced: the rest of the piece was not played badly, it was not played
     all.forEach(pick); if (once && (!best || worth(once) > worth(best))) { once.r.tries = 1; return once; }
-    if (!best || (all.length < 2 || best.at[0] > lo || best.at[1] < hi) && (!done(best) || best.r.score < 95 && p.length < 1.5 * cuts.N)) { var f = full(); if (n < .5 * p.length || f.a >= lo && f.b <= hi) pick(f); else if (!best) return few || f; }
+    if (!best || (all.length < 2 || best.at[0] > lo || best.at[1] < hi) && (!done(best) || best.r.score < 95 && p.length < (exact ? 1.5 : 2.5) * cuts.N)) { var f = full(); if (n < .5 * p.length || f.a >= lo && f.b <= hi) pick(f); else if (!best) return few || f; }
     // a bar that repeats one chord fits by chance somewhere in almost any playing: a part has to explain a good share of the keys,
     // with its repeats or together with other parts that went well. Else everything that was pressed is graded
     function fair(x) { var q = 0, g = 0; cuts.forEach(function (c) { if (c.lo > x.a - 2 && c.hi < x.b + 2) q += c.n; }); all.forEach(function (y) { if (y.r.score >= 50) g += y.r.right; }); return q >= (x.a === x.b ? .75 : .5) * p.length || g >= .5 * p.length; }

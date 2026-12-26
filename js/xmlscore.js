@@ -142,7 +142,7 @@
       box.querySelectorAll('.vf-modifiers path').forEach(function (e) { var q = rect(e); q.w = .5; solid.push(q); });
       box.querySelectorAll('.vf-beam').forEach(function (e) { var m = e.getScreenCTM(), n = e.getTotalLength ? e.getTotalLength() : 0; for (var k = 0; m && n && k < 24; k++) { var p = e.getPointAtLength(n * k / 24).matrixTransform(m); solid.push({ l: p.x - 4, r: p.x + 4, t: p.y - 2, b: p.y + 2 }); } });
       box.querySelectorAll('.vf-stave path').forEach(function (e) { var q = e.getBoundingClientRect(); if (q.width) rows.push({ l: q.left, r: q.right, t: q.top - 1, b: q.bottom + 1 }); });
-      box.querySelectorAll('.vf-text:not(.osmd-fingering):not(.osmd-measure-number)').forEach(function (g) { movers.push({ g: [g], q: rect(g), up: g.classList.contains('osmd-tempo') }); });
+      box.querySelectorAll('.vf-text:not(.osmd-fingering):not(.osmd-measure-number), text.vf-repetition').forEach(function (g) { movers.push({ g: [g], q: rect(g), up: g.classList.contains('osmd-tempo') || g.classList.contains('vf-repetition') }); });
       var w = [].slice.call(box.querySelectorAll('.osmd-wedge')); for (var k = 0; k + 1 < w.length; k += 2) { var p = rect(w[k]), q = rect(w[k + 1]); if (Math.abs(p.l - q.l) < 3 && Math.abs(p.r - q.r) < 3) movers.push({ g: [w[k], w[k + 1]], q: { l: p.l, r: p.r, t: Math.min(p.t, q.t), b: Math.max(p.b, q.b) } }); }
       var nums = [].map.call(box.querySelectorAll('.osmd-fingering'), function (e) { var q = e.getBoundingClientRect(); return { l: q.left - 1, r: q.right + 1, t: q.top + .2 * q.height, b: q.bottom - .2 * q.height }; });
       movers.forEach(function (m) {
@@ -186,6 +186,12 @@
           var c = Math.abs(dy) * .5 + Math.abs(dx) + cut(a1, dy, 3, dx, 4) + cut(s1, dy, 3, dx, 10) + cut(f1, dy, 3, dx, 10) + cut(r1, dy, 0, dx, 25); if (c < least) { least = c; best = [dx, dy]; }
         }); });
         if (best[0] || best[1]) z.forEach(function (d) { var c = d.g.getScreenCTM(), k = c ? c.d : 1; d.t += best[1]; d.b += best[1]; d.l += best[0]; d.r += best[0]; d.g.setAttribute('transform', 'translate(' + (best[0] / k).toFixed(2) + ',' + (best[1] / k).toFixed(2) + ')'); });
+      });
+      // a word such as "Fine" that would lie on finger numbers in a narrow line goes above them
+      movers.forEach(function (m) {
+        var g = m.g[0], h = m.q.b - m.q.t, all = fg.concat(solid), d; if (m.g.length > 1 || !/[a-z]{3}/i.test(g.textContent) || !fg.some(function (z) { return over(m.q, z, 0) > 4; })) return;
+        for (d = 2; d <= 3 * h; d += 2) if (!all.some(function (z) { return over(m.q, z, -d) > 0; })) break; if (d > 3 * h) return;
+        var c = g.getScreenCTM(), was = /translate\(0,(-?[\d.]+)/.exec(g.getAttribute('transform') || ''); m.q.t -= d; m.q.b -= d; g.setAttribute('transform', 'translate(0,' + ((was ? +was[1] : 0) - d / (c ? c.d : 1)).toFixed(2) + ')');
       });
     },
     // draw into the page and mark each note's drawing with its event number; per: at most so many bars in a line, all lines to the full width

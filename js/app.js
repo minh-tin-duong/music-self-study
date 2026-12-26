@@ -3,7 +3,9 @@
 (function () {
   'use strict';
   var app = document.getElementById('app'), modal = document.getElementById('modal'), V = (document.currentScript.src.match(/v=([^&]+)/) || [0, '1'])[1];
-  var SHOWN = INSTRUMENTS.filter(function (i) { return !i.hidden; });
+  // each instrument from its first level up, wherever the courses are listed
+  function rank(i) { return INSTRUMENTS.findIndex(function (x) { return x.family === i.family; }) * 10 + LEVELS.list.findIndex(function (l) { return l.en === i.level.en; }); }
+  var SHOWN = INSTRUMENTS.filter(function (i) { return !i.hidden; }).sort(function (a, b) { return rank(a) - rank(b); });
   var cleanup = [], cache = {}, token = 0;
   function get(url) { return Promise.all([read(url), Lang.need(url)]).then(function (r) { return r[0]; }); }
   function read(url) { return cache[url] || (cache[url] = fetch(url + '?v=' + V).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }).catch(function (e) { delete cache[url]; throw e; })); }
@@ -32,7 +34,7 @@
       '<button class="btn ghost chip-me" id="me" aria-haspopup="dialog">' + Ic('person') + '<span>' + esc(Store.name(S.who)) + '</span><i id="sy"></i></button><label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang">' + Lang.all.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>' +
       '<button class="btn ghost" id="theme" aria-label="' + t(Store.dark() ? 'light' : 'dark') + '">' + (Store.dark() ? Ic('sun') + '<span>' + t('light') : Ic('moon') + '<span>' + t('dark')) + '</span></button><a class="btn ghost gear" href="#/settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>' + GEAR + '<span>' + t('settings') + '</span></a></header>' +
       (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">' + Lang.mark(', ') + esc(L(i.level)).toLowerCase() + '</span><i class="chev"></i></a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].concat(i.events ? [['events', href(i.id, 'events')]] : []).map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '><span class="tabL">' + t(x[0] === 'daily' ? 'dailyS' : x[0]) + '</span><span class="tabS">' + t(x[0] + 'S') + '</span></a>'; }).join('') + '<span class="grow"></span><span class="tabr"><a class="gear2" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a>' + Clock.pill() + '</span></nav>' + (i.view === 'keyboard' ? '<div class="pstat" id="ps" role="status" hidden></div>' : '') : '') +
-      '<p class="nonet" role="status">' + t('noNet') + '</p><main class="wrap ' + (cls || '') + '">' + body + '</main>' + '<footer class="foot wrap small muted"><details><summary>' + t('footT') + '</summary><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></details></footer>';
+      '<p class="nonet" role="status">' + t('noNet') + '</p><main class="wrap ' + (cls || '') + '">' + body + '</main>' + '<footer class="foot wrap small muted"><details><summary>' + t('footT') + '</summary><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></details>' + (i && tab !== 'settings' ? '' : '<p class="made">© 2026 Minh Tin Duong</p>') + '</footer>';
     var l = document.getElementById('lang'); if (l) l.value = S.lang; if (l) l.onchange = function () { var to = l.value; Lang.load(to).then(function () { S.lang = to; Store.settings(); route(true); }, function (e) { console.warn(e); l.value = S.lang; Note(t('failed')); }); };
     [].forEach.call(document.querySelectorAll('#theme,[data-theme-btn]'), function (b) { b.onclick = function () { S.theme = Store.dark() ? 'light' : 'dark'; Store.settings(); route(true); }; });
     // the Settings button stays in reach in the tab bar when the top bar is out of view
@@ -41,7 +43,7 @@
     // and never leave the tab before it cut in half beside the course name
     function tabs() {
       // larger letters or a narrow window: the word beside the gear goes first
-      var top1 = app.querySelector('.appbar'), me1 = top1 && top1.querySelector('.chip-me span'); if (top1) { top1.classList.remove('tight'); top1.classList.toggle('tight', top1.scrollWidth > top1.clientWidth + 1 || me1.scrollWidth > me1.clientWidth + 1); }
+      var top1 = app.querySelector('.appbar'), me1 = top1 && top1.querySelector('.chip-me span'); if (top1) { top1.classList.remove('tight'); top1.classList.toggle('tight', top1.scrollWidth > top1.clientWidth + 1 || me1.scrollWidth > me1.clientWidth + 1); top1.classList.remove('bare'); top1.classList.toggle('bare', top1.scrollWidth > top1.clientWidth + 1 || me1.scrollWidth > me1.clientWidth + 1); }
       var on = app.querySelector('.tabs .on'); if (!on) return; var b = on.parentNode; b.classList.remove('tight', 'two'); ['tight', 'two'].forEach(function (c) { b.classList.toggle(c, b.scrollWidth > b.clientWidth + 1); }); var gr = b.querySelector('.grow'), at = function (e) { return e.getBoundingClientRect(); };
       b.classList.remove('six', 'thin'); gr.style.minWidth = ''; b.scrollLeft = 0;
       // six names that don't fit in one row with some air between them stand in two rows of three, not five and one
@@ -395,7 +397,7 @@
     return load([indexOf(i)]).then(function (r) {
       var tot = 0, dn = 0; Object.keys(P.log).forEach(function (d) { var x = Day.secs(d); tot += x; if (x >= 30) dn++; });
       var done = Object.keys(P.done).filter(function (x) { return x.indexOf(i.id + '/') === 0; }).length;
-      frame(i, 'progress', '<div class="hero"><h1>' + t('progress') + '</h1></div><div class="stats"><div class="card"><b>' + t('min', { n: mins(tot) }) + '</b><span class="muted small">' + t('total') + '</span></div><div class="card"><b>' + dn + '</b><span class="muted small">' + t('daysP') + '</span></div><div class="card"><b>' + done + '/' + sessions(r[0]).length + '</b><span class="muted small">' + t('sess') + '<br>' + esc(L(i.name)) + '</span></div></div>' +
+      frame(i, 'progress', '<div class="hero"><h1>' + t('progress') + '</h1></div><div class="stats"><div class="card"><b>' + (tot && tot < 60 ? '&lt; ' + t('min', { n: 1 }) : t('min', { n: mins(tot) })) + '</b><span class="muted small">' + t('total') + '</span></div><div class="card"><b>' + dn + '</b><span class="muted small">' + t('daysP') + '</span></div><div class="card"><b>' + done + '/' + sessions(r[0]).length + '</b><span class="muted small">' + t('sess') + '<br>' + esc(L(i.name)) + '</span></div></div>' +
         (function () { var nx = nextOf(i, r[0]); return '<div class="grid2 top">' + (nx ? '<div class="card next"><h4>' + t('next') + '</h4><h2>' + esc(L(nx.d.title)) + '</h2><p class="muted">' + t('week', { n: nx.w }) + ' · ' + t('session', { n: nx.s }) + ' · ' + t('min', { n: nx.d.minutes }) + '</p><a class="btn primary" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t(done ? 'cont' : 'startS') + '</a></div>' : '') + weekDots() + '</div>'; })() +
         App.last14(P) + '<div class="card" id="tk"></div>');
       var again = function () { Takes.mine().then(function (all) { all.reverse(); takeList($('#tk'), all, again); if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3><p class="muted">' + t('noRecs') + '</p>'; return App.others(all.map(function (x) { return x.rid; })).then(function (h) { if (!h || !$('#tk')) return; if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3>'; $('#tk').insertAdjacentHTML('beforeend', h); }); }); }; again();
@@ -406,6 +408,7 @@
   // ------------------------------------------------------------------ router
   // back from a piece or a lesson: the list stands where it was left
   var spot1 = null, from1 = '', spots = {}, at0 = '', left0 = 0, back1 = false; addEventListener('scroll', function () { if (at0 === location.hash) left0 = scrollY; }, { passive: true });
+  var moved = 0; ['touchstart', 'wheel', 'keydown'].forEach(function (n) { addEventListener(n, function () { moved = Date.now(); }, { passive: true }); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a.recrow')) { App.played = Date.now(); Music.audio(); } });
   function route(keep) {
     var y = scrollY, my = ++token, here = location.hash; if (at0 !== here) { spots[at0] = left0; back1 = at0.indexOf(here.replace(/\/(pieces|lessons)$/, '') + '/') === 0 && /\/(pieces|lessons)$/.test(here) || here === from1 && /\/play\//.test(at0);
@@ -422,7 +425,9 @@
       return pMissing();
     };
     try { p = Promise.resolve(run()); } catch (e) { p = Promise.reject(e); }
-    return p.catch(function (e) { console.error(e); if (my === token) frame(i, '', '<div class="card"><p>' + t('failed') + '</p><div class="row nomt"><button class="btn primary" id="tryag">' + t('tryAg') + '</button><a class="btn" href="' + (i ? href(i.id) : '#/') + '">' + t('home') + '</a></div></div>'); if (my === token) $('#tryag').onclick = function () { route(); }; }).then(function () { if (my === token) scrollTo(0, keep === true ? y : back1 ? spots[here] || 0 : 0); left0 = scrollY; });
+    return p.catch(function (e) { console.error(e); if (my === token) frame(i, '', '<div class="card"><p>' + t('failed') + '</p><div class="row nomt"><button class="btn primary" id="tryag">' + t('tryAg') + '</button><a class="btn" href="' + (i ? href(i.id) : '#/') + '">' + t('home') + '</a></div></div>'); if (my === token) $('#tryag').onclick = function () { route(); }; }).then(function () { if (my === token) scrollTo(0, keep === true ? y : back1 ? spots[here] || 0 : 0); left0 = scrollY;
+      // Safari can finish a movement of the last page after this, and a sheet must begin at its first line
+      if (my === token && keep !== true && /\/play\//.test(here)) { var t0 = Date.now(); setTimeout(function () { if (my === token && scrollY && moved < t0) scrollTo(0, 0); }, 350); } });
   }
   // what the other page files use
   window.App = { pages: {}, load: load, pieces: pieces, openEx: openEx, frame: frame, indexOf: indexOf, sheets: sheets, nextOf: nextOf, sessions: sessions, key: key, href: href, mount: mount, cleanup: cleanup, shown: SHOWN, get: get, version: V, route: route,

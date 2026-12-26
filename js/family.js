@@ -36,8 +36,8 @@
     if (opened[id] != null) open = opened[id];
     return '<details class="card setg" id="' + id + '"' + (open ? ' open' : '') + '><summary><span class="grow"><b>' + title + '</b><small class="muted">' + state + '</small></span><span class="chev" aria-hidden="true"></span></summary><div class="sgb">' + body + '</div></details>';
   }
-  function courseName(p) { var i = p.set.course && A.course(p.set.course); return i ? esc(L(i.name) + Lang.mark(', ') + L(i.level).toLowerCase()) : t('setNoC'); }
-  function lrnState(p) { return courseName(p) + (p.set.min || p.set.days || p.set.course ? ' · ' + Week.goal(p) : ''); }
+  function goalName(p) { var i = p.set.course && A.course(p.set.course); return i ? esc(L(i.name) + Lang.mark(', ') + L(i.level).toLowerCase()) : t('setNoC'); }
+  function lrnState(p) { return goalName(p) + (p.set.min || p.set.days || p.set.course ? ' · ' + Week.goal(p) : ''); }
   A.pages.settings = function () {
     var on = Sync.on(), c = Sync.info();
     // a device that is connected already shows this first: adding another device is what its owner opens Settings for
