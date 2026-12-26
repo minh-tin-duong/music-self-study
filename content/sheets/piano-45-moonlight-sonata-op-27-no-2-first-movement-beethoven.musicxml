@@ -2,7 +2,7 @@
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
 <score-partwise version="3.1">
 <work><work-title>Moonlight Sonata, Op. 27 No. 2, first movement</work-title></work>
-<identification><creator type="composer">Ludwig van Beethoven</creator><rights>Moonlight Sonata, Op. 27 No. 2, first movement: Ludwig van Beethoven. Typeset by Stewart Holmes for the Mutopia Project (Mutopia-2007/02/11-276). Licensed under CC BY-SA 2.5. MusicXML conversion made for Music Self-Study.</rights><encoding><software>Converted from the LilyPond source for Music Self-Study</software></encoding></identification>
+<identification><creator type="composer">Ludwig van Beethoven</creator><rights>Moonlight Sonata, Op. 27 No. 2, first movement: Ludwig van Beethoven. Typeset by Stewart Holmes for the Mutopia Project (Mutopia-2007/02/11-276). Licensed under CC BY-SA 2.5. MusicXML conversion and corrections by Music Self-Study.</rights><encoding><software>Converted from the LilyPond source for Music Self-Study</software></encoding></identification>
 <part-list>
 <score-part id="P1"><part-name>Piano</part-name></score-part>
 </part-list>

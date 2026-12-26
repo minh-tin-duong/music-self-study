@@ -15,7 +15,7 @@
       [].forEach.call(m.children, function (c) {
         var n = c.tagName; if (n === 'attributes') div = num(c, 'divisions', div); if (n === 'backup') at -= num(c, 'duration', 0) / div; if (n === 'forward') at += num(c, 'duration', 0) / div;
         if (n === 'sound' && c.getAttribute('dynamics')) add('from', { v: +c.getAttribute('dynamics') });
-        if (n === 'barline' && c.querySelector('bar-style') && c.getAttribute('location') !== 'left') out.push({ b: b, at: 1e3, k: 'line' });
+        if (n === 'barline' && c.querySelector('bar-style') && c.querySelector('bar-style').textContent !== 'none' && c.getAttribute('location') !== 'left') out.push({ b: b, at: 1e3, k: 'line' });
         if (n === 'direction') {
           var st = num(c, 'staff', 1); [].forEach.call(c.querySelectorAll('dynamics > *'), function (d) { add('dyn', { d: d.tagName === 'other-dynamics' ? d.textContent.trim() : d.tagName, staff: st }); });
           [].forEach.call(c.querySelectorAll('wedge'), function (w) { add('wedge', { t: w.getAttribute('type'), no: w.getAttribute('number') || '1', staff: st }); });
