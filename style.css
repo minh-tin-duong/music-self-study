@@ -142,7 +142,7 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 .tabr { position:sticky; right:0; flex:none; display:flex; align-items:center; background:var(--card); box-shadow:-10px 0 8px var(--card),12px 0 0 var(--card); z-index:1; } .tabs .tabr .clock { position:static; box-shadow:none; margin-left:0; } .tabs .gear2 { display:none; padding:0 10px; align-self:stretch; align-items:center; color:var(--ink); border:0; } .nobar .tabs .gear2 { display:flex; }
 @media (max-width:560px) { .appbar #theme { display:none; } }
 .gear { white-space:nowrap; flex:none; gap:6px; } .appbar .grow { min-width:0; }
-@media (max-width:430px) { .appbar .gear { padding-inline:6px; } .chip-me { flex:0 1 auto; } .chip-me svg { display:none; } .langsel #lang { width:106px; } } @media (max-width:340px) { .appbar .gear span { display:none; } }
+@media (max-width:430px) { .appbar .gear { padding-inline:6px; } .chip-me { flex:0 1 auto; } .chip-me svg { display:none; } .langsel #lang { width:114px; } } @media (max-width:340px) { .appbar .gear span { display:none; } }
 /* ---- a sheet page: one slim bar, the music, the keys, one toolbar; grades and recordings follow below */
 .lg, .st { white-space:nowrap; } .st { display:none; } .btn .i { flex:none; }
 .deckbar { position:sticky; top:0; z-index:6; display:flex; align-items:center; gap:6px; min-height:52px; padding:4px max(10px,env(safe-area-inset-right)) 4px max(6px,env(safe-area-inset-left)); background:var(--card); border-bottom:1px solid var(--line); }
@@ -186,7 +186,7 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 .pairkey { margin:0 0 12px; } .pairkey svg { display:block; width:100%; max-width:420px; height:auto; }
 button.step-h { min-height:44px; } .evt .tag, .tag.warn { white-space:normal; }
 @media (max-width:980px) { .tabs .clock span { display:none; } .tabs a { padding-inline:10px; } }
-@media (max-width:640px) { .tabs .who { position:sticky; left:0; z-index:1; background:var(--card); box-shadow:-10px 0 0 var(--card); } }
+.tabs .who { position:sticky; left:0; z-index:1; background:var(--card); box-shadow:-12px 0 0 var(--card); }
 /* recording, and what was really played */
 .mute .inst, .blind .inst { display:none !important; } .taping .key.dn > :first-child { fill:#4b9fe3 !important; }
 .rvbar { display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; padding:6px 8px; background:var(--card); border:1px solid var(--line); border-radius:12px; } .rvbar[hidden] { display:none; } .rvbar .btn { min-height:40px; display:inline-flex; align-items:center; gap:8px; } .rvbar [data-md] { margin-left:auto; } .rvs { font-size:22px; } .rvs small { font-size:13px; color:var(--muted); font-weight:500; } .rvk { display:flex; flex-wrap:wrap; gap:2px 14px; font-size:15px; } .rvc::before { content:''; display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; background:#2f9e55; } .rvc.bad::before { background:#d6342a; } .rvc.off::before { background:#e39a1d; } .rvc.gone::before { background:none; box-shadow:inset 0 0 0 2px #d6342a; }
