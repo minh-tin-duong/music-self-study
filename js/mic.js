@@ -13,7 +13,7 @@
   function why(e) { var n = (e && e.name) || ''; return n === 'NotAllowedError' || n === 'SecurityError' ? 'blocked' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'none' : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : 'unsup'; }
   function help(kind) {
     var d = device(), app = window.MusicNative, k = kind === 'blocked' ? 'mh_' + (app ? 'app' : d) : 'mh_' + kind;
-    return '<div class="mhelp"><p><b>' + t('mw_' + kind) + '</b></p>' + (kind === 'unsup' ? '' : '<ol class="todo">' + t(k).split('|').map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ol>') + (kind === 'blocked' && app && typeof app.openSettings === 'function' ? '<p><button class="btn primary" data-sysset>' + t('mhOpen') + '</button></p>' : '') + '</div>';
+    return '<div class="mhelp"><p><b>' + t('mw_' + kind) + '</b></p>' + (kind === 'unsup' ? '' : '<ol class="todo">' + t(k).split('|').map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ol>') + (kind === 'blocked' && app && typeof app.openSettings === 'function' ? '<p><button class="btn primary" data-sysset>' + t('mhOpen') + '</button></p><p class="small muted">' + t('mhList') + '</p>' : '') + '</div>';
   }
   var Rec = window.MicPick = {
     why: why, device: device,

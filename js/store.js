@@ -14,7 +14,7 @@
 
   /* A learner's data. Every part carries what is needed to join two devices' copies without losing anything:
      set {level:{piano:'beginner'}, min, days, t}   done {"guitar/1/2": {d, t}}   checks {"guitar/1/0": {on, t}}
-     log {"2026-01-31": {s:{device: seconds}, r:{device: recordings}, i:{item: 1}, p:{device: seconds with keys pressed on a connected piano}}}
+     log {"2026-01-31": {s:{device: seconds}, r:{device: recordings}, i:{item: 1}, p:{device: seconds with keys pressed on a connected piano}, g:[changed, the goal of that day in minutes]}}
      grades {"guitar/<piece>": {best, last, n:{device: tries}, t, h:[[time, score]]}}   review {key: {due, days, t}}
      start {course: {week, t}}   plan {day: {course: {items, t}}} */
   /* takes {id: {key, at, secs, score, type, ext, from, a, b, up, del, t}}   sum (Coach.facts) says what was heard, for the day's summary; notes {id: {kind, text, by, at, take, mark, seen, t}}: from the family
@@ -30,7 +30,7 @@
     a = fill(a); b = fill(b);
     var o = {
       set: newer(Object.keys(a.set).length ? a.set : null, Object.keys(b.set).length ? b.set : null) || {}, done: union(a.done, b.done, newer), checks: union(a.checks, b.checks, newer), review: union(a.review, b.review, newer), start: union(a.start, b.start, newer), takes: union(a.takes, b.takes, newer), notes: union(a.notes, b.notes, newer), focus: union(a.focus, b.focus, newer), events: union(a.events, b.events, newer), plays: union(a.plays, b.plays, newer),
-      log: union(a.log, b.log, function (x, y) { var o = { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; if (x.p || y.p) o.p = union(x.p, y.p, max); return o; }),
+      log: union(a.log, b.log, function (x, y) { var o = { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; if (x.p || y.p) o.p = union(x.p, y.p, max); if (x.g || y.g) o.g = !x.g || y.g && (y.g[0] > x.g[0] || y.g[0] === x.g[0] && y.g[1] > x.g[1]) ? y.g : x.g; return o; }),
       // v: the rule of js/grade.js the grades were worked out by; two rules are never mixed, the newer one stays
       grades: union(a.grades, b.grades, function (x, y) {
         var n = newer(x, y), h = {}, vx = x.v || 0, vy = y.v || 0, l = vx === vy ? [x, y] : [vx > vy ? x : y]; if (l.length < 2) n = l[0]; l.forEach(function (g) { (g.h || []).forEach(function (z) { h[z[0]] = z; }); });
@@ -106,15 +106,27 @@
     secs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).s); },
     recs: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).r); },
     has: function (item, d) { return !!((P.log[d || Store.day()] || {}).i || {})[item]; },
+    goalOn: function (d, p) { var l = (p || P).log[d] || {}; return l.g && d !== Store.day() ? l.g[1] : Day.goal(p).min; },
+    // before the goal changes: the days so far keep the one they had
+    keepGoal: function (p) { p = p || P; var n = Day.goal(p).min, d = Store.day(); Object.keys(p.log).forEach(function (k) { if (k < d && !p.log[k].g) p.log[k].g = [Date.now(), n]; });
+      // nothing was practiced yet today: the plan is made anew for the new goal
+      if (Day.secs(d, p) < 60 && !Day.recs(d, p)) Object.keys(p.plan[d] || {}).forEach(function (k) { p.plan[d][k] = { items: [], t: Date.now() }; }); },
     tick: function (n) { var l = entry(Store.day()), was = l.s[S.device] || 0; l.s[S.device] = was + n; if (Math.floor(was / 60) !== Math.floor((was + n) / 60)) Store.progress(); else if ((was + n) % 10 === 0) Store.progress(true); },
     real: function (n) { var l = entry(Store.day()); l.p = l.p || {}; l.p[S.device] = (l.p[S.device] || 0) + n; Store.progress(true); },
     reals: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).p); },
     mark: function (item) { entry(Store.day()).i[item] = 1; Store.progress(); },
     recorded: function (item, d, p) { var l = entry(d || Store.day(), p); l.r[S.device] = (l.r[S.device] || 0) + 1; if (item) l.i[item] = 1; Store.progress(); },
     // full: the time goal and a recording; "norec": the lesson had nothing to record; without a recording a day stays "part", whatever the reason
-    state: function (d, p) { var s = Day.secs(d, p), l = (p || P).log[d] || {}; if (s >= Day.goal(p).min * 57 && (Day.recs(d, p) || (l.i || {}).norec)) return 'full'; return s >= 60 || Day.recs(d, p) ? 'part' : 'none'; }
+    state: function (d, p) { var s = Day.secs(d, p), l = (p || P).log[d] || {}; if (s >= Day.goalOn(d, p) * 57 && (Day.recs(d, p) || (l.i || {}).norec)) return 'full'; return s >= 60 || Day.recs(d, p) ? 'part' : 'none'; }
   };
 
+  // pages glide only for those who want movement
+  window.When = function (x) { var d = new Date(x); return S.lang === 'vi' ? d.toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' }) + ', ' + d.toLocaleDateString('vi') : d.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' }); };
+  window.Glide = function () { return matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'; };
+  // iPhone and iPad can break off a write when the app is left: it is done again when the app is back
+  function again(fn, n) {
+    return fn().catch(function (e) { if (!n) throw e; return new Promise(function (ok) { if (!document.hidden) return setTimeout(ok, 1500); document.addEventListener('visibilitychange', function f() { if (document.hidden) return; document.removeEventListener('visibilitychange', f); setTimeout(ok, 500); }); }).then(function () { return again(fn, n - 1); }); });
+  }
   // One database that never changes its version: raising it would wait for every other open tab of the app.
   // Recordings, own sheets and piano playing from the two earlier databases are moved over, as soon as no old tab holds them.
   var NAMES = ['takes', 'sheets', 'plays'], dbp, stamp = 0;
@@ -147,29 +159,35 @@
     };
   }
   window.Takes = store('takes'); window.Sheets = store('sheets'); window.Plays = store('plays');
+  // a new recording, also when the first try is broken off
+  Takes.keep = function (x) { var n = 0; return again(function () { return n++ ? Takes.put(x) : Takes.add(x); }, 3).then(function () { return x.id; }); };
   Takes.mine = function () { return Takes.all().then(function (l) { return l.filter(function (x) { return !x.who || x.who === S.who; }); }); };
   // The recording that is being made, saved second by second in a database of its own. When the app is closed or crashes in the middle, the
   // next start of the app turns it into an ordinary recording.
-  var dr = null, nowRec = false;
+  var dr = null, nowRec = false, count = 0;
   function draft(mode, fn) {
     dr = dr || new Promise(function (ok, no) { var r = indexedDB.open('music-draft', 1); r.onupgradeneeded = function () { r.result.createObjectStore('d', { autoIncrement: true }); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; });
     return dr.then(function (d) { return req(d, 'd', mode, fn); });
   }
+  // unless another recording has begun since
+  function wipe(n) { return again(function () { return n !== count ? Promise.resolve() : draft('readwrite', function (s) { return s.clear(); }); }, 3).catch(function () {}); }
   window.Draft = {
-    begin: function (meta) { nowRec = true; draft('readwrite', function (s) { s.clear(); return s.put(Object.assign({ beat: Date.now() }, meta), 'meta'); }).catch(function () {}); },
+    begin: function (meta) { nowRec = true; count++; draft('readwrite', function (s) { s.clear(); return s.put(Object.assign({ beat: Date.now() }, meta), 'meta'); }).catch(function () {}); },
     add: function (blob, now) { if (nowRec) draft('readwrite', function (s) { s.put(Object.assign({ beat: Date.now() }, now), 'now'); return s.add(blob); }).catch(function () {}); },
-    end: function () { nowRec = false; draft('readwrite', function (s) { return s.clear(); }).catch(function () {}); },
+    end: function () { nowRec = false; return wipe(count); },
     // another tab may be recording right now: only what has been silent for ten seconds is taken over
     rescue: function () {
-      if (nowRec) return Promise.resolve(null); var meta, now, l, keys;
+      if (nowRec) return Promise.resolve(null); var meta, now, l, keys, n = count;
       return draft('readonly', function (s) { return s.getAllKeys(); }).then(function (k) { keys = k; return k.length ? draft('readonly', function (s) { return s.getAll(); }) : null; }).then(function (all) {
         // closed in the last moment: the recording was saved, but not yet written down among the learner's recordings
         if (!all) return Takes.mine().then(function (l) { var x = l.pop(); if (!x || !x.rid || x.score != null || x.none || P.takes[x.rid] || Date.now() - x.at > 864e5) return null; Takes.share(x); return x; });
         meta = all[keys.indexOf('meta')]; now = all[keys.indexOf('now')]; l = all.filter(function (x, k) { return typeof keys[k] === 'number'; });
         if (Date.now() - Math.max(meta ? meta.beat : 0, now ? now.beat : 0) < 10000) return new Promise(function (ok) { setTimeout(function () { ok(Draft.rescue()); }, 11000); });
-        Draft.end(); if (!meta || !now || now.from == null || now.secs - now.from < 3 || !l.length) return null;
-        var from = now.keys && now.keys.length ? Math.max(0, now.keys[0][0] - .25) : now.from, x = { rid: Store.rid(), who: live().indexOf(meta.who) >= 0 ? meta.who : S.who, name: meta.name, key: meta.key, title: meta.title, at: meta.at, secs: Math.round(now.secs - from), from: Math.max(0, from - .25), a: meta.a, b: meta.b, blob: new Blob(l, { type: meta.type }) };
-        if (meta.hand) x.hand = meta.hand; if (now.keys) x.keys = now.keys; if (now.p) x.p = now.p; if (S.who === x.who) Takes.share(x); return Takes.add(x).then(function () { return x; });
+        if (!meta || !now || now.from == null || now.secs - now.from < 3 || !l.length) { wipe(n); return null; }
+        // already among the recordings: only the copy was left behind
+        return Takes.all().then(function (saved) { if (meta.rid && saved.some(function (x) { return x.rid === meta.rid; })) { wipe(n); return null; }
+        var from = now.keys && now.keys.length ? Math.max(0, now.keys[0][0] - .25) : now.from, x = { rid: meta.rid || Store.rid(), who: live().indexOf(meta.who) >= 0 ? meta.who : S.who, name: meta.name, key: meta.key, title: meta.title, at: meta.at, secs: Math.round(now.secs - from), from: Math.max(0, from - .25), a: meta.a, b: meta.b, blob: new Blob(l, { type: meta.type }) };
+        if (meta.hand) x.hand = meta.hand; if (now.keys) x.keys = now.keys; if (now.p) x.p = now.p; if (S.who === x.who) Takes.share(x); return Takes.keep(x).then(function () { wipe(n); return x; }); });
       });
     }
   };

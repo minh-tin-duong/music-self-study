@@ -41,7 +41,7 @@
 
   window.Coach = {
     // what a saved grade is for when it isn't the whole piece: one hand, some bars
-    part: function (s) { return !s || s.w || s.a == null ? '' : s.h && s.f ? t(s.h === 'L' ? 'hdL' : 'hdR') : (s.h ? t(s.h === 'L' ? 'hdL' : 'hdR') + ', ' : '') + (function () { var a = printed(s, s.a), b = printed(s, s.b); if (!a && s.b > s.a) a = printed(s, s.a + 1); return t(a >= b ? 'gShort1' : 'gShort', { a: a, b: b }); })(); },
+    part: function (s) { return !s || s.w || s.a == null ? '' : s.h && s.f ? t(s.h === 'L' ? 'hdL' : 'hdR') : (s.h ? t(s.h === 'L' ? 'hdL' : 'hdR') + ', ' : '') + (function () { var a = printed(s, s.a), b = printed(s, s.b); if (!a && s.b > s.a) a = printed(s, s.a + 1); return !a && !b ? t('gShort0') : t(a >= b ? 'gShort1' : 'gShort', { a: a, b: b }); })(); },
     // the grade in a few numbers, kept with the recording so that a day can be summed up later:
     // bars: [bar, right, notes, [not heard], [[heard, written]], "stop", "late" or "early"], the weakest six
     facts: function (r, ex, a, b, whole) {

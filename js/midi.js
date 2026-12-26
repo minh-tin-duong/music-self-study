@@ -92,7 +92,7 @@
     },
     // the panel: connect by Bluetooth or cable, see the keys light up, and a guide for each kind of device
     open: function (at) {
-      if (!App.known()) return App.ready(function () { Midi.open(at); });
+      
       var modal = document.getElementById('modal'), un = null, d = MicPick.device(), say = ''; stopSound(); if (d === 'safari') d = 'mac'; if (d === 'other') d = 'win';
       dialog('<h2>' + t('miT') + '</h2><div class="micbox mibox" role="status"></div><div class="row center"><button class="btn primary" data-ble>' + t('miBle') + '</button><button class="btn" data-again>' + t('miUsb') + '</button><button class="btn" data-mic2>' + Ic('mic') + ' ' + t('miMic') + '</button></div><div class="miguide"></div><div class="row center"><button class="btn" data-x>' + t('micDone') + '</button></div>');
       var dlg = modal.firstChild, box = modal.querySelector('.mibox'), guide = modal.querySelector('.miguide'), $$ = function (x) { return modal.querySelector(x); };

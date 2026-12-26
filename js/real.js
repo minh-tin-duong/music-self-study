@@ -247,10 +247,10 @@
     out.forEach(function (z) { z.runs.sort(function (x, y) { return p.plays[x.id].at + x.r.o * 1000 - p.plays[y.id].at - y.r.o * 1000; }); });
     return out;
   }
-  function mins(s) { return s < 60 ? t('rlUnder') : t('min', { n: Math.round(s / 60) }); }
+  function mins(s) { return s < 60 ? t('rlUnder') : t('min', { n: Math.floor(s / 60) }); }
   function html(who, p, d, names) {
     var s = Day.reals(d, p), l = sittings(p, d); if (!s && !l.length) return '';
-    return '<div class="rl"><h4>' + Ic('piano') + ' ' + t('rlT') + '</h4><p><b>' + mins(s) + '</b> <span class="muted">' + t('rlOf', { n: Day.goal(p).min }) + '</span></p>' + l.map(function (z) {
+    return '<div class="rl"><h4>' + Ic('piano') + ' ' + t('rlT') + '</h4><p><b>' + mins(s) + '</b> <span class="muted">' + t('rlOf', { n: Day.goalOn(d, p) }) + '</span></p>' + l.map(function (z) {
       var ks = []; z.runs.forEach(function (x) { var n = names(x.r.k, x.r); if (ks.indexOf(n) < 0) ks.push(n); }); z.free.forEach(function (x) { var n = x.f.name || t('rlFree'); if (ks.indexOf(n) < 0) ks.push(n); });
       return '<a class="recrow" href="#/family/' + who + '/real/' + z.id + '"><span class="grow"><b>' + hm(z.at) + '–' + hm(z.end) + '</b><small class="muted">' + mins(z.secs) + ' · ' + (ks.length ? esc(ks.slice(0, 4).join(', ')) + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : t('rlFree')) + '</small></span><span class="btn sm">▶ ' + t('hearIt') + '</span></a>';
     }).join('') + '<p class="small muted">' + t('rlNote') + '</p></div>';
@@ -283,6 +283,7 @@
         }, 120); frame();
       });
     }
+    if (App.played && Date.now() - App.played < 15000) { App.played = 0; setTimeout(function () { if (box.isConnected && !iv) play(); }, 0); }
     b.onclick = function () { if (iv) stop(); else play(); }; sl.oninput = function () { pos = +sl.value; if (iv) play(pos); else show(); }; show(); App.cleanup.push(stop);
     // "id" is the part, "o" the seconds in it
     return { at: function (id, o) { var m = start[id] || [], x = 0; for (var q = 0; q < m.length && m[q][0] <= o + 1; q++) x = m[q][1] - Math.max(0, m[q][0] - o); play(Math.max(0, x - .2)); } };
@@ -298,7 +299,7 @@
       var f = x.f; return '<div class="recrow rlf" data-q="' + q + '"><span class="grow"><input type="text" maxlength="60" value="' + esc(f.name || '') + '" placeholder="' + t('rlName') + '" aria-label="' + t('rlName') + '"><small class="muted">' + hm(p.plays[x.id].at + f.o * 1000) + ' · ' + (f.d < 60 ? t('rlSecs', { n: f.d }) : mins(f.d)) + (f.st ? ' · ' + t('rlSt' + f.st) : '') + '</small></span><button class="btn sm" data-hear aria-label="' + t('hearIt') + '">▶</button></div>';
     }).join('') + '<div class="row"><a class="btn sm" href="#/' + (course() || { id: 'piano-intermediate' }).id + '/pieces">' + t('rlSheet') + '</a><button class="btn sm" id="rlre">' + t('rlRe') + '</button> <span class="small" id="rlrm" role="status"></span></div>' : '') + '<p class="small muted">' + t('rlRunN') + '</p></div><p><button class="btn ghost" id="rld">' + t('rlDel') + '</button></p>');
     document.querySelectorAll('.rlf input').forEach(function (e) { e.onchange = function () { var x = z.free[+e.closest('.rlf').dataset.q], m = Family.profiles[who].data.plays[x.id]; x.f.name = e.value.trim() || undefined; m.t = Date.now(); Store.progress(true); Sync.changed(true); }; });
-    document.getElementById('rld').onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = t('delSure'); this.classList.add('danger'); return; } z.ids.forEach(function (i) { var x = Family.profiles[who].data.plays[i]; x.del = true; delete x.runs; x.t = Date.now(); }); Plays.all().then(function (l) { l.forEach(function (x) { if (z.ids.indexOf(x.rid) >= 0) Plays.del(x.id); }); }); Store.progress(true); Sync.changed(true); location.hash = back; };
+    document.getElementById('rld').onclick = function () { if (!sure(this)) { this.textContent = t('delSure'); this.classList.add('danger'); return; } z.ids.forEach(function (i) { var x = Family.profiles[who].data.plays[i]; x.del = true; delete x.runs; x.t = Date.now(); }); Plays.all().then(function (l) { l.forEach(function (x) { if (z.ids.indexOf(x.rid) >= 0) Plays.del(x.id); }); }); Store.progress(true); Sync.changed(true); location.hash = back; };
     return Promise.all(z.ids.map(function (i) { return Sync.keys(who, i).then(function (o) { return { id: i, n: unflat(o.n), p: o.p }; }, function (e) { return { id: i, n: [], e: e }; }); })).then(function (l) {
       var box = document.getElementById('rlp'); if (!box) return; var ok = l.filter(function (x) { return x.n.length; }); if (!ok.length) { box.innerHTML = '<p>' + t((l[0].e || {}).gone ? 'notYet' : 'soundErr') + '</p>'; return; }
       var pl = player(box, ok); document.querySelectorAll('.rlr').forEach(function (b) { b.onclick = function () { var x = rows[+b.dataset.q].x; pl.at(x.id, x.r.o); }; }); document.querySelectorAll('.rlf [data-hear]').forEach(function (b) { b.onclick = function () { var x = z.free[+b.parentNode.dataset.q]; pl.at(x.id, x.f.o); }; });

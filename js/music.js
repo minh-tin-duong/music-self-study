@@ -110,7 +110,7 @@
     if (ex.bars > perLine && perLine > 2 && perLine % 2) perLine--;
     var lines = Math.ceil(ex.bars / perLine), barW = Math.min((width - head - 8) / perLine, 340);
     var voices = {}; ex.events.forEach(function (e) { e.notes.forEach(function (n) { n.low = n.voice ? n.voice === 'bass' : n.rh === 'p'; voices[n.low ? 'low' : 'high'] = 1; }); });
-    var poly = tab && voices.low && voices.high, y = 16, staves = [], out = '', pos = [];
+    var poly = tab && voices.low && voices.high, y = 16, staves = [], out = '', pos = [], cells = [];
     if (showStaff) stavesOf(ex).forEach(function (s) {
       var c = CLEF[s.clef], st = []; ex.events.forEach(function (e) { s.notes(e).forEach(function (n) { st.push(spell(n).step); }); });
       s.base = c.base; s.c = c; s.finger = y + 8; if (!tab) y += 16;
@@ -133,7 +133,7 @@
       for (var c = 0; c <= n; c++) {
         var bx = head + c * barW, cls = b0 + c === ex.bars ? 'bl end' : 'bl';
         if (c) { if (tab) { if (staves.length) s += line(bx, yTop, bx, staves[0].bot, cls); s += line(bx, tabT, bx, tabB, cls); } else s += line(bx, yTop, bx, yBot, cls); }
-        if (c < n) s += text(bx + 5, 10, ex.firstBar + b0 + c, 'bn');
+        if (c < n) { s += text(bx + 5, 10, ex.firstBar + b0 + c, 'bn'); cells.push({ line: L, bar: b0 + c, l: bx * zoom, r: (bx + barW) * zoom }); }
       }
       // stretches where a staff is silent become rests
       staves.forEach(function (S) {
@@ -198,7 +198,7 @@
       });
       out += '<svg class="sys" width="' + Math.ceil((xr + 4) * zoom) + '" height="' + Math.ceil(h * zoom) + '" viewBox="0 0 ' + Math.ceil(xr + 4) + ' ' + h + '" role="img" aria-label="' + (opt.label || '') + '">' + s + '</svg>';
     }
-    return { html: out, pos: pos };
+    return { html: out, pos: pos, cells: cells };
   }
 
   // One note on a staff, for the note trainer
@@ -411,7 +411,7 @@
         run = { piano: piano }; run.t0 = clock() + .12; Object.assign(run, { g0: 0, bpm: ex.bpm * opts.speed, next: 0, pass: 0 });
         var evs = passOf(ex, segs, opts.start), chords = []; back.forEach(function (b) { each(b.at, function (at) { chords.push({ at: at, midi: b.midi, dur: b.dur }); }); });
         evs.forEach(function (o) { var at = o.at; o.at = W(at); o.notes = o.e.notes.map(function (n) { var x = feel && feel.v(o.e.start, n.midi); return { midi: n.midi, hand: n.hand, w: W(at + n.dur) - o.at, v: x ? x.v : 0, l: x ? x.l : 0, dry: x && x.dry, late: free && x ? x.late : 0 }; }); });
-        var passes = opts.loop ? Infinity : 1, total = ci + passes * len - lead;
+        var passes = opts.loop ? Infinity : 1, total = ci + passes * len - lead; run.t0 = clock() + .12;
         var tick = function () {
           var horizon = now() + .25 * run.bpm / 60, step = .25;
           while (run.next < horizon && run.next < total) {

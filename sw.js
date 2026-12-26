@@ -1,6 +1,6 @@
 /* Offline support. Pages, code and lessons: network first, saved copy when offline. Sounds and pictures never change, so the saved copy comes first.
    "Save for offline" in the app fills the same cache with everything. */
-const CACHE = 'music-study-v1', RELEASE = '20261226074534';
+const CACHE = 'music-study-v1', RELEASE = '20261226081306';
 const CORE = ['./', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png', 'js/glyphs.js', 'js/texts.js', 'js/instruments.js', 'js/music.js', 'js/store.js', 'js/mic.js', 'js/ble.js', 'js/midi.js', 'js/pianoout.js', 'js/feel.js', 'js/grade.js', 'js/xmlscore.js', 'js/coach.js', 'js/practice.js', 'js/app.js', 'js/sync.js', 'js/daily.js', 'js/plan.js', 'js/events.js', 'js/game.js', 'js/review.js', 'js/real.js', 'js/listen.js', 'js/tap.js', 'js/family.js', 'js/figures.js', 'js/own.js', 'js/offline.js', 'content/sheets/index.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => null)))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('music-study-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(() => retire())));

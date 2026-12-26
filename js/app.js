@@ -17,8 +17,10 @@
   function ready(ix) { return ix.weeks.filter(function (w) { return w.ready; }); }
   function sessions(ix) { var r = []; ready(ix).forEach(function (w) { w.sessions.forEach(function (s, k) { r.push({ w: w.week, s: k + 1, d: s, week: w }); }); }); return r; }
   function nextOf(i, ix) { return sessions(ix).filter(function (x) { return !P.done[key(i, x.w, x.s)]; })[0]; }
-  function mins(sec) { return Math.round(sec / 60); }
+  function mins(sec) { return Math.floor(sec / 60); }
 
+  // the second press counts, but not a double tap: the words under the finger have just changed
+  window.sure = function (b) { var n = Date.now(), was = +b.dataset.sure || 0; if (was && n - was > 500) return true; if (!was) b.dataset.sure = n; return false; };
   // ------------------------------------------------------------------ frame
   var tabsNow = null; ['tabroom', 'resize'].forEach(function (n) { addEventListener(n, function () { if (tabsNow) tabsNow(); }); });
   var GEAR = Ic('gear'), barSeen = window.IntersectionObserver && new IntersectionObserver(function (l) { var off = !l[l.length - 1].isIntersecting; if (off !== document.body.classList.contains('nobar')) { document.body.classList.toggle('nobar', off); dispatchEvent(new Event('tabroom')); } });
@@ -100,7 +102,7 @@
       var h = '<h1 class="sr">' + t('lessons') + '</h1><div class="grid2 top"><div class="card next">' + (n ? '<h4>' + t('next') + '</h4><h2>' + esc(L(n.d.title)) + '</h2><p class="muted">' + t('week', { n: n.w }) + ' · ' + t('session', { n: n.s }) + ' · ' + t('min', { n: n.d.minutes }) + '</p><a class="btn primary lg" href="' + href(i.id, 'week', n.w, n.s) + '">' + t(started ? 'cont' : 'startS') + '</a>' : '<p>' + t('alldone') + '</p><a class="btn primary" href="' + href(i.id, 'pieces') + '">' + t('pieces') + '</a>') +
         (quick && started ? '<div class="quick"><b>' + t('short') + '</b> ' + t('shortText') + ' <a href="' + href(i.id, 'play', quick) + '">' + t('shortBtn') + ': ' + esc(L(title[quick].title)) + '</a></div>' : '') + '</div>' + weekDots() + '</div>';
       if (rv.length) h += '<div class="card"><h3>' + t('review') + '</h3><div class="chips">' + rv.map(function (id) { return '<a class="chip" href="' + href(i.id, 'play', id) + '">' + esc(L(title[id].title)) + '</a>'; }).join('') + '</div><p class="small muted">' + t('reviewText') + '</p></div>';
-      h += '<a class="card pick planl" href="' + href(i.id, 'plan') + '"><span class="pic">🗓</span><span><b>' + t('plYear') + '</b><span class="muted">' + t('plYearN', { n: n ? n.w : ready(ix).length }) + '</span></span></a>';
+      h += '<a class="card pick planl" href="' + href(i.id, 'plan') + '"><span class="pic">' + Ic('cal') + '</span><span><b>' + t('plYear') + '</b><span class="muted">' + t('plYearN', { n: n ? n.w : ready(ix).length }) + '</span></span></a>';
       var ph = null;
       ready(ix).forEach(function (w) {
         if (!ph || ph !== w.phase.n) { if (ph) h += '</div>'; ph = w.phase.n; h += '<h2 class="phase">' + esc(L(w.phase.title)) + '</h2><div class="weeks">'; }
@@ -132,14 +134,14 @@
       var used = {}, all = sessions(r[2]), at = all.findIndex(function (x) { return x.w === n && x.s === k; }), nx = all[at + 1], pv = all[at - 1];
       var h = '<a class="back" href="' + href(i.id, 'week', n) + '">← ' + t('week', { n: n }) + '</a><div class="hero"><h4>' + t('session', { n: k }) + ' · ' + t('min', { n: s.minutes }) + '</h4><h1>' + esc(L(s.title)) + '</h1></div>';
       if ((s.watch || []).length) h += '<section><h2>' + t('watch') + '</h2><div class="vids">' + s.watch.map(vidHtml).join('') + '</div>' + (s.watch.some(function (v) { return v.youtube; }) ? '<p class="small muted">' + t('ytNote') + '</p>' : '') + '</section>';
-      var ck = function (q) { return key(i, n, k) + '/b' + q; }, tick = function (q) { return !!(P.checks[ck(q)] || {}).on; };
-      h += '<section><h2>' + t('blocks') + '</h2><p class="small muted">' + t('blocksNote') + '</p><div class="row nomt">' + MicPick.button('sm') + (i.view === 'keyboard' ? Midi.button('sm') : '') + '</div><div class="stars big" id="bs"></div><ol class="steps">' + s.steps.map(function (x, q) {
+      var ck = function (q) { return key(i, n, k) + '/b' + q; }, tick = function (q) { return !!(P.checks[ck(q)] || {}).on; }, star = function (q) { return tick(q) && !P.checks[ck(q)].self; }, extra = {}, short = Day.goal().min;
+      h += '<section><h2>' + t('blocks') + '</h2><p class="small muted">' + t('blocksNote') + '</p><div class="row nomt">' + MicPick.button('sm') + (i.view === 'keyboard' ? Midi.button('sm') : '') + (i.strings ? '<a class="btn sm" href="' + href(i.id, 'tools', 'tuner') + '">' + t('tuner') + '</a>' : '') + '</div>' + (short && s.minutes > 1.4 * short ? '<p class="small">' + t('sesLong', { a: s.minutes, b: short, c: Math.ceil(s.minutes / short) }) + '</p>' : '') + '<div class="stars big" id="bs"></div><ol class="steps">' + s.steps.map(function (x, q) {
         return '<li class="card step" data-q="' + q + '"><button class="step-h" aria-expanded="false"><span class="num"></span><h3>' + esc(L(x.title)) + '</h3><span class="tag">' + t('min', { n: x.minutes }) + '</span></button><div class="body" hidden><p>' + md(x.text) + '</p>' + ((x.bullets || []).length ? list(x.bullets) : '') + (x.videos && x.videos.length ? vids(x.videos) : '') + (x.figure ? [].concat(x.figure).map(figure).join('') : '') + (x.audio ? '<p class="small muted">' + t('listen') + '</p><audio controls preload="none" src="content/' + i.id + '/' + esc(x.audio) + '"></audio>' : '') + (x.exercise ? '<div class="ex" data-e="' + esc(x.exercise) + '"></div>' : '') + (/^(Your own favorites|Keep an earlier piece alive)$/.test(x.title.en) ? '<h4>' + t('ownT') + '</h4><div data-fav></div>' : '') + '<div class="row blockb"></div></div></li>';
       }).join('') + '</ol></section>';
       h += '<div class="card donew"><h3>' + t('doneWhen') + '</h3><p>' + md(s.doneWhen) + '</p><button class="btn" id="fin">' + t(P.done[key(i, n, k)] ? 'again' : 'markDone') + '</button></div><div class="row between">' + (pv ? '<a class="btn" href="' + href(i.id, 'week', pv.w, pv.s) + '">← ' + t('prev') + '</a>' : '<span></span>') + (nx ? '<a class="btn" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + ' →</a>' : '') + '</div><div id="bar" class="gbar" hidden></div>';
       frame(i, 'learn', h);
       s.steps.forEach(function (x) { if (x.exercise) used[x.exercise] = 1; }); [].forEach.call(app.querySelectorAll('[data-fav]'), function (b) { App.own.picks(b, i); });
-      (s.exercises || []).forEach(function (id) { if (!used[id] && ex[id]) { var d = document.createElement('div'); d.className = 'card'; d.innerHTML = '<div></div>'; $('.donew').before(d); mount(d.firstChild, ex[id], i); } });
+      (s.exercises || []).forEach(function (id) { if (!used[id] && ex[id]) { var d = document.createElement('div'); d.className = 'card'; d.innerHTML = '<div></div>'; extra[id] = d; $('.donew').before(d); mount(d.firstChild, ex[id], i); } });
 
       // one block at a time: the next one is open, the rest are only titles. Each has its own clock and tick, kept if you leave and come back
       var g = null, bar = $('#bar'), li = [].slice.call(app.querySelectorAll('.step'));
@@ -150,11 +152,11 @@
       }
       function draw() {
         var nb = nextBlock();
-        $('#bs').innerHTML = s.steps.map(function (x, q) { return '<i' + (tick(q) ? ' class="on"' : '') + '>★</i>'; }).join('') + '<span class="sr">' + t('blocksDone', { a: s.steps.filter(function (x, q) { return tick(q); }).length, b: s.steps.length }) + '</span>';
+        $('#bs').innerHTML = s.steps.map(function (x, q) { return '<i' + (star(q) ? ' class="on"' : '') + '>★</i>'; }).join('') + '<span class="sr">' + t('blocksDone', { a: s.steps.filter(function (x, q) { return tick(q); }).length, b: s.steps.length }) + '</span>';
         li.forEach(function (e, q) {
           var run = g && g.q === q, row = e.querySelector('.blockb'); e.classList.toggle('past', tick(q)); e.classList.toggle('now', q === (g ? g.q : nb)); e.querySelector('.num').textContent = tick(q) ? '✓' : q + 1;
           row.innerHTML = run ? '<button class="btn primary" data-ok>✓ ' + t('blockDone') + '</button>' : '<button class="btn primary lg" data-go>▶ ' + t(tick(q) ? 'blockAgain' : S.guide && S.guide.key === ck(q) && S.guide.t > 15 ? 'blockCont' : 'blockStart', { n: s.steps[q].minutes }) + '</button>' + (tick(q) ? '' : '<button class="btn ghost" data-ok>' + t('blockTick') + '</button>');
-          if (!run) row.querySelector('[data-go]').onclick = function () { go(q); }; if (row.querySelector('[data-ok]')) row.querySelector('[data-ok]').onclick = function () { ok(q); };
+          if (!run) row.querySelector('[data-go]').onclick = function () { go(q); }; if (row.querySelector('[data-ok]')) row.querySelector('[data-ok]').onclick = function () { ok(q, !run); };
         });
       }
       function paint() {
@@ -166,12 +168,12 @@
       }
       function go(q) {
         stopSound(); Music.audio(); g = { q: q, t: S.guide && S.guide.key === ck(q) ? S.guide.t : 0, on: true }; g.rang = g.t >= s.steps[q].minutes * 60; Clock.set(true);
-        li.forEach(function (e, z) { open(z, z === q); }); draw(); paint(); li[q].scrollIntoView({ block: 'start', behavior: 'smooth' });
+        li.forEach(function (e, z) { open(z, z === q); }); draw(); paint(); li[q].scrollIntoView({ block: 'start', behavior: Glide() });
       }
-      function ok(q) {
-        stopSound(); P.checks[ck(q)] = { on: true, t: Date.now() }; if (S.guide && S.guide.key === ck(q)) delete S.guide; g = null; Clock.set(false); Store.progress(); Store.settings(); paint(); draw(); Music.chime();
+      function ok(q, self) {
+        stopSound(); P.checks[ck(q)] = self ? { on: true, self: 1, t: Date.now() } : { on: true, t: Date.now() }; if (S.guide && S.guide.key === ck(q)) delete S.guide; g = null; Clock.set(false); Store.progress(); Store.settings(); paint(); draw(); Music.chime();
         var nb = nextBlock(); if (nb < 0) return finish();
-        li.forEach(function (e, z) { open(z, z === nb); }); li[nb].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        li.forEach(function (e, z) { open(z, z === nb); }); li[nb].scrollIntoView({ block: 'start', behavior: Glide() });
       }
       li.forEach(function (e, q) { e.querySelector('.step-h').onclick = function () { open(q, e.querySelector('.body').hidden); }; });
       draw(); if (nextBlock() >= 0) open(nextBlock(), true);
@@ -191,18 +193,20 @@
         if (toRec && !Day.has(i.id + '/' + toRec) && !skip) {
           stopSound(); g = null; paint(); draw(); Clock.set(false);
           dialog('<h2>' + t('oneLeft') + '</h2><p>' + t('oneLeftText', { n: esc(L(ex[toRec].title)) }) + '</p><div class="row center"><button class="btn primary" data-r>● ' + t('goRecord') + '</button>' + MicPick.button('x') + '</div><div class="row center"><button class="btn ghost" data-n>' + t('noRecFin') + '</button></div><p class="small muted">' + t('noRecFinN') + '</p>');
-          modal.querySelector('[data-r]').onclick = function () { modal.innerHTML = ''; for (var z = li.length - 1; z >= 0; z--) if (s.steps[z].exercise === toRec) { open(z, true); li[z].scrollIntoView({ block: 'start', behavior: 'smooth' }); return; } };
+          modal.querySelector('[data-r]').onclick = function () { modal.innerHTML = ''; var box = extra[toRec]; for (var z = li.length - 1; z >= 0 && !box; z--) if (s.steps[z].exercise === toRec) { open(z, true); box = li[z]; } if (!box) return;
+            // the sheet may still be loading: go to its record button as soon as it is there
+            var n0 = 0, w0 = setInterval(function () { var b = box.querySelector('.recb'); if (!b && ++n0 < 40) return; clearInterval(w0); (b || box).scrollIntoView({ block: b ? 'center' : 'start', behavior: Glide() }); if (b) { b.focus({ preventScroll: true }); b.classList.add('pulse'); setTimeout(function () { b.classList.remove('pulse'); }, 4000); } }, 100); };
           modal.querySelector('[data-n]').onclick = function () { modal.innerHTML = ''; finish(true); };
           return;
         }
-        if (!toRec) Day.mark('norec'); s.steps.forEach(function (x, q) { if (!tick(q)) P.checks[ck(q)] = { on: true, t: Date.now() }; }); g = null; Clock.set(false); draw();
+        if (!toRec) Day.mark('norec'); s.steps.forEach(function (x, q) { if (!tick(q)) P.checks[ck(q)] = { on: true, self: 1, t: Date.now() }; }); g = null; Clock.set(false); draw();
         stopSound(); paint();
         P.done[key(i, n, k)] = { d: Store.day(), t: Date.now() }; Store.progress();
         // repeat, go on with a review, or simply go on: from today's grade of the piece that was recorded
         var pick = (s.exercises || []).slice(-1)[0], gr = toRec && P.grades[i.id + '/' + toRec], sc = gr && Store.day(new Date(gr.t)) === Store.day() ? Math.max.apply(null, gr.h.filter(function (x) { return Store.day(new Date(x[0])) === Store.day(); }).map(function (x) { return x[1]; }).concat(0)) : null, name = toRec && ex[toRec] ? esc(L(ex[toRec].title)) : '';
         if (sc != null && sc < 85) P.review[i.id + '/' + toRec] = { due: Store.addDays(sc < 75 ? 1 : 3), days: sc < 75 ? 1 : 3, t: Date.now() };
         var adv = sc == null ? '' : '<p>' + t(sc < 60 ? 'aRepeat' : sc < 85 ? 'aReview' : 'aOn', { n: name, s: sc }) + '</p>' + (sc < 60 ? '<div class="row center"><button class="btn" data-rep>↻ ' + t('aRepeatB') + '</button></div>' : '');
-        dialog('<h2>' + t('well') + ' ✓</h2>' + adv + (sc == null && pick ? '<p>' + t('feel') + '</p><div class="row center feel"><button class="btn" data-d="1">' + t('hard') + '</button><button class="btn" data-d="3">' + t('ok') + '</button><button class="btn" data-d="7">' + t('easy') + '</button></div><p class="small muted">' + t('feelNote') + '</p>' : '') + '<div class="row center"><a class="btn primary" href="' + href(i.id) + '">' + t('daily') + '</a>' + (nx ? '<a class="btn" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + '</a>' : '') + '</div>');
+        dialog('<h2>' + t(s.steps.some(function (x, q) { return star(q); }) ? 'well' : 'wellSelf') + ' ✓</h2>' + adv + (sc == null && pick ? '<p>' + t('feel') + '</p><div class="row center feel"><button class="btn" data-d="1">' + t('hard') + '</button><button class="btn" data-d="3">' + t('ok') + '</button><button class="btn" data-d="7">' + t('easy') + '</button></div><p class="small muted">' + t('feelNote') + '</p>' : '') + '<div class="row center"><a class="btn primary" href="' + href(i.id) + '">' + t('daily') + '</a>' + (nx ? '<a class="btn" href="' + href(i.id, 'week', nx.w, nx.s) + '">' + t('nextSession') + '</a>' : '') + '</div>');
         modal.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { var d = +b.dataset.d; P.review[i.id + '/' + pick] = { due: Store.addDays(d), days: d, t: Date.now() }; Store.progress(); modal.querySelectorAll('[data-d]').forEach(function (z) { z.classList.toggle('primary', z === b); }); }; });
         if (modal.querySelector('[data-rep]')) modal.querySelector('[data-rep]').onclick = function () { P.focus[i.id] = { w: n, s: k, t: Date.now() }; Store.progress(); this.classList.add('primary'); this.textContent = '✓ ' + t('aRepeatOk'); };
         $('#fin').textContent = t('again');
@@ -222,11 +226,19 @@
       function libHtml() {
         var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(L(p.title)) + '</b><span class="muted small">' + esc(L(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
         var ks = Object.keys(lv).map(Number), mine = ks.filter(function (n) { return n >= a && n <= b; }), rest = ks.filter(function (n) { return n < a || n > b; });
-        return mine.map(one).join('') + (rest.length ? '<details class="more"><summary>' + t('otherSheets') + '</summary>' + rest.map(one).join('') + '</details>' : '');
+        return mine.map(one).join('') + (rest.length ? '<details class="more"' + (openMore[i.id] ? ' open' : '') + '><summary>' + t(rest.every(function (n) { return n > b; }) ? 'hardSheets' : rest.every(function (n) { return n < a; }) ? 'easySheets' : 'otherSheets') + '</summary>' + rest.map(one).join('') + '</details>' : '');
       }
-      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p></div><section id="own"></section>' + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + Object.keys(by).map(function (w) { return '<h3 class="phase">' + t('week', { n: w }) + '</h3><div class="plist">' + by[w].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(L(p.title)) + '</b><span class="muted small">' + p.bars + ' ' + t('bars').toLowerCase() + ' · ' + p.bpm + ' bpm</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; }).join('')); App.own.block($('#own'), i);
+      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p><input type="search" id="fp" class="find" placeholder="' + t('findP') + '" aria-label="' + t('findP') + '" autocomplete="off" autocapitalize="none" spellcheck="false"></div><p class="muted" id="fno" role="status" hidden>' + t('findNo') + '</p><section id="own"></section>' + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + Object.keys(by).map(function (w) { return '<h3 class="phase">' + t('week', { n: w }) + '</h3><div class="plist">' + by[w].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(L(p.title)) + '</b><span class="muted small">' + p.bars + ' ' + t('bars').toLowerCase() + ' · ' + p.bpm + ' bpm</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; }).join('')); App.own.block($('#own'), i);
+      var more = $('.more'), f = $('#fp'); if (more) more.ontoggle = function () { if (!f.value) openMore[i.id] = more.open; };
+      // finds without accents too: "fur elise", "ngay tho"
+      function flat(x) { return x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase(); }
+      f.oninput = function () {
+        var q = flat(f.value.trim()), n = 0; app.querySelectorAll('.plist').forEach(function (l) { var on = 0; [].forEach.call(l.children, function (c) { var ok = flat(c.textContent).indexOf(q) >= 0; c.hidden = !ok; if (ok) on++; }); n += on; l.hidden = !on; if (l.previousElementSibling) l.previousElementSibling.hidden = !on; });
+        $('#own').hidden = !!q; app.querySelectorAll('h2.phase').forEach(function (h) { h.hidden = !!q; }); if (more) more.open = q ? true : !!openMore[i.id]; $('#fno').hidden = !q || n > 0;
+      };
     });
   }
+  var openMore = {};
   function pPlay(i, id, fx) {
     if (/^mine-/.test(id)) return App.own.play(i, id);
     return load([pieces(i).catch(function () { return {}; }), sheets(i)]).then(function (r) {
@@ -249,12 +261,12 @@
     frame(i, 'tools', '<a class="back" href="' + href(i.id, 'tools') + '">← ' + t('tools') + '</a><h1>' + t('tuner') + '</h1><div class="card tuner"><div class="tn">–</div><div class="gauge"><i class="mid"></i><i class="needle"></i></div><p class="tmsg" role="status">' + t('pluck') + '</p><button class="btn primary lg" id="mic">' + t('micOn') + '</button><div class="strs">' + i.strings.map(function (m, k) { return '<button class="btn" data-m="' + m + '"><b>' + Music.nameOf(m) + '</b><small>' + t('string', { n: N - k }) + '</small></button>'; }).join('') + '</div><p class="small muted">' + t('auto') + ' ' + t('micNote') + '</p></div>');
     var tn = $('.tn'), nd = $('.needle'), msg = $('.tmsg'), mb = $('#mic');
     var mic = new Music.Mic(function (hz) {
-      if (!hz) { if (++quiet > 20) hist = []; return; }
+      if (!hz) { if (++quiet > 20) hist = []; if (quiet === 90) { $('.tuner').classList.remove('heard', 'ok'); msg.textContent = t('pluck'); } return; }
       quiet = 0; hist.push(hz); if (hist.length > 7) hist.shift(); if (hist.length < 3) return;
       hz = hist.slice().sort(function (a, b) { return a - b; })[hist.length >> 1];
       var m = 69 + 12 * Math.log2(hz / 440), target = fix != null ? fix : i.strings.reduce(function (a, b) { return Math.abs(b - m) < Math.abs(a - m) ? b : a; }), c = (m - target) * 100;
       tn.textContent = Music.nameOf(target); nd.style.left = 50 + Math.max(-48, Math.min(48, c * .96)) + '%';
-      var ok = Math.abs(c) <= 6; $('.tuner').classList.toggle('ok', ok); msg.textContent = ok ? t('good') + ' ✓' : (t(c < 0 ? 'low' : 'high') + ' (' + (c > 0 ? '+' : '−') + Math.min(999, Math.abs(Math.round(c))) + ')');
+      var ok = Math.abs(c) <= 6; $('.tuner').classList.toggle('ok', ok); $('.tuner').classList.add('heard'); msg.textContent = ok ? t('good') + ' ✓' : (t(c < 0 ? 'low' : 'high') + ' (' + (c > 0 ? '+' : '−') + Math.min(999, Math.abs(Math.round(c))) + ')');
       app.querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('near', +b.dataset.m === target); });
     });
     cleanup.push(mic.stop);
@@ -301,15 +313,18 @@
       var ds = [], mx = 10; for (var k = 13; k >= 0; k--) { var d = Store.addDays(-k), m = mins(Day.secs(d)); mx = Math.max(mx, m); ds.push([d, m]); }
       var done = Object.keys(P.done).filter(function (x) { return x.indexOf(i.id + '/') === 0; }).length;
       frame(i, 'progress', '<div class="hero"><h1>' + t('progress') + '</h1></div><div class="stats"><div class="card"><b>' + t('min', { n: mins(tot) }) + '</b><span class="muted small">' + t('total') + '</span></div><div class="card"><b>' + dn + '</b><span class="muted small">' + t('daysP') + '</span></div><div class="card"><b>' + done + '/' + sessions(r[0]).length + '</b><span class="muted small">' + t('sess') + ' · ' + esc(L(i.name)) + '</span></div></div>' +
-        '<div class="card"><h3>' + t('last14') + '</h3><div class="barsx">' + ds.map(function (x) { return '<div>' + (x[1] ? '<span>' + x[1] + '</span><i style="height:' + Math.max(2, Math.round(x[1] / mx * 90)) + 'px"></i>' : '') + '<small>' + +x[0].slice(8) + '</small></div>'; }).join('') + '</div></div><div class="card" id="tk"></div>');
-      var again = function () { Takes.mine().then(function (all) { all.reverse(); takeList($('#tk'), all, again); if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3><p class="muted">' + t('noRecs') + '</p>'; }); }; again();
+        '<div class="card"><h3>' + t('last14') + '</h3>' + (ds.some(function (x) { return x[1]; }) ? '' : '<p class="muted">' + t('noMin') + '</p>') + '<div class="barsx">' + ds.map(function (x) { return '<div>' + (x[1] ? '<span>' + x[1] + '</span><i style="height:' + Math.max(2, Math.round(x[1] / mx * 90)) + 'px"></i>' : '') + '<small>' + +x[0].slice(8) + '</small></div>'; }).join('') + '</div></div><div class="card" id="tk"></div>');
+      var again = function () { Takes.mine().then(function (all) { all.reverse(); takeList($('#tk'), all, again); if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3><p class="muted">' + t('noRecs') + '</p>'; return App.others(all.map(function (x) { return x.rid; })).then(function (h) { if (!h || !$('#tk')) return; if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3>'; $('#tk').insertAdjacentHTML('beforeend', h); }); }); }; again();
     });
   }
   function pMissing() { frame(null, '', '<div class="card"><p>' + t('notFound') + '</p><a class="btn" href="#/">' + t('home') + '</a></div>'); }
 
   // ------------------------------------------------------------------ router
+  // back from a piece or a lesson: the list stands where it was left
+  var spots = {}, at0 = '', left0 = 0, back1 = false; addEventListener('scroll', function () { if (at0 === location.hash) left0 = scrollY; }, { passive: true });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a.recrow')) { App.played = Date.now(); Music.audio(); } });
   function route(keep) {
-    var y = scrollY, my = ++token; stopSound(); cleanup.splice(0).forEach(function (f) { f(); }); modal.innerHTML = '';
+    var y = scrollY, my = ++token, here = location.hash; if (at0 !== here) { spots[at0] = left0; back1 = at0.indexOf(here.replace(/\/(pieces|lessons)$/, '') + '/') === 0 && /\/(pieces|lessons)$/.test(here); } else back1 = false; at0 = here; stopSound(); cleanup.splice(0).forEach(function (f) { f(); }); modal.innerHTML = '';
     var a = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent), i = INSTRUMENTS.filter(function (x) { return x.id === a[0]; })[0], p;
     if (i) Day.def = i.goal;                             // the parts of a page are made before its frame
     var run = function () {
@@ -322,7 +337,7 @@
       return pMissing();
     };
     try { p = Promise.resolve(run()); } catch (e) { p = Promise.reject(e); }
-    return p.catch(function (e) { console.error(e); if (my === token) frame(i, '', '<div class="card"><p>' + t('failed') + '</p><div class="row nomt"><button class="btn primary" id="tryag">' + t('tryAg') + '</button><a class="btn" href="' + (i ? href(i.id) : '#/') + '">' + t('home') + '</a></div></div>'); if (my === token) $('#tryag').onclick = function () { route(); }; }).then(function () { if (my === token) scrollTo(0, keep === true ? y : 0); });
+    return p.catch(function (e) { console.error(e); if (my === token) frame(i, '', '<div class="card"><p>' + t('failed') + '</p><div class="row nomt"><button class="btn primary" id="tryag">' + t('tryAg') + '</button><a class="btn" href="' + (i ? href(i.id) : '#/') + '">' + t('home') + '</a></div></div>'); if (my === token) $('#tryag').onclick = function () { route(); }; }).then(function () { if (my === token) scrollTo(0, keep === true ? y : back1 ? spots[here] || 0 : 0); left0 = scrollY; });
   }
   // what the other page files use
   window.App = { pages: {}, load: load, pieces: pieces, openEx: openEx, frame: frame, indexOf: indexOf, sheets: sheets, nextOf: nextOf, sessions: sessions, key: key, href: href, mount: mount, cleanup: cleanup, shown: SHOWN, get: get, version: V, route: route,

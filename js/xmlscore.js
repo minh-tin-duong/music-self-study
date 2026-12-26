@@ -28,6 +28,16 @@
     });
     return out;
   }
+  // guitar pieces that come with a string and a fret for every note get a TAB line under the staff. The numbers then stand there, and no longer
+  // crowd the notes
+  function withTab(xml) {
+    var doc = new DOMParser().parseFromString(xml, 'application/xml'), part = doc.querySelector('part'), sp = doc.querySelector('score-part'), notes = part ? [].slice.call(part.querySelectorAll('note > pitch')) : [];
+    if (!notes.length || doc.querySelectorAll('part').length > 1 || doc.querySelector('staves, clef sign') && /TAB/.test(doc.querySelector('clef sign').textContent) || !notes.every(function (p) { return p.parentNode.querySelector('technical > string'); })) return xml;
+    var tab = part.cloneNode(true), sp2 = sp.cloneNode(true), rid = function (root, q) { [].forEach.call(root.querySelectorAll(q), function (x) { x.remove(); }); }; tab.setAttribute('id', 'TAB'); sp2.setAttribute('id', 'TAB'); sp.parentNode.appendChild(sp2);
+    rid(tab, 'direction, harmony, lyric, fingering, tied, tie, slur, articulations, ornaments, fermata, accidental, dynamics, arpeggiate, print, ending, note:has(> grace)');
+    var clef = tab.querySelector('clef'); clef.innerHTML = '<sign>TAB</sign><line>5</line>'; var sd = doc.createElement('staff-details'); sd.innerHTML = '<staff-lines>6</staff-lines>'; clef.parentNode.insertBefore(sd, clef.nextSibling);
+    rid(part, 'technical > string, technical > fret'); part.parentNode.appendChild(tab); return new XMLSerializer().serializeToString(doc);
+  }
   // printed pedal marks: [bar, beat in the bar, down?]
   function pedals(xml) {
     var out = [], part = new DOMParser().parseFromString(xml, 'application/xml').querySelector('part'), div = 1; if (!part || xml.indexOf('<pedal') < 0) return out; function num(el, q) { var x = el.querySelector(q); return x ? +x.textContent : 0; }
@@ -77,7 +87,8 @@
       return load().then(function () {
         var box = document.createElement('div'); box.className = 'osmd';
         var o = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawCredits: false, drawingParameters: 'compacttight', followCursor: false, drawMeasureNumbersOnlyAtSystemStart: true });
-        return o.load(xml).then(function () {
+        var tabbed = inst.view === 'fretboard' && typeof xml === 'string' && xml.slice(0, 2) !== 'PK' ? withTab(xml) : xml, tabs = [];
+        return o.load(tabbed).then(function () {
           var none = {}, ms = o.Sheet.SourceMeasures, tech = typeof xml === 'string' && xml.indexOf('<') >= 0 && xml.slice(0, 2) !== 'PK' ? hints(xml) : none, way = tech === none ? null : route(xml), recs = [], byNote = new Map(), at = 0, barAt = [];
           ms.forEach(function (m, b) {
             barAt.push(at); var len = m.Duration.RealValue * 4;
@@ -85,6 +96,7 @@
               if (v.IsGrace) return;
               v.Notes.forEach(function (n) {
                 if (n.isRest() || n.IsCueNote) return;
+                if (n.ParentStaff && n.ParentStaff.isTab) { tabs.push({ at: at + v.Timestamp.RealValue * 4, midi: n.halfTone + 12, src: n }); return; }
                 var beat = v.Timestamp.RealValue * 4, midi = n.halfTone + 12, dur = n.Length.RealValue * 4, tie = n.NoteTie;
                 if (tie && tie.StartNote !== n && byNote.get(tie.StartNote)) { var r0 = byNote.get(tie.StartNote); r0.dur = at + beat + dur - r0.start; r0.on.push({ at: at + beat, src: n }); byNote.set(n, r0); return; }
                 var h = tech[b + '|' + beat.toFixed(2) + '|' + midi] || {}, r = { start: at + beat, midi: midi, dur: dur, lh: h.finger, pitch: h.pitch || '', rh: '', src: n, on: [], hand: n.ParentStaff && n.ParentStaff.idInMusicSheet > 0 ? 'L' : 'R' };
@@ -99,6 +111,8 @@
           var ev = []; recs.forEach(function (r) { var e = ev[ev.length - 1]; if (!e || r.start - e.start > .01) ev.push(e = { start: r.start, notes: [] }); var same = e.notes.filter(function (n) { return n.midi === r.midi; })[0]; if (!same) e.notes.push(r); else { same.dur = Math.max(same.dur, r.dur); (same.twins = same.twins || []).push(r.src); same.on = same.on.concat(r.on); } });
           // a key that is struck again while another voice still holds it: the first stroke ends there, the second lasts as long as either voice
           var last = {}; ev.forEach(function (e) { e.notes.forEach(function (n) { var p = last[n.midi], x = p && p.start + p.dur; if (p && x > n.start + .01) { n.dur = Math.max(n.dur, x - n.start); p.dur = n.start - p.start; n.on = n.on.concat(p.on.filter(function (o) { return o.at > n.start - .01; })); p.on = p.on.filter(function (o) { return o.at <= n.start - .01; }); } last[n.midi] = n; }); });
+          // the numbers of the TAB line belong to the same notes
+          tabs.forEach(function (x) { ev.forEach(function (e) { if (Math.abs(e.start - x.at) < .01) e.notes.forEach(function (n) { if (n.midi === x.midi) (n.tabs = n.tabs || []).push(x.src); }); }); });
           ev.forEach(function (e) { e.dur = Math.min.apply(null, e.notes.map(function (n) { return n.dur; })); });
           var ts = ms[Math.min(1, ms.length - 1)].ActiveTimeSignature, unit = ts && ts.Denominator >= 8 ? .5 : 1, full = ts ? ts.RealValue * 4 : 4, pick = barAt[1] < full - .01 && ms.length > 1;
           var frets = inst.view === 'fretboard' && recs.every(function (r) { return r.string; });
@@ -106,25 +120,35 @@
         });
       });
     },
+    cells: cells,
     // draw into the page and mark each note's drawing with its event number; per: at most so many bars in a line, all lines to the full width
     // room: more space between the lines, in pixels
     draw: function (ex, host, zoom, per, room) {
       var R = ex.osmd.EngravingRules, n, wide = host.clientWidth >= 700; host.replaceChildren(ex.box); ex.osmd.zoom = zoom; if (ex.gap == null) ex.gap = R.MinSkyBottomDistBetweenSystems; R.MinSkyBottomDistBetweenSystems = ex.gap + (room || 0) / (10 * zoom);
       // notes as far apart as in a printed book where the page is wide enough
       R.VoiceSpacingMultiplierVexflow = wide ? .9 : .68; R.VoiceSpacingAddendVexflow = wide ? 3 : 2;
-      R.RenderXMeasuresPerLineAkaSystem = per || 0; R.StretchLastSystemLine = !!per; ex.osmd.render();
+      R.TabBeamsRendered = false; R.RenderXMeasuresPerLineAkaSystem = per || 0; R.StretchLastSystemLine = !!per; ex.osmd.render();
       // like a printed page: the last line also reaches the right side, unless it holds only a few bars
-      if (!per) { n = bars(ex); if (n.length === 1 || n[n.length - 1] >= .5 * n[n.length - 2]) { R.StretchLastSystemLine = true; ex.osmd.render(); } }
+      n = bars(ex); if (n.length === 1 || n[n.length - 1] > .5 * n[n.length - 2]) { if (!per) { R.StretchLastSystemLine = true; ex.osmd.render(); } } else if (per) { R.StretchLastSystemLine = false; ex.osmd.render(); }
       // lines whose notes, beams, fingerings and ending brackets reach into the next line's height are set a little further apart, so that each can be shown alone
       var close = lines(ex, zoom); for (ex.apart = ex.apart || 0; close > 0 && ex.apart < 3; ex.apart++) { ex.gap += close / (10 * zoom) + .4; R.MinSkyBottomDistBetweenSystems = ex.gap + (room || 0) / (10 * zoom); ex.osmd.render(); close = lines(ex, zoom); }
       // "ev": the notes that begin at an event; "tl": the printed end of a tie, which only goes on sounding; data-at: its beat
-      function tag(src, midi, i, at) { try { var g = R.GNote(src), el = g && g.getSVGGElement && g.getSVGGElement(); if (!el || at != null && el.classList.contains('ev')) return; el.classList.add(at == null ? 'ev' : 'tl'); if (at == null) { el.classList.remove('tl'); el.dataset.i = i; } else el.dataset.at = at; (el.midis = el.midis || []).push(midi); } catch (err) { /* a note without a drawing */ } }
-      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { tag(n.src, n.midi, i); (n.twins || []).forEach(function (s) { tag(s, n.midi, i); }); }); });
+      function tag(src, midi, i, at) { try { var g = R.GNote(src), el = g && g.getSVGGElement && g.getSVGGElement(); if (!el || at != null && el.classList.contains('ev')) return; el.classList.add(at == null ? 'ev' : 'tl'); if (at == null) { el.classList.remove('tl'); el.dataset.i = i; } else el.dataset.at = at; (el.midis = el.midis || []).push(midi); if (at != null) (el.from = el.from || {})[midi] = i; } catch (err) { /* a note without a drawing */ } }
+      ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { tag(n.src, n.midi, i); (n.twins || []).concat(n.tabs || []).forEach(function (s) { tag(s, n.midi, i); }); }); });
       ex.events.forEach(function (e, i) { e.notes.forEach(function (n) { n.on.forEach(function (x) { tag(x.src, n.midi, i, x.at); }); }); });
     }
   };
   // the bar numbers printed on the sheet: a part cut from a piece keeps its own, and both halves of a bar with a repeat sign in the middle have the same
   function numbers(xml) { var l = []; new DOMParser().parseFromString(xml, 'application/xml').querySelectorAll('part:first-of-type > measure').forEach(function (m) { l.push(parseInt((m.getAttribute('number') || '').replace(/^X/, ''), 10)); }); return l.some(isNaN) ? null : l; }
+  // where each bar stands: its line, its left side behind clef and key, and its right side, in pixels
+  function cells(ex) {
+    var out = [], k = 10 * ex.osmd.zoom, line = 0, staffs = ex.box.querySelectorAll('.osmd-staffline'), n = ex.osmd.Sheet.Staves.length, x0 = ex.box.getBoundingClientRect().left; ex.osmd.GraphicSheet.MusicPages.forEach(function (p) { p.MusicSystems.forEach(function (s) { s.GraphicalMeasures.forEach(function (g) {
+      var m = g[0], x = m.PositionAndShape.AbsolutePosition.x; out.push({ line: line, bar: m.parentSourceMeasure.measureListIndex, l: x * k, r: (x + m.PositionAndShape.Size.width) * k });
+    }); line++; }); });
+    // a line begins at its first note or rest
+    if (staffs.length === line * n) out.forEach(function (c, i) { if (i && out[i - 1].line === c.line) return; for (var q = 0, a = c.r; q < n; q++) { var m = staffs[c.line * n + q].querySelector('.vf-measure'); if (m) m.querySelectorAll('.vf-stavenote,.vf-tabnote').forEach(function (g) { a = Math.min(a, g.getBoundingClientRect().left - x0 - 6); }); } c.l = Math.max(c.l, a); });
+    return out;
+  }
   // the number of bars in each line
   function bars(ex) { var n = []; ex.osmd.GraphicSheet.MusicPages.forEach(function (p) { p.MusicSystems.forEach(function (s) { n.push(s.GraphicalMeasures.length); }); }); return n; }
   // where each line of music is on the page, in pixels; returns how far neighbors overlap at most
