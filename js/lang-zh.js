@@ -973,4 +973,6 @@ text: {"Guitar": "吉他",
 "Erik Satie": "萨蒂（Erik Satie）",
 "Frédéric Chopin": "肖邦（Frédéric Chopin）",
 "Scott Joplin": "乔普林（Scott Joplin）",
-"Claude Debussy": "德彪西（Claude Debussy）"} };
+"Claude Debussy": "德彪西（Claude Debussy）",
+"Each note on the staff, and the same notes on the guitar. String 1 is on top, as in TAB.": "每个音在五线谱上的位置，以及它在吉他上的位置。第 1 弦在最上面，和六线谱一样。",
+"The number in each circle is the left-hand finger, and 0 is an open string. The frets are numbered below. String 1 is on top, as in TAB.": "圆圈里的数字是左手手指，0 表示空弦。下面的数字是品。第 1 弦在最上面，和六线谱一样。"} };

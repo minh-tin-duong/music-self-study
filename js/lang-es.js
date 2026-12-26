@@ -973,4 +973,6 @@ text: {"Guitar": "Guitarra",
 "Erik Satie": "Erik Satie",
 "Frédéric Chopin": "Frédéric Chopin",
 "Scott Joplin": "Scott Joplin",
-"Claude Debussy": "Claude Debussy"} };
+"Claude Debussy": "Claude Debussy",
+"Each note on the staff, and the same notes on the guitar. String 1 is on top, as in TAB.": "Cada nota en el pentagrama y las mismas notas en la guitarra. La cuerda 1 está arriba, como en la tablatura.",
+"The number in each circle is the left-hand finger, and 0 is an open string. The frets are numbered below. String 1 is on top, as in TAB.": "El número en cada círculo es el dedo de la mano izquierda, y 0 es una cuerda al aire. Los trastes están numerados abajo. La cuerda 1 está arriba, como en la tablatura."} };

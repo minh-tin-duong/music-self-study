@@ -159,10 +159,10 @@
 <measure number="17">
 <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>
 <note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><stem>up</stem><notations><technical><string>1</string><fret>7</fret></technical></notations></note>
-<note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">begin</beam><notations><technical><string>1</string><fret>3</fret></technical></notations></note>
+<note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">begin</beam><notations><technical><string>2</string><fret>8</fret></technical></notations></note>
 <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">end</beam><notations><technical><string>1</string><fret>5</fret></technical></notations></note>
 <note><pitch><step>B</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">begin</beam><notations><technical><string>1</string><fret>7</fret></technical></notations></note>
-<note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">end</beam><notations><technical><string>1</string><fret>3</fret></technical></notations></note>
+<note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">end</beam><notations><technical><string>2</string><fret>8</fret></technical></notations></note>
 <backup><duration>6</duration></backup>
 <note><pitch><step>G</step><octave>3</octave></pitch><duration>6</duration><voice>2</voice><type>half</type><dot/><stem>down</stem><notations><technical><string>3</string><fret>0</fret></technical></notations></note>
 </measure>
@@ -251,7 +251,7 @@
 </measure>
 <measure number="27">
 <note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><stem>up</stem><notations><technical><string>2</string><fret>3</fret></technical></notations></note>
-<note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><stem>up</stem><notations><technical><string>3</string><fret>5</fret></technical></notations></note>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><stem>up</stem><notations><technical><string>2</string><fret>1</fret></technical></notations></note>
 <note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><stem>up</stem><notations><technical><string>2</string><fret>0</fret></technical></notations></note>
 <backup><duration>6</duration></backup>
 <note><pitch><step>B</step><octave>2</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type><stem>down</stem><notations><technical><string>5</string><fret>2</fret></technical></notations></note>
@@ -268,14 +268,14 @@
 <note><pitch><step>D</step><octave>3</octave></pitch><duration>6</duration><voice>2</voice><type>half</type><dot/><stem>down</stem><notations><technical><string>5</string><fret>5</fret></technical></notations></note>
 </measure>
 <measure number="29">
-<note><pitch><step>D</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">begin</beam><notations><technical><string>4</string><fret>0</fret></technical></notations></note>
+<note><pitch><step>D</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">begin</beam><notations><technical><string>5</string><fret>5</fret></technical></notations></note>
 <note><pitch><step>E</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">end</beam><notations><technical><string>4</string><fret>2</fret></technical></notations></note>
 <note><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">begin</beam><notations><technical><string>4</string><fret>4</fret></technical></notations></note>
 <note><pitch><step>G</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">end</beam><notations><technical><string>3</string><fret>0</fret></technical></notations></note>
 <note><pitch><step>A</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">begin</beam><notations><technical><string>3</string><fret>2</fret></technical></notations></note>
 <note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><stem>up</stem><beam number="1">end</beam><notations><technical><string>2</string><fret>0</fret></technical></notations></note>
 <backup><duration>6</duration></backup>
-<note><pitch><step>D</step><octave>3</octave></pitch><duration>4</duration><voice>2</voice><type>half</type><stem>down</stem><notations><technical><string>4</string><fret>0</fret></technical></notations></note>
+<note><pitch><step>D</step><octave>3</octave></pitch><duration>4</duration><voice>2</voice><type>half</type><stem>down</stem><notations><technical><string>5</string><fret>5</fret></technical></notations></note>
 <note><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type><stem>down</stem><notations><technical><string>4</string><fret>4</fret></technical></notations></note>
 </measure>
 <measure number="30">
