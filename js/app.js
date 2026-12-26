@@ -76,7 +76,19 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.yt[data-yt] button'); if (!b) return; var d = b.parentNode, x = d.dataset; stopSound();
     if (!navigator.onLine) { d.innerHTML = '<p>' + t('vidOff') + '</p>'; return; }
+    var was = d.innerHTML;
     d.innerHTML = '<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(x.t) + '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.yt) + '?autoplay=1&enablejsapi=1&rel=0&playsinline=1' + (x.s ? '&start=' + x.s : '') + (x.e ? '&end=' + x.e : '') + '&hl=' + S.lang + '"></iframe>';
+    // connected to a network, but the video site cannot be reached: say so in place of an empty dark box. A player that answers is
+    // never taken away, even when a content blocker stops the check itself
+    var f = d.firstChild, alive = false, late = setTimeout(fail, 12000);
+    function hear(e) { if (f.contentWindow && e.source === f.contentWindow) { alive = true; clearTimeout(late); removeEventListener('message', hear); } }
+    function ask() { try { f.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}', 'https://www.youtube-nocookie.com'); } catch (x) { /* not loaded yet */ } }
+    function fail() {
+      removeEventListener('message', hear); if (alive || d.firstChild !== f) return;
+      d.innerHTML = '<p>' + t('vidDead') + ' <button class="btn sm">' + t('tryAg') + '</button></p>'; d.querySelector('button').onclick = function (e) { e.stopPropagation(); d.innerHTML = was; };
+    }
+    addEventListener('message', hear); f.addEventListener('load', ask);
+    fetch('https://www.youtube-nocookie.com/favicon.ico', { mode: 'no-cors', cache: 'no-store' }).then(function () { clearTimeout(late); }, function () { ask(); clearTimeout(late); late = setTimeout(fail, 3000); });
   });
 
   // ------------------------------------------------------------------ pages
@@ -165,6 +177,7 @@
       app.querySelectorAll('[data-sh]').forEach(function (d) { d.ontoggle = function () { if (d.open && !d.dataset.up) { d.dataset.up = 1; mount(d.lastChild, ex[d.dataset.sh], i); } }; });
       function draw() {
         var nb = nextBlock();
+        $('#bs').style.display = P.done[key(i, n, k)] && !s.steps.some(function (x, q) { return star(q); }) ? 'none' : ''; // finished without stars: no row of empty ones
         $('#bs').innerHTML = s.steps.map(function (x, q) { return '<i' + (star(q) ? ' class="on"' : '') + '>★</i>'; }).join('') + '<span class="sr">' + t('blocksDone', { a: s.steps.filter(function (x, q) { return tick(q); }).length, b: s.steps.length }) + '</span>';
         li.forEach(function (e, q) {
           var run = g && g.q === q, row = e.querySelector('.blockb'); e.classList.toggle('past', tick(q)); e.classList.toggle('now', q === (g ? g.q : nb)); e.querySelector('.num').textContent = tick(q) ? '✓' : q + 1;
@@ -390,7 +403,7 @@
   // when the learner last moved the page by hand
   App.moved = 0; ['wheel', 'touchmove'].forEach(function (n) { addEventListener(n, function () { App.moved = Date.now(); }, { passive: true }); }); addEventListener('keydown', function (e) { if (/^(Page|Arrow)(Up|Down)$|^(Home|End)$/.test(e.key)) App.moved = Date.now(); });
   addEventListener('hashchange', route); addEventListener('DOMContentLoaded', route);
-  addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + x.key.replace('/', '/play/')); }).catch(function () {}); });
+  addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + (/\/free-\d+-\d+$/.test(x.key) ? x.key.replace(/\/free-(\d+)-(\d+)$/, '/week/$1/$2') : x.key.replace('/', '/play/'))); }).catch(function () {}); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hash === '#sw')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   // a newer release is out: load it as soon as nobody is playing, typing or practising here
   var newer = false, tried = ''; try { tried = sessionStorage.getItem('study.release'); } catch (e) { /* private window */ }

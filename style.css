@@ -308,3 +308,9 @@ summary { list-style:none; cursor:pointer; } summary::-webkit-details-marker { d
 /* the drawn keyboard: color from the first shape of a key, light and shade from the others */
 .kbed { fill:#363c46; } .kbd .kw, .kbd.full .kw, .kbd.slim .kw { stroke:none; } .kb { fill:#1b1e24; } .kf, .ks, .kl, .kp, .ksh, .ktop { pointer-events:none; } .kl { fill:#1b2330; fill-opacity:.17; } .kp { fill:#0c1118; fill-opacity:.2; visibility:hidden; } .ksh { fill:#0c1118; fill-opacity:.3; } .kfelt { fill:#6d2530; }
 .kw.on ~ .kp, .key.dn > .kp, .key[data-p] > .kp { visibility:visible; } .kw.on ~ .kl, .key.dn > .kl, .key[data-p] > .kl { visibility:hidden; } .key[data-p=gone] > .kp { visibility:hidden; } .kb.on ~ .kf, .key.dn > .kb ~ .kf, .key[data-p] > .kb ~ .kf { transform:translateY(3px); } .key[data-p=gone] > .kf { visibility:hidden; }
+.key.dn.no > :first-child { fill:#d6342a !important; } .key.no .kc { fill:#fff; } .kx { fill:none; stroke:#fff; stroke-width:2.6; stroke-linecap:round; pointer-events:none; } .kbd.full .key.dn.no .kc { fill:#fff; }
+.gwarm { margin:10px 0; }
+/* a lesson on a phone held sideways: sheet and keyboard together above the bar */
+@media (max-height:500px) and (min-width:700px) { .guiding .px:not(.big) .status:empty, .guiding .px:not(.big):has(.ctl .stp) .status, .guiding .px:not(.big):has(.ctl .stp) .foot2 { min-height:0; height:auto; } .guiding .px:not(.big) .kbd.full { max-width:84%; } .guiding:has(.px:not(.big) .ctl .stp) .gin b { font-size:15px; } }
+.px.big .foot2.atl { justify-content:flex-start; } .px.big .foot2.atr { justify-content:flex-end; }
+@media (max-height:500px) { .wrap > .back:has(+ .hero > h1:first-child) { margin-top:3px; } } b { text-wrap:pretty; }

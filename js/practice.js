@@ -211,9 +211,16 @@
     // a key of the connected piano, down or up. A very short note stays lit for a moment, else it could fall between two pictures of the screen
     var lit = {};
     function press(m, on) {
-      function set(v) { instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) { k.classList.toggle('dn', v); }); }
+      function set(v) { instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) { k.classList.toggle('dn', v); if (!v) { k.classList.remove('no'); var x = k.querySelector('.kx'); if (x) x.remove(); } }); }
       var now = performance.now(), rest = (lit[m] || 0) + 110 - now; if (on) { lit[m] = now; return set(true); } if (rest <= 0) return set(false);
       setTimeout(function () { if (!Midi.held()[m]) set(false); }, rest);
+    }
+    // "Wait for me": this key is not the one that is waited for. It turns red with a cross, so that the color alone does not have to tell it
+    function wrongKey(m) {
+      instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) {
+        k.classList.add('no'); var r = k.firstChild, y = +k.dataset.c, x = +r.getAttribute('x') + r.getAttribute('width') / 2, z = 5 * (+k.parentNode.dataset.z || 1);
+        if (y && !k.querySelector('.kx')) k.insertAdjacentHTML('beforeend', '<path class="kx" d="M' + (x - z) + ' ' + (y - z) + 'l' + 2 * z + ' ' + 2 * z + 'm0 ' + -2 * z + 'l' + -2 * z + ' ' + 2 * z + '"/>');
+      });
     }
     function showInst(ns) {
       if (ex.view === 'none') return;
@@ -315,9 +322,21 @@
     var dodgeT = null; function dodge() {
       var f = $('.foot2'), g = sheet.querySelector('.ev.on,.tl.on') || (els[evAt(opts.start != null ? opts.start : ex.barAt[opts.from])] || [])[0], h = status.offsetHeight, up = false; if (!f) return;
       if (g && h && (player.playing || wait || rec)) { var box = $('.paper').getBoundingClientRect(), r = rowOf([g]), d = sheet.getBoundingClientRect().top - sheet.scrollTop; up = r[1] + d - 6 > box.bottom - 12 - h && r[0] + d > box.top + h + 6; }
-      f.classList.toggle('up', up);
+      if (!h && !self.busy()) return spot(f); f.classList.toggle('up', up); if (h) f.classList.remove('atl', 'atr');
     }
-    if (o.big) { new MutationObserver(dodge).observe(status, { childList: true }); sheet.addEventListener('scroll', function () { clearTimeout(dodgeT); dodgeT = setTimeout(dodge, 90); }, { passive: true }); }
+    // while nothing plays, the label of the chosen bars lies where it covers the fewest notes and signs
+    function spot(f) {
+      var k = f.querySelector('.picked'), w = k.offsetWidth, h = k.offsetHeight, b = $('.paper').getBoundingClientRect(), best = 1e9, to = [0, 'mid']; if (!h) return;
+      var ink = [].slice.call(sheet.querySelectorAll('svg text, .vf-stavenote, .vf-beam, .ev')).map(function (x) { return x.getBoundingClientRect(); }).filter(function (r) { return r.width && r.bottom > b.top && r.top < b.bottom; }), z = [].slice.call(sheet.querySelectorAll('.zone')).map(function (x) { return x.getBoundingClientRect(); });
+      // the bars outside the choice are behind the fog and count less
+      ink.forEach(function (r) { r.k = !z.length || z.some(function (q) { return r.right > q.left && r.left < q.right && r.bottom > q.top && r.top < q.bottom; }) ? 1 : .2; });
+      [0, 1].forEach(function (up) { ['mid', 'end', 'beg'].forEach(function (at, i) {
+        var l = at === 'mid' ? (b.left + b.right - w) / 2 : at === 'end' ? b.right - 11 - w : b.left + 11, y = up ? b.top + 11 : b.bottom - 11 - h, c = up * .5 + (i ? .3 : 0) - (at === f.dataset.at && up === +f.classList.contains('up') ? .3 : 0);
+        ink.forEach(function (r) { if (r.right > l && r.left < l + w && r.bottom > y && r.top < y + h) c += r.k; }); if (c < best) { best = c; to = [up, at]; }
+      }); });
+      f.dataset.at = to[1]; f.classList.toggle('up', !!to[0]); f.classList.toggle('atl', to[1] === 'beg'); f.classList.toggle('atr', to[1] === 'end');
+    }
+    if (o.big) { [status, chip].forEach(function (x) { new MutationObserver(dodge).observe(x, { childList: true }); }); sheet.addEventListener('scroll', function () { clearTimeout(dodgeT); dodgeT = setTimeout(dodge, 90); }, { passive: true }); }
     this.review = function (take) { take.view = true; grade(take); };
     this.busy = function () { return player.playing || !!wait || !!rec || !!back; };
     this.taking = function () { return !!rec; }; this.grading = function () { return busy; };
@@ -326,6 +345,8 @@
     this.play = play;
     // in a lesson the first line to be played is in view before the count begins
     function seeStart() { var g = els[evAt(opts.start != null ? opts.start : ex.barAt[opts.from])], y = g && host.isConnected && rowOf(g), t0 = sheet.getBoundingClientRect().top - sheet.scrollTop; if (y) view1({ top: y[0] + t0, bottom: y[1] + t0, height: y[1] - y[0] }); }
+    // newly chosen bars come into view
+    function seeBars() { if (!o.big) return seeStart(); var c = (ex.osmd ? XmlScore.cells(ex) : draw.cells).filter(function (c) { return c.bar === opts.from; })[0]; if (c) reach(c.line); }
     function claim() { if (back) back.stop(); if (current && current !== self) current.stopAll(); current = self; began1 = Date.now(); keepAwake(true); if (!o.big) requestAnimationFrame(seeStart); else if (scrollY > 2) scrollTo(0, 0); }
     var held1 = null; function hold() { if (marks && seenA && seenR) held1 = seenA; bare(); }
     function unhold() { var z = held1; if (!z) return; setTimeout(function () { if (held1 !== z || player.playing || rec || busy || wait || back || marks || !host.isConnected) return; held1 = null; mark(z[0].state); review(z[0], z[1], z[2], z[3], true); var c = result.querySelector('.clr'); if (c) c.textContent = t('clear'); }, 80); }
@@ -358,7 +379,7 @@
       s.onchange = function () {
         var a = +$('[data-b=from]').value, b = +$('[data-b=to]').value;
         if (a > b) { if (s.dataset.b === 'from') b = a; else a = b; $('[data-b=from]').value = a; $('[data-b=to]').value = b; }
-        opts.from = a; opts.to = b; opts.loop = true; loopUi(); opts.start = null; range_(); if (player.playing) again();
+        opts.from = a; opts.to = b; opts.loop = true; loopUi(); opts.start = null; range_(); if (player.playing) again(); else seeBars();
       };
     });
     if ($('[data-snd]')) $('[data-snd]').onchange = function () { opts.sound = this.value; if (this.value === 'none') { opts.click = true; $('[data-o=click]').checked = true; } };
@@ -423,7 +444,7 @@
       if (inst.view === 'keyboard' && Midi.ready()) {
         // a chord counts when all of its keys were pressed since the last step
         var down = {}, un = Midi.listen(function (e) {
-          if (!wait) return; if (!e.on) return; var want = wait.list[wait.k].need, h = $('.heard'); if (h) h.textContent = want.some(function (n) { return n.midi === e.midi; }) ? '' : t('heard', { n: noteLabel(Music.nameOf(e.midi).replace('#', '♯')) });
+          if (!wait) return; if (!e.on) return; var want = wait.list[wait.k].need, h = $('.heard'); var hit = want.some(function (n) { return n.midi === e.midi; }); if (h) h.textContent = hit ? '' : t('heard', { n: noteLabel(Music.nameOf(e.midi).replace('#', '♯')) }); if (!hit) setTimeout(function () { if (wait && Midi.held()[e.midi]) wrongKey(e.midi); }, 0);
           down[e.midi] = 1; if (want.every(function (n) { return down[n.midi]; })) { down = {}; next(); }
         });
         mic = { stop: un }; show(); return;
@@ -711,7 +732,7 @@
         say2 = t('n_' + c.next); fast = r.bpm / ex.bpm + .1; btn = c.next === 'slow' ? b1('slow', Ic('play') + ' ' + t('nbSlow'), !c.fix) : c.next === 'click' ? b1('click', Ic('play') + ' ' + t('nbClick')) : c.next === 'faster' ? b1('faster', Ic('play') + ' ' + t('nbFast')) : c.next === 'on' ? '' : c.next === 'fix' || c.next === 'keys' ? '' : b1('whole', Ic('rec') + ' ' + t('dWhole'));
       }
       var drill = fix && (!tried || say2 && !fix.ok && fix.tries < 3), more = whole ? worth(r) : ''; lastR = r;
-      result.innerHTML = '<div class="grade">' + (auto ? '<p class="small muted">' + (r.exact ? Ic('piano') + ' ' + t('rlAuto') : Ic('mic') + ' ' + t('lsAuto')) + '</p>' : '') + '<div class="gtop"><div class="gnum"><b>' + r.score + '</b><small>/100</small></div><div>' + (whole ? '<div class="stars" aria-hidden="true">' + [1, 2, 3].map(function (n) { return '<i' + (n <= stars ? ' class="on"' : '') + '>★</i>'; }).join('') + '</div><b>' + t(r.score < 25 ? 'g00' : 'g' + stars) + '</b>' : '<b class="gpart">' + partText(r, a, b) + '</b><div class="small">' + t('gPartN') + '</div>') + since(r, a, b, whole) + (r.tries ? '<div class="small">' + t(r.tries > 1 ? 'gTries' : 'gTries1', { n: r.tries }) + '</div>' : '') + '</div></div>' + (r.why || '') + remark(r, whole) + spent(r) +
+      result.innerHTML = '<div class="grade">' + (auto ? '<p class="small muted">' + (r.exact ? Ic('piano') + ' ' + t('rlAuto') : Ic('mic') + ' ' + t('lsAuto')) + '</p>' : '') + '<div class="gtop"><div class="gnum"><b>' + r.score + '</b><small>/100</small></div><div>' + (whole ? '<div class="stars" aria-hidden="true">' + [1, 2, 3].map(function (n) { return '<i' + (n <= stars ? ' class="on"' : '') + '>★</i>'; }).join('') + '</div><b>' + t(r.score < 25 ? 'g00' : 'g' + stars) + '</b>' : '<b class="gpart">' + partText(r, a, b) + '</b><div class="small">' + t('gPartN') + '</div>') + since(r, a, b, whole) + (r.tries ? '<div class="small">' + t(r.tries > 1 ? 'gTries' : 'gTries1', { n: r.tries }) + '</div>' : '') + '</div></div>' + (r.why || '') + (r.score < 25 && r.right >= .35 * r.total ? '<p class="gwarm">' + t(r.extra >= .2 * r.total ? 'gWarmX' : 'gWarmM') + '</p>' : '') + remark(r, whole) + spent(r) +
         (c.good.length ? '<p class="cgood"><b>' + t('cGood') + '</b> ' + c.good.join(' ') + '</p>' : '') + (c.probs.length ? '<div class="cfix"><b>' + t('cFix') + '</b><ul>' + c.probs.map(function (x) { return '<li>' + (x.n != null ? '<b>' + cap(Music.between(ex, x.n - ex.firstBar, x.n - ex.firstBar)) + ':</b> ' : '') + x.html + '</li>'; }).join('') + '</ul></div>' : '') +
         dyn(r) + '<p class="cnext"><b>' + t('cNext') + '</b> ' + say2 + '</p>' + (drill ? Coach.drill(ex, inst, fix) + more + (whole ? '<p class="small">' + t('dThen') + ' ' + (btn ? btn.replace('btn primary', 'btn') : '') + ' <button class="btn" data-do="whole">' + Ic('rec') + ' ' + t('dWhole') + '</button></p>' : btn ? '<div class="row nomt">' + btn + '</div>' : '') : more + (btn ? '<div class="row nomt">' + btn + '</div>' : '')) +
         '<details class="more"><summary>' + t('gMore') + '</summary><div class="gbits"><span>' + t('gNotes') + ' <b>' + r.right + '/' + r.total + '</b></span><span>' + t('gTime') + ' <b>' + r.timing + '%</b></span>' + (r.bpm ? '<span>' + t('gTempo') + ' <b>' + r.bpm + '</b> <small class="muted">(' + t('gTarget', { n: ex.bpm }) + ')</small></span>' : '') + (r.extra ? '<span>' + t(inst.strings ? 'gExtraG' : 'gExtra') + ' <b>' + r.extra + '</b></span>' : '') + '</div>' + (r.exact && r.loud > 8 ? '<p class="small">' + t('gLoud') + '</p>' : '') + (r.extra ? '<p class="small">' + t(inst.strings ? 'labG' : 'labN') + '</p>' : '') + '<p class="small"><b>' + t('gWhyT') + ':</b> ' + t('gWhy') + '</p><p class="small muted">' + t(r.exact ? 'miGrade' : 'gradeNote') + '</p></details>' +
@@ -780,7 +801,7 @@
     function face() { var on = au && !au.paused; b.innerHTML = Ic(on ? 'stop' : 'play'); b.setAttribute('aria-label', t(on ? 'stop' : 'playBtn')); }
     function make() {
       url = URL.createObjectURL(blob); au = new Audio(url); au.onplay = au.onpause = face; au.onended = function () { sl.value = 0; show(); face(); };
-      au.ontimeupdate = function () { if (!box.isConnected) return end(); if (!au.paused) { sl.value = au.currentTime - from; show(); } }; au.onerror = function () { if (url) tx.textContent = t('soundErr'); };
+      au.ontimeupdate = function () { if (!au) return; if (!box.isConnected) return end(); if (!au.paused) { sl.value = au.currentTime - from; show(); } }; au.onerror = function () { if (url) tx.textContent = t('soundErr'); };
     }
     function end() { if (!au) return; au.pause(); au = null; URL.revokeObjectURL(url); url = null; }
     b.onclick = function () {

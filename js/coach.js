@@ -63,7 +63,7 @@
       if (r.one) return { good: steady(r) ? [t('cSteady')] : [], probs: [], fix: null, next: 'one' };
       for (var k = a; k <= b; k++) if (Music.no(ex, k) && r.bars[k + ex.firstBar] && r.bars[k + ex.firstBar].ok >= r.bars[k + ex.firstBar].n) clean.push(k + ex.firstBar);
       if (r.right === r.total) good.push(t('cAll')); else if (clean.length) good.push(t(clean.length > 1 ? 'cCleanN' : 'cClean1', { n: listBars(ex, clean) }));
-      if (steady(r) && r.total > 3) good.push(t('cSteady')); if (!good.length) good.push(t(lastE && r.state[lastE.i] !== 'miss' ? 'cEnd' : 'cTried'));
+      if (steady(r) && r.total > 3) good.push(t('cSteady')); if (!good.length) { good.push(t('cSome', { a: r.right, b: r.total })); if (lastE && r.state[lastE.i] !== 'miss') good.push(t('cEnd')); }
       // the bars with the most trouble, in playing order; single slips are named too, even when no exercise is needed
       var bad = Object.keys(r.bars).map(Number).filter(function (n) { return r.bars[n].ok < r.bars[n].n; }).sort(function (x, y) { return r.bars[x].ok / r.bars[x].n - r.bars[y].ok / r.bars[y].n || x - y; }), rest = Math.max(0, bad.length - 4); bad = bad.slice(0, 4).sort(function (x, y) { return x - y; });
       if (r.drift) probs.push({ html: t(r.drift > 0 ? 'cRush' : 'cDrag') });

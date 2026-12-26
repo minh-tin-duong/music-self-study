@@ -112,13 +112,13 @@
       sealed(F); var before = canon(F), zs = zeros(), m = mergeF(F, remote);
       // files that belong to what is left out: js/sync.js removes them
       Object.keys(remote.profiles).forEach(function (id) { var z = zero(m.profiles[id].data), d = remote.profiles[id].data || {}; if (z) ['takes', 'plays'].forEach(function (k) { Object.keys(d[k] || {}).forEach(function (i) { var x = d[k][i]; if (x.up && !(x.at > z.t)) stale[k + id + i] = { who: id, id: i, m: k === 'takes' ? x : null }; }); }); });
-      adopt(m); Store.now(); if (zeros() !== zs) Store.sweep(); return canon(F) !== before;
+      adopt(m); Store.now(); if (zeros() !== zs) Store.sweep(true); return canon(F) !== before;
     },
     // was this made before the learner began again from zero?
     past: function (who, at) { var z = F.profiles[who] && zero(F.profiles[who].data); return !!z && !(at > z.t); }, stale: stale,
     // recordings and piano playing on this device that are older than the new beginning
-    sweep: function () {
-      var n = 0; return Promise.all([Takes, Plays].map(function (db) { return db.all().then(function (l) { return Promise.all(l.map(function (x) { if (Store.past(x.who || S.who, x.at)) { n++; return db.del(x.id); } })); }); })).then(function () { if (n && Sync.onnews) Sync.onnews(); return n; }).catch(function (e) { console.warn(e); });
+    sweep: function (begun) {
+      var n = 0; return Promise.all([Takes, Plays].map(function (db) { return db.all().then(function (l) { return Promise.all(l.map(function (x) { if (Store.past(x.who || S.who, x.at)) { n++; return db.del(x.id); } })); }); })).then(function () { if ((n || begun === true) && Sync.onnews) Sync.onnews(true); return n; }).catch(function (e) { console.warn(e); });
     },
     day: function (d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); },
     addDays: function (n, from) { var d = from ? new Date(from + 'T12:00') : new Date(); d.setDate(d.getDate() + n); return Store.day(d); }

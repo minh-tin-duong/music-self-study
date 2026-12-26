@@ -148,6 +148,16 @@
         });
         if (!best) return; m.q.t += best; m.q.b += best; m.g.forEach(function (g) { var c = g.getScreenCTM(); g.setAttribute('transform', 'translate(0,' + (best / (c ? c.d : 1)).toFixed(2) + ')'); });
       });
+      // a slur or a tie that runs through an accent, a beam, a flag, a clef or a word is set a little further out, away from the notes
+      box.querySelectorAll('.vf-curve path, .vf-stavetie path').forEach(function (e) {
+        var m = e.getScreenCTM(), n = m && e.getTotalLength ? e.getTotalLength() : 0, q = e.getBoundingClientRect(), P = [], k, best = 0, least; if (!n || q.width < 8) return; var tie = !!e.closest('.vf-stavetie');
+        for (k = 0; k <= 60; k++) { var p = e.getPointAtLength(n * k / 60).matrixTransform(m), f = (p.x - q.left) / q.width; P.push([p.x, p.y, f < .07 || f > .93 || p.x - q.left < 9 || q.right - p.x < 9]); }
+        var l = solid.concat(movers.map(function (o) { return { l: o.q.l, r: o.q.r, t: o.q.t + 2, b: o.q.b - 2, w: 1 }; })).filter(function (z) { return z.l < q.right && z.r > q.left && z.t < q.bottom + 20 && z.b > q.top - 20; });
+        function hits(dy) { return P.reduce(function (c, p) { return c + (l.some(function (z) { return (z.w || !p[2]) && p[0] > z.l + 1.6 && p[0] < z.r - 1.6 && p[1] + dy > z.t + 1.1 && p[1] + dy < z.b - 1.1; }) ? 1 : 0); }, 0); }
+        least = hits(0); if (!least) return; var mid = P.reduce(function (c, p) { return Math.abs(p[0] - q.left - q.width / 2) < Math.abs(c[0] - q.left - q.width / 2) ? p : c; }), up = mid[1] < (P[0][1] + P[30][1]) / 2 ? -1 : 1;
+        (tie ? [1, 2, 3, 4] : [2, 4, 6, 8, 10, 12, 14]).some(function (d) { var h = hits(up * d); if (h < least) { least = h; best = up * d; } return !h; });
+        if (best) e.setAttribute('transform', 'translate(0,' + (best / m.d).toFixed(2) + ')');
+      });
       // a finger number that a slur or a tie runs through steps aside, together with the numbers above and below it
       var arcs = [], piles = [], digit = function (e) { var q = e.getBoundingClientRect(), h = q.height; return { g: e, l: q.left - .5, r: q.right + .5, t: q.top + .2 * h, b: q.bottom - .22 * h, h: h }; };
       box.querySelectorAll('.vf-curve path, .vf-stavetie path').forEach(function (e) { var m = e.getScreenCTM(), n = m && e.getTotalLength ? e.getTotalLength() : 0; for (var k = 0; n && k < 40; k++) { var p = e.getPointAtLength(n * k / 40).matrixTransform(m); arcs.push({ l: p.x - 2, r: p.x + 2, t: p.y - 1.5, b: p.y + 1.5 }); } });

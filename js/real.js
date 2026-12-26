@@ -313,6 +313,8 @@
       else if (S.midi !== false && S.via && Midi.can) h = Ble.waiting() ? '<span>' + Ic('piano') + ' ' + t('rlWait') + '</span>' : '<span>' + Ic('piano') + ' ' + t(S.via === 'ble' ? 'rlTap' : 'rlPlug') + '</span> <button class="btn sm primary" data-quick>' + t('miB') + '</button>' + (Listen.can ? ' ' + Listen.button('sm') : '');
       if (!r) h = Listen.html() || h || (Listen.can ? '<span>' + t('lsOffer') + '</span> ' + Listen.button() : '');
     }
+    // the same button elsewhere on the page: while the microphone is on it finishes
+    document.querySelectorAll('.app [data-listen], main [data-listen]').forEach(function (b) { if (el.contains(b)) return; var on1 = Listen.busy(), k = on1 ? 'stop' : 'start'; if (b.dataset.listen === k) return; b.dataset.listen = k; b.innerHTML = Ic(on1 ? 'stop' : 'mic') + ' ' + t(on1 ? 'lsFin' : 'lsStart'); });
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
   }
   // with the app open in two tabs, only one saves the playing: the one in view, or the one that holds the Bluetooth piano
