@@ -625,7 +625,7 @@
 "micSetN": "Elige el micrófono, comprueba que oiga tu instrumento o conecta un piano digital.",
 "micAgain": "Intentar de nuevo",
 "micDone": "Listo",
-"micAsk": "Si el navegador pide usar el micrófono, elige “Permitir”.",
+"micAsk": "Si te piden permiso para usar el micrófono, elige “Permitir”.",
 "micWhich": "Micrófono que se usará",
 "micN": "Micrófono {n}",
 "micPlay": "Toca una nota. La barra debe moverse.",

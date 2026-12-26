@@ -208,7 +208,7 @@
         bar.hidden = !g; document.body.classList.toggle('guiding', !!g); if (!g) return;
         var x = s.steps[g.q], full = x.minutes * 60, left = full - g.t;
         bar.innerHTML = '<div class="gfill" style="width:' + Math.min(100, g.t / full * 100) + '%"></div><div class="gin"><span class="grow"><b>' + esc(L(x.title)) + '</b><small>' + (left > 0 ? clock(left) : t('timeup')) + '</small></span></div>';
-        var p = document.createElement('button'), nxt = document.createElement('button'); p.className = 'btn'; p.textContent = t(g.on ? 'pause' : 'resume'); nxt.className = 'btn primary'; nxt.textContent = '✓ ' + t('blockDone');
+        var p = document.createElement('button'), nxt = document.createElement('button'); p.className = 'btn'; p.textContent = t(g.on ? 'pause' : 'resume'); nxt.className = 'btn primary'; nxt.setAttribute('aria-label', t('blockDone')); nxt.innerHTML = '✓ <span class="longw">' + t('blockDone') + '</span><span class="shortw">' + t('done') + '</span>';
         p.onclick = function () { g.on = !g.on; Clock.set(g.on); paint(); }; nxt.onclick = function () { ok(g.q); }; bar.lastChild.append(p, nxt); room();
       }
       // the clock of a block starts with its button, or by itself when something in the block is played or recorded; then the page stays where it is
@@ -421,7 +421,7 @@
   // when the learner last moved the page by hand
   App.moved = 0; ['wheel', 'touchmove'].forEach(function (n) { addEventListener(n, function () { App.moved = Date.now(); }, { passive: true }); }); addEventListener('keydown', function (e) { if (/^(Page|Arrow)(Up|Down)$|^(Home|End)$/.test(e.key)) App.moved = Date.now(); });
   addEventListener('hashchange', route); addEventListener('DOMContentLoaded', route);
-  addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + (/\/free-\d+-\d+$/.test(x.key) ? x.key.replace(/\/free-(\d+)-(\d+)$/, '/week/$1/$2') : x.key.replace('/', '/play/'))); }).catch(function () {}); });
+  addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + (/\/free-\d+-\d+$/.test(x.key) ? x.key.replace(/\/free-(\d+)-(\d+)$/, '/week/$1/$2') : x.key.replace('/', '/play/')), true); }).catch(function () {}); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hash === '#sw')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   // a newer release is out: load it as soon as nobody is playing, typing or practising here
   var newer = false, tried = ''; try { tried = sessionStorage.getItem('study.release'); } catch (e) { /* private window */ }
