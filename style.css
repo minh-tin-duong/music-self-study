@@ -314,3 +314,7 @@ summary { list-style:none; cursor:pointer; } summary::-webkit-details-marker { d
 @media (max-height:500px) and (min-width:700px) { .guiding .px:not(.big) .status:empty, .guiding .px:not(.big):has(.ctl .stp) .status, .guiding .px:not(.big):has(.ctl .stp) .foot2 { min-height:0; height:auto; } .guiding .px:not(.big) .kbd.full { max-width:84%; } .guiding:has(.px:not(.big) .ctl .stp) .gin b { font-size:15px; } }
 .px.big .foot2.atl { justify-content:flex-start; } .px.big .foot2.atr { justify-content:flex-end; }
 @media (max-height:500px) { .wrap > .back:has(+ .hero > h1:first-child) { margin-top:3px; } } b { text-wrap:pretty; }
+.note > [data-mix] { display:flex; width:max-content; max-width:100%; margin-top:8px; }
+/* even space at the end of a card; no single word left alone in the number boxes and beside a checkbox */
+.card > p:last-child, .card > ul:last-child { margin-bottom:0; } .stats .card { text-wrap:balance; } label { text-wrap:pretty; }
+.osmd .onbar text { paint-order:stroke; stroke:#fff; stroke-width:6px; stroke-linejoin:round; }

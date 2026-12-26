@@ -148,6 +148,12 @@
         });
         if (!best) return; m.q.t += best; m.q.b += best; m.g.forEach(function (g) { var c = g.getScreenCTM(); g.setAttribute('transform', 'translate(0,' + (best / (c ? c.d : 1)).toFixed(2) + ')'); });
       });
+      // a bar line that runs through a word stops around the letters
+      var rods = [].map.call(box.querySelectorAll('.vf-connector rect'), function (e) { return { e: e, q: e.getBoundingClientRect() }; }).filter(function (z) { return z.q.width < 5 && z.q.height; });
+      movers.forEach(function (m) {
+        var g = m.g[0]; if (m.g.length > 1) return; var z = rods.filter(function (z) { return z.q.left > m.q.l + 2 && z.q.right < m.q.r - 2 && z.q.top < m.q.b - 5 && z.q.bottom > m.q.t + 5; })[0]; if (!z) return;
+        z.e.closest('.osmd-staffline').appendChild(g); g.classList.add('onbar');
+      });
       // a slur or a tie that runs through an accent, a beam, a flag, a clef or a word is set a little further out, away from the notes
       box.querySelectorAll('.vf-curve path, .vf-stavetie path').forEach(function (e) {
         var m = e.getScreenCTM(), n = m && e.getTotalLength ? e.getTotalLength() : 0, q = e.getBoundingClientRect(), P = [], k, best = 0, least; if (!n || q.width < 8) return; var tie = !!e.closest('.vf-stavetie');

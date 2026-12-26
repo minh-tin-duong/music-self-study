@@ -111,7 +111,7 @@
   function send(who, n) { var p = Family.profiles[who]; p.data = data(who); n.at = n.t = Date.now(); n.by = who === S.who ? '' : Store.name(S.who); p.data.notes[Store.rid()] = n; var ks = Object.keys(p.data.notes).sort(function (a, b) { return p.data.notes[a].at - p.data.notes[b].at; }); while (ks.length > 150) delete p.data.notes[ks.shift()]; if (who === S.who) Store.pick(who); Store.progress(true); Sync.changed(true); }
   window.Notes = {
     show: function (box, again) {
-      var l = live1(P).filter(function (k) { return !P.notes[k].seen; }); if (!l.length) return;
+      var l = live1(P).filter(function (k) { return !P.notes[k].seen && !Store.past(S.who, P.notes[k].at); }); if (!l.length) return; // words from before a new beginning stay in the list, but do not greet an empty page
       var d = document.createElement('div'); d.className = 'card fam'; d.innerHTML = '<h3>' + t('fromFam') + '</h3>' + l.slice(0, 5).map(function (k) { return '<p>' + noteHtml(P.notes[k]) + '</p>'; }).join('') + '<button class="btn primary">' + t('thanks') + '</button>';
       d.querySelector('button').onclick = function () { l.forEach(function (k) { P.notes[k].seen = P.notes[k].t = Date.now(); }); Store.progress(true); Sync.changed(true); again(); }; box.insertBefore(d, box.firstChild);
     }

@@ -181,7 +181,7 @@
         $('#bs').innerHTML = s.steps.map(function (x, q) { return '<i' + (star(q) ? ' class="on"' : '') + '>★</i>'; }).join('') + '<span class="sr">' + t('blocksDone', { a: s.steps.filter(function (x, q) { return tick(q); }).length, b: s.steps.length }) + '</span>';
         li.forEach(function (e, q) {
           var run = g && g.q === q, row = e.querySelector('.blockb'); e.classList.toggle('past', tick(q)); e.classList.toggle('now', q === (g ? g.q : nb)); e.querySelector('.num').textContent = tick(q) ? '✓' : q + 1;
-          row.innerHTML = run ? '' : '<button class="btn primary lg" data-go>' + Ic('play') + ' ' + t(tick(q) ? 'blockAgain' : S.guide && S.guide.key === ck(q) && S.guide.t > 15 ? 'blockCont' : 'blockStart', { n: s.steps[q].minutes }) + '</button>' + (tick(q) ? '' : '<button class="btn ghost" data-ok>' + t('blockTick') + '</button>');
+          row.innerHTML = run ? '' : '<button class="btn primary lg" data-go>' + Ic('play') + ' ' + t(tick(q) ? 'blockAgain' : clock0(q) > 15 ? 'blockCont' : 'blockStart', { n: s.steps[q].minutes }) + '</button>' + (tick(q) ? '' : '<button class="btn ghost" data-ok>' + t('blockTick') + '</button>');
           if (!run) row.querySelector('[data-go]').onclick = function () { go(q); }; if (row.querySelector('[data-ok]')) row.querySelector('[data-ok]').onclick = function () { ok(q, true); };
         });
       }
@@ -196,14 +196,16 @@
         p.onclick = function () { g.on = !g.on; Clock.set(g.on); paint(); }; nxt.onclick = function () { ok(g.q); }; bar.lastChild.append(p, nxt); room();
       }
       // the clock of a block starts with its button, or by itself when something in the block is played or recorded; then the page stays where it is
-      function begin(q, more) { g = { q: q, t: (S.guide && S.guide.key === ck(q) ? S.guide.t : 0) + (more || 0), on: true }; g.rang = g.t >= s.steps[q].minutes * 60; Clock.set(true); draw(); paint(); }
+      // the clock of a block that was left half done; one from before a new beginning is gone
+      function clock0(q) { var x = S.guide; return x && x.key === ck(q) && !Store.past(S.who, x.at || 1) ? x.t : 0; }
+      function begin(q, more) { g = { q: q, t: clock0(q) + (more || 0), on: true }; g.rang = g.t >= s.steps[q].minutes * 60; Clock.set(true); draw(); paint(); }
       function go(q) {
         stopSound(); Music.audio(); var was = !li[q].querySelector('.body').hidden, y = li[q].getBoundingClientRect().top; begin(q); li.forEach(function (e, z) { open(z, z === q); });
         if (was) { scrollBy(0, li[q].getBoundingClientRect().top - y); if (y > innerHeight * .6) li[q].scrollIntoView({ block: 'start', behavior: Glide() }); } else li[q].scrollIntoView({ block: 'start', behavior: Glide() });
       }
       li.forEach(function (e, q) { e.addEventListener('click', function (v) { if (v.target.closest('.play,.recb,.own,.pianob,[data-do],[data-tmic],.yt button') && !tick(q) && !(g && g.q === q)) begin(q); }); });
       // a star stands for practice: some real time in the block, or a recording of its piece today
-      function earned(q) { var x = s.steps[q], sec = g && g.q === q ? g.t : S.guide && S.guide.key === ck(q) ? S.guide.t : 0; return sec >= Math.min(60, x.minutes * 15) || !!x.exercise && Day.has(i.id + '/' + x.exercise); }
+      function earned(q) { var x = s.steps[q], sec = g && g.q === q ? g.t : clock0(q); return sec >= Math.min(60, x.minutes * 15) || !!x.exercise && Day.has(i.id + '/' + x.exercise); }
       function ok(q, self) {
         if (!self && !earned(q)) { self = true; Note(t('noStar')); } stopSound(); P.checks[ck(q)] = self ? { on: true, self: 1, t: Date.now() } : { on: true, t: Date.now() }; if (S.guide && S.guide.key === ck(q)) delete S.guide; g = null; Clock.set(false); Store.progress(); Store.settings(); paint(); draw(); Music.chime();
         var nb = nextBlock(); if (nb < 0) return finish();
@@ -220,7 +222,7 @@
       var iv = setInterval(function () {
         if (!g || !g.on) return;
         if (!Clock.on) { g.on = false; paint(); return; } if (document.hidden) return;
-        g.t++; S.guide = { key: ck(g.q), t: g.t }; if (g.t % 5 === 0) Store.settings(); var full = s.steps[g.q].minutes * 60;
+        g.t++; S.guide = { key: ck(g.q), t: g.t, at: Date.now() }; if (g.t % 5 === 0) Store.settings(); var full = s.steps[g.q].minutes * 60;
         if (g.t >= full && !g.rang) { g.rang = true; if (!isPractising()) Music.chime(); }
         // refresh only the clock, so buttons keep focus
         var left = full - g.t; bar.querySelector('small').textContent = left > 0 ? clock(left) : t('timeup'); bar.querySelector('.gfill').style.width = Math.min(100, g.t / full * 100) + '%';
