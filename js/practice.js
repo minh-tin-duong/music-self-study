@@ -127,7 +127,7 @@
       var ns = []; idx.forEach(function (i) { ns = ns.concat(ex.events[i].notes); });
       if (ex.view === 'none') return;
       if (inst.view === 'keyboard') {
-        var kw = lastK = instEl.clientWidth || 0; instEl.innerHTML = Music.keyboard(ns.map(function (n) { return { midi: n.midi, label: n.lh || '', cls: n.hand === 'L' ? 'L' : 'R' }; }), range, o.big ? kw : 0, Math.max(96, Math.min(190, innerHeight * .21)));
+        var kw = lastK = instEl.clientWidth || 0; instEl.innerHTML = Music.keyboard(ns.map(function (n) { return { midi: n.midi, label: n.lh || '', cls: n.hand === 'L' ? 'L' : 'R' }; }), range, kw, o.big ? Math.max(96, Math.min(176, innerHeight * .19)) : 120);
         if (inst.view === 'keyboard') Object.keys(Midi.held()).forEach(function (m) { var k = instEl.querySelector('.key[data-m="' + m + '"]'); if (k) k.classList.add('dn'); });
         if (back) back.k = null;
       }

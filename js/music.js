@@ -198,15 +198,16 @@
   // ------------------------------------------------------------------ keyboard
   var BLACK = { 1: 1, 3: 1, 6: 1, 8: 1, 10: 1 };
   // width: how wide it will be drawn, in pixels; a narrow keyboard gets longer keys, so that it can be read and touched
-  // the drawn keyboard. With a width it fills that width: whole octaves around the notes of the piece, a name on every white key
+  // the drawn keyboard. With a width (the room there is) and a height (the most it may take) the keys keep the shape of real piano keys:
+  // only the part of the piano that the piece needs, in the middle, and smaller when that part does not fit. A name on every white key
   function keyboard(dots, range, width, height) {
     var lo = Math.min(range[0], range[1] - 12), hi = Math.max(range[1], range[0] + 12), m, x = 0, w = '', b = '';
     while (BLACK[lo % 12]) lo--; while (BLACK[hi % 12]) hi++;
-    while (hi - lo < 16) { hi++; if (BLACK[hi % 12]) hi++; }
+    while (hi - lo < (width ? 23 : 16)) { hi++; if (BLACK[hi % 12]) hi++; if (width && hi - lo < 23) { lo--; if (BLACK[lo % 12]) lo--; } }
+    // it begins at a C or an F and ends at an E or a B, where the groups of black keys begin and end
+    if (width) { while (lo > 21 && lo % 12 !== 0 && lo % 12 !== 5) lo--; while (hi < 108 && hi % 12 !== 4 && hi % 12 !== 11) hi++; }
     function whites() { var n = 0; for (var k = lo; k <= hi; k++) if (!BLACK[k % 12]) n++; return n; }
-    // a wide screen has room for more: add keys on both sides in turn until a white key is about 38 px wide at most
-    for (var turn = 0; width && width / whites() > 38 && (lo > 21 || hi < 108); turn++) { if (turn % 2 ? lo > 21 : hi >= 108) { lo--; if (BLACK[lo % 12]) lo--; } else { hi++; if (BLACK[hi % 12]) hi++; } }
-    var n = whites(), px = width ? width / (n * 24) : 1, T = width ? Math.max(90, Math.min(height, 60 + width * .16)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8;
+    var n = whites(), kw = width ? Math.min(height / 5.4, width / n) : 24, px = width ? kw / 24 : 1, T = width ? Math.max(Math.min(84, height), Math.min(height, kw * 6.6)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8;
     var by = {}; dots.forEach(function (d) { by[d.midi] = d; });
     for (m = lo; m <= hi; m++) {
       var d = by[m], blk = BLACK[m % 12], cx = blk ? x - 7.5 : x, wd = blk ? 15 : 24, cl = (blk ? 'kb' : 'kw') + (d ? ' on ' + (d.cls || '') : ''), ht = blk ? KH : T, name = 'C D EF G A B'[m % 12];
@@ -215,7 +216,7 @@
       if (width ? !blk && (24 * px > 13 || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + (cx + wd / 2) + '" y="' + low + '" style="font-size:' + f.toFixed(1) + 'px">' + name + (name === 'C' && (!width || 24 * px > 17) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
       r += '</g>'; if (blk) b += r; else { w += r; x += 24; }
     }
-    return '<svg class="kbd' + (width ? ' full' : '') + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + (width ? '' : ' style="max-width:' + Math.max(460, x * 1.7) + 'px"') + ' role="img" aria-label="Keyboard">' + w + b + '</svg>';
+    return '<svg class="kbd' + (width ? ' full' : '') + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + ' style="' + (width ? 'width:' + Math.floor(n * kw) + 'px' : 'max-width:' + Math.max(460, x * 1.7) + 'px') + '"' + ' role="img" aria-label="Keyboard">' + w + b + '</svg>';
   }
 
   // ------------------------------------------------------------------ sound
