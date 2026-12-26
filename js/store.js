@@ -30,7 +30,11 @@
     var o = {
       set: newer(Object.keys(a.set).length ? a.set : null, Object.keys(b.set).length ? b.set : null) || {}, done: union(a.done, b.done, newer), checks: union(a.checks, b.checks, newer), review: union(a.review, b.review, newer), start: union(a.start, b.start, newer), takes: union(a.takes, b.takes, newer), notes: union(a.notes, b.notes, newer), focus: union(a.focus, b.focus, newer), events: union(a.events, b.events, newer), plays: union(a.plays, b.plays, newer),
       log: union(a.log, b.log, function (x, y) { var o = { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; if (x.p || y.p) o.p = union(x.p, y.p, max); return o; }),
-      grades: union(a.grades, b.grades, function (x, y) { var n = newer(x, y), h = {}; (x.h || []).concat(y.h || []).forEach(function (z) { h[z[0]] = z; }); return { best: max(x.best, y.best), last: n.last, t: n.t, name: n.name || x.name || y.name, n: union(x.n, y.n, max), h: Object.keys(h).sort().map(function (k) { return h[k]; }).slice(-30) }; }),
+      // v: the rule of js/grade.js the grades were worked out by; two rules are never mixed, the newer one stays
+      grades: union(a.grades, b.grades, function (x, y) {
+        var n = newer(x, y), h = {}, vx = x.v || 0, vy = y.v || 0, l = vx === vy ? [x, y] : [vx > vy ? x : y]; if (l.length < 2) n = l[0]; l.forEach(function (g) { (g.h || []).forEach(function (z) { h[z[0]] = z; }); });
+        var o = { best: max.apply(null, l.map(function (g) { return g.best; }).concat(0)), last: n.last, t: n.t, name: n.name || x.name || y.name, n: union(x.n, y.n, max), h: Object.keys(h).sort().map(function (k) { return h[k]; }).slice(-30) }; if (vx || vy) o.v = Math.max(vx, vy); return o;
+      }),
       // whichever device planned the day first keeps its plan
       plan: union(a.plan, b.plan, function (x, y) { return union(x, y, function (p, q) { return p.t <= q.t ? p : q; }); })
     };

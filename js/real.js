@@ -181,7 +181,7 @@
     var hand = b.v.h, x = mic && widen(ex, mic, A0, B0, hand, p[i0][4] - 70, p[i1][0] + 70), r = x ? x.r : Grade.keys(list, ex, A0, B0, hand); r.exact = !mic;
     if (x) { hand = x.h; A0 = x.A; B0 = x.B; first = A0 + ex.firstBar; last = B0 + ex.firstBar; whole = !hand && B0 - A0 + 1 >= .85 * ex.bars; if (whole) { A0 = 0; B0 = ex.bars - 1; first = ex.firstBar; last = first + B0; } list = x.l.map(function (n) { return [n[0] / 1000, n[1] / 1000, n[2], n[3]]; }); }
     var t0 = list[0][0], t1 = list[list.length - 1];
-    var o = { k: b.k, o: Math.floor(t0), d: Math.ceil(t1[0] + t1[1] - t0), a: first, b: last, w: whole ? 1 : 0, n: r.score, q: Coach.quality(r, ex, A0, B0), sum: Coach.facts(r, ex, A0, B0, whole) }; if (hand) o.h = hand; if (ex.own) o.name = L(ex.title);
+    var o = { k: b.k, o: Math.floor(t0), d: Math.ceil(t1[0] + t1[1] - t0), a: first, b: last, w: whole ? 1 : 0, n: r.score, v: Grade.V, q: Coach.quality(r, ex, A0, B0), sum: Coach.facts(r, ex, A0, B0, whole) }; if (hand) o.h = hand; if (ex.own) o.name = L(ex.title);
     return Object.defineProperty(o, 'full', { value: { r: r, ex: ex, a: A0, b: B0 }, enumerable: false });
   }
 
@@ -228,8 +228,8 @@
     var D = (Family.profiles[c.who] || {}).data; if (!D) return; var me = c.who === S.who, f = r.full, day = Store.day(), at = c.at + r.o * 1000, foc = D.focus[r.k], cover = foc && foc.a != null && !r.h && f.a <= foc.a && f.b >= foc.b;
     if (me && Store.day(new Date(at)) === day && !Day.has(r.k) && (r.w || cover || !r.h && (r.b - r.a + 1) / f.ex.bars >= .5)) Day.mark(r.k);
     if (r.w) {
-      var g = D.grades[r.k] || { best: 0, n: {}, h: [] }, d0 = Store.day(new Date(at)), top = (g.h || []).filter(function (h) { return Store.day(new Date(h[0])) === d0; }).reduce(function (m, h) { return Math.max(m, h[1]); }, -1);
-      f.up = g.best && r.n > g.best ? r.n - g.best : 0; g.n[S.device] = (g.n[S.device] || 0) + 1; if (r.name) g.name = r.name;
+      var g = Grade.book(D.grades[r.k]), d0 = Store.day(new Date(at)), top = (g.h || []).filter(function (h) { return Store.day(new Date(h[0])) === d0; }).reduce(function (m, h) { return Math.max(m, h[1]); }, -1);
+      f.at = at; f.up = g.best && r.n > g.best ? r.n - g.best : 0; g.n[S.device] = (g.n[S.device] || 0) + 1; if (r.name) g.name = r.name;
       if (r.n > top) { if (c.mic && me) Listen.clip(c.at, r, f); g.best = Math.max(g.best, r.n); g.last = r.n; g.t = at; g.h = (g.h || []).concat([[at, r.n]]).sort(function (x, y) { return x[0] - y[0]; }).slice(-30); var fx = Coach.look(f.r, f.ex, f.a, f.b).fix; if (fx) D.focus[r.k] = Object.assign(fx, { t: Date.now(), f0: f.ex.firstBar }); else if (foc) { foc.ok = true; foc.t = Date.now(); } }
       D.grades[r.k] = g;
     } else if (cover && !foc.ok && r.n >= 80) { foc.ok = true; foc.t = Date.now(); }

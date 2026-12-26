@@ -8,15 +8,14 @@
   var KEY = 'study.reviews', all = {};
   try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { all = {}; }
   // one day, piece by piece: every try is either a recording or a run found in what was played on a connected piano.
-  // The grade is that of the best try of the whole piece; without one, of the newest recording with at least 20 notes.
-  // Other playing of parts of a piece gives no grade.
+  // The grade is that of the best try of the whole piece. Bars or one hand played alone are practice: listed, but without a grade.
   function pieces(p, d) {
     var by = {}, add = function (k, x) { (by[k] = by[k] || []).push(x); };
     Object.keys(p.takes).forEach(function (id) { var m = p.takes[id], s = m.sum; if (m.score == null || Store.day(new Date(m.at)) !== d) return; add(m.key, { m: m, n: m.score, at: m.at, w: !s || !!s.w, a: s && s.a, b: s && s.b, q: s && s.q, take: true }); });
     Object.keys(p.plays || {}).forEach(function (id) { var c = p.plays[id]; if (c.del || Store.day(new Date(c.at)) !== d) return; (c.runs || []).forEach(function (r) { add(r.k, { m: { name: r.name, sum: r.sum }, n: r.n, at: c.at + r.o * 1000, w: !!r.w, a: r.a, b: r.b, q: r.q, h: r.h }); }); });
     return Object.keys(by).map(function (k) {
-      var l = by[k].sort(function (a, b) { return a.at - b.at; }), w = l.filter(function (x) { return x.w; }), t0 = l.filter(function (x) { return x.take && !(x.m.sum && x.m.sum.n < 20); }), top = w.length ? w.reduce(function (a, b) { return b.n >= a.n ? b : a; }) : t0.slice(-1)[0], c = change(l);
-      return { k: k, m: (top || l[l.length - 1]).m, n: top ? top.n : null, first: top ? (w.length ? w : t0)[0].n : null, tries: l.filter(function (x) { return !x.m || !x.m.auto; }).length || 1, whole: w.length, at: l[l.length - 1].at, better: c.better, still: c.still };
+      var l = by[k].sort(function (a, b) { return a.at - b.at; }), w = l.filter(function (x) { return x.w; }), top = w.length ? w.reduce(function (a, b) { return b.n >= a.n ? b : a; }) : null, c = change(l);
+      return { k: k, m: (top || l[l.length - 1]).m, n: top ? top.n : null, first: top ? w[0].n : null, tries: l.filter(function (x) { return !x.m || !x.m.auto; }).length || 1, whole: w.length, at: l[l.length - 1].at, better: c.better, still: c.still };
     }).sort(function (a, b) { return a.at - b.at; });
   }
   // bars that went wrong at first and right at the last try, and bars still wrong; a hand played alone is left out

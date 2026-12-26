@@ -337,17 +337,20 @@
         takeList(box, all.reverse().slice(0, 5), takes, grade);
       });
     }
-    // a recording that was left before its grade was ready is graded when the piece is opened again
     // grades from before a change in js/grade.js: worked out again from the saved keys, on the device that has them
     function renew() {
-      if (o.view) return; Takes.mine().then(function (l) { l.forEach(function (x) {
-        if (x.key !== key || x.score == null || !x.keys || (x.v || 1) >= Grade.V || busy || rec) return;
-        var z = Grade.recording(x.keys, ex, x.a || 0, x.b == null ? ex.bars - 1 : x.b, x.hand, false), m = P.takes[x.rid], g = P.grades[key], was = x.score, r = z.r; x.v = Grade.V; r.exact = true; if (z.few) { delete x.score; x.none = 1; } else x.score = r.score; Takes.put(x).then(takes).catch(function () {});
-        if (m) { m.v = Grade.V; m.t = Date.now(); if (z.few) { delete m.score; delete m.sum; } else { m.score = r.score; m.sum = Coach.facts(r, ex, z.a, z.b, z.a === 0 && z.b === ex.bars - 1 && !x.hand); } }
-        if (g && was !== x.score) { (g.h || []).forEach(function (q) { if (q[0] === x.at && q[1] === was && x.score != null) q[1] = x.score; }); if (g.best === was) g.best = (g.h || []).reduce(function (n, q) { return Math.max(n, q[1]); }, 0) || x.score || was; if (g.last === was && x.score != null) g.last = x.score; }
-        Store.progress(true); Sync.changed(true);
-      }); }).catch(function (e) { console.warn(e); });
+      if (o.view) return; Takes.mine().then(function (l) {
+        var g = P.grades[key], fresh = g && (g.v || 0) < Grade.V ? Grade.book(g) : null, n = 0; l.forEach(function (x) {
+          if (x.key !== key || x.score == null || !x.keys || (x.v || 1) >= Grade.V || busy || rec) return;
+          var z = Grade.recording(x.keys, ex, x.a || 0, x.b == null ? ex.bars - 1 : x.b, x.hand, false), m = P.takes[x.rid], r = z.r, w = z.a === 0 && z.b === ex.bars - 1 && !x.hand; n++; x.v = Grade.V; r.exact = true; r.hand = x.hand; if (z.few) { delete x.score; x.none = 1; } else x.score = r.score; Takes.put(x).then(takes).catch(function () {});
+          if (m) { m.v = Grade.V; m.t = Date.now(); if (z.few) { delete m.score; delete m.sum; } else { m.score = r.score; m.sum = Coach.facts(r, ex, z.a, z.b, w); } }
+          if (fresh && w && !z.few) fresh.h.push([x.at, r.score]);
+        });
+        if (fresh && fresh.h.length) { fresh.h.sort(function (p, q) { return p[0] - q[0]; }); fresh.best = Math.max.apply(null, fresh.h.map(function (q) { return q[1]; })); fresh.last = fresh.h[fresh.h.length - 1][1]; fresh.t = g.t; P.grades[key] = fresh; }
+        if (n) { Store.progress(true); Sync.changed(true); }
+      }).catch(function (e) { console.warn(e); });
     }
+    // a recording that was left before its grade was ready is graded when the piece is opened again
     function catchUp() { if (o.view) return; Takes.mine().then(function (l) { var x = l.filter(function (z) { return z.key === key; }).pop(); if (x && x.score == null && !x.none && x.from != null && Store.day(new Date(x.at)) === Store.day() && host.isConnected && !busy && !rec && P.takes[x.rid]) grade(x); }).catch(function () {}); }
     // the keys of the next eight bars, in the order they are played
     function firstKeys(from) { var l = []; ex.events.forEach(function (e) { var b = Music.barOf(ex, e.start); if (b >= from && b < from + 8) e.notes.forEach(function (n) { if (l.indexOf(n.midi) < 0) l.push(n.midi); }); }); return l; }
@@ -405,12 +408,12 @@
           var r = z.r; a = z.a; b = z.b;
           busy = false; var here = host.isConnected; if (S.who !== take.who && !take.view) return; if (!take.view) { take.a = a; take.b = b; }
           if (r.heard < 2 || z.few) { take.none = 1; if (take.id && !take.view) Takes.put(take).catch(function () {}); if (here) result.innerHTML = '<div class="grade"><p>' + t(z.few ? 'tooFew' : take.keys ? 'miEmpty' : 'heardNone') + '</p></div>'; if (here) result.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
-          var whole = a === 0 && b === ex.bars - 1 && !take.hand; r.hand = take.hand;
+          var whole = a === 0 && b === ex.bars - 1 && !take.hand; r.hand = take.hand; r.at = take.at;
           var fresh = take.score == null && !take.view; if (fresh) {
             take.score = r.score; take.v = Grade.V; r.exact = !!take.keys; var mt = P.takes[take.rid]; if (mt) { mt.score = r.score; mt.a = a; mt.b = b; mt.sum = Coach.facts(r, ex, a, b, whole); mt.v = Grade.V; mt.t = Date.now(); Store.progress(true); Sync.changed(true); } if (take.id) Takes.put(take).then(takes).catch(function () {});
-            if (whole) { var g = P.grades[key] || { best: 0, n: {}, h: [] }; r.up = g.best && r.score > g.best ? r.score - g.best : 0; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; if (ex.own) g.name = L(ex.title); g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
+            if (whole) { var g = Grade.book(P.grades[key]); r.up = g.best && r.score > g.best ? r.score - g.best : 0; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; if (ex.own) g.name = L(ex.title); g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
           }
-          if (!here) return; r.exact = !!take.keys; mark(r.state); show(r, a, b, whole, fresh); review(r, take); if (hear1) listen();
+          if (!here) return; r.exact = !!take.keys; mark(r.state); lastT = take.view ? null : take; show(r, a, b, whole, fresh); review(r, take, a, b); if (hear1) listen();
         }).catch(function (e) { console.warn(e); busy = false; if (host.isConnected) result.innerHTML = '<div class="grade"><p>' + t(navigator.onLine ? 'gradeErr' : 'gradeOff') + '</p></div>'; });
     }
     // ---- the sheet follows the learner: after each key, the place in the music that explains the latest keys best. Wrong notes, pauses,
@@ -446,10 +449,10 @@
         [Math.max((edge[k0] || 0) - dy, y - h - 3), low[0] + 3, low[low.length - 1] + 3, y - 2 * h - 5, low[low.length - 1] + h + 5].forEach(function (z, n) { if (z + dy < 0) return; var c = full.reduce(function (s, q) { return s + (q.own ? 6 : 1) * Math.max(0, Math.min(x + w, q.right) - Math.max(x, q.left)) * Math.max(0, Math.min(z + h, q.bottom) - Math.max(z, q.top)); }, n * 4); if (z + h + dy > (edge[k0 + 1] || 1e9)) c += 200; if (c < least) { least = c; top = z; } });
         d.style.top = top + dy + 'px'; full.push({ left: x - 2, right: x + w + 2, top: top - 1, bottom: top + h + 1, own: true }); });
     }
-    function review(r, take) {
-      if (!r.play) return; seenR = { r: r, take: take, sure: r.exact || r.right >= .7 * r.total }; var off = r.play.filter(function (n) { return n.st === 'late' || n.st === 'early'; }).length, can = take ? take.blob : r.exact;
+    function review(r, take, a, b) {
+      if (!r.play) return; var part = a == null || !a && b === ex.bars - 1 && !r.hand ? '' : Coach.part({ a: ex.firstBar + a, b: ex.firstBar + b, h: r.hand, f: !a && b === ex.bars - 1 }); seenR = { r: r, take: take, sure: r.exact || r.right >= .7 * r.total }; var off = r.play.filter(function (n) { return n.st === 'late' || n.st === 'early'; }).length, can = take ? take.blob : r.exact;
       function n1(c, n, k) { return '<span class="rvc ' + c + '"><b>' + n + '</b> ' + t(k) + '</span>'; }
-      bar1.innerHTML = (can ? '<button class="btn primary" data-lb>' + Ic('play') + '<span>' + t('rvPlay') + '</span></button>' : '') + '<b class="rvs">' + r.score + '<small>/100</small></b><span class="rvk">' + n1('ok', r.right - off, 'rvOk') + n1('bad', r.extra, 'rvBad') + n1('gone', r.total - r.right, 'rvGone') + n1('off', off, 'rvOff') + '</span><span class="ped" hidden>' + t('rvPed') + '</span>' + (o.big ? '<button class="btn" data-md>' + t('rvMore') + '</button>' : '');
+      bar1.innerHTML = (can ? '<button class="btn primary" data-lb>' + Ic('play') + '<span>' + t('rvPlay') + '</span></button>' : '') + '<b class="rvs">' + r.score + '<small>/100</small></b>' + (part ? '<span class="rvw">' + part + '</span>' : '') + '<span class="rvk">' + n1('ok', r.right - off, 'rvOk') + n1('bad', r.extra, 'rvBad') + n1('gone', r.total - r.right, 'rvGone') + n1('off', off, 'rvOff') + '</span><span class="ped" hidden>' + t('rvPed') + '</span>' + (o.big ? '<button class="btn" data-md>' + t('rvMore') + '</button>' : '');
       bar1.hidden = false; host.classList.add('rev'); if (can) bar1.querySelector('[data-lb]').onclick = listen; if (o.big) bar1.querySelector('[data-md]').onclick = function () { result.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
       if (inst.view === 'keyboard') { r.play.forEach(function (n) { if (n.st) range = [Math.min(range[0], n.midi), Math.max(range[1], n.midi)]; }); showInst([]); } wrongs(); if (!o.big || !take) return; scrollTo({ top: 0, behavior: 'smooth' });
       // back to the line where the playing began
@@ -479,7 +482,8 @@
       ['loop', 'click', 'trainer'].forEach(function (k) { $('[data-o=' + k + ']').checked = opts[k]; }); loopUi(); if ($('[data-b=from]')) { $('[data-b=from]').value = a; $('[data-b=to]').value = b; } if ($('[data-snd]')) $('[data-snd]').value = opts.sound; speed(); range_();
     }
     function act(d) {
-      if (rec || busy) return; var f = fix, w = ex.bars - 1; sheet.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (rec || busy) return; if (d === 'only') return only(); if (/^bar/.test(d)) { fix = Coach.fixFor(lastR, ex, +d.slice(3)); keep(fix); var dr = result.querySelector('.drill'), nd = document.createElement('div'); nd.innerHTML = Coach.drill(ex, inst, fix); nd = nd.firstChild; if (dr) dr.replaceWith(nd); else result.querySelector('.grade .more').before(nd); wire(nd); return nd.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      var f = fix, w = ex.bars - 1; sheet.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       if (d === 'hear') set(f.a, f.b, f.speed, { sound: 'all' }); else if (d === 'clap') set(f.a, f.b, f.speed, { sound: 'none', click: true, loop: true }); else if (d === 'R' || d === 'L') set(f.a, f.b, f.speed, { sound: 'all', hand: d, loop: true });
       else if (d === 'loop') set(f.a, f.b, f.speed, { sound: 'all', loop: true, click: true }); else if (d === 'rec') { set(f.a, f.b, f.speed); mark(null); return recB.onclick(); }
       else if (d === 'whole') { set(0, w, f ? Math.max(.6, f.speed) : 1); mark(null); return recB.onclick(); }
@@ -489,27 +493,52 @@
     function wire(el) { el.querySelectorAll('[data-do]').forEach(function (x) { x.onclick = function () { act(x.dataset.do); }; }); }
     function showFix(head) { result.innerHTML = '<div class="grade">' + head + Coach.drill(ex, inst, fix) + '</div>'; wire(result); }
     function keep(f) { f.t = Date.now(); f.f0 = ex.firstBar; P.focus[key] = f; Store.progress(); }
+    function bars2(a, b) { return a === b ? t('gBar', { n: ex.firstBar + a }) : t('gBars', { a: ex.firstBar + a, b: ex.firstBar + b, c: b - a + 1, d: ex.bars }); }
+    function partText(r, a, b) { return (r.hand ? t(r.hand === 'L' ? 'hdL' : 'hdR') : '') + (a || b < ex.bars - 1 ? (r.hand ? ', ' : '') + bars2(a, b) : ''); }
+    // earlier tries of the same thing: of the whole piece, or of just these bars with the same hands
+    function since(r, a, b, whole) {
+      var l = whole ? ((P.grades[key] || {}).v === Grade.V && P.grades[key].h || []) : Object.keys(P.takes).map(function (id) { return P.takes[id]; }).filter(function (m) { return m.key === key && m.v === Grade.V && m.score != null && m.sum && !m.sum.w && (m.sum.h || '') === (r.hand || '') && m.sum.a === a + ex.firstBar && m.sum.b === b + ex.firstBar; }).map(function (m) { return [m.at, m.score]; });
+      l = l.filter(function (x) { return r.at && x[0] < r.at; }).sort(function (x, y) { return x[0] - y[0]; }); if (!l.length) return whole && r.at ? '<div class="small muted">' + t('gFirst') + '</div>' : '';
+      var last = l[l.length - 1][1], top = Math.max.apply(null, l.map(function (x) { return x[1]; })), d = function (n) { return '<b class="' + (n > 0 ? 'ok-ink' : 'muted') + '">' + (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n) + '</b>'; };
+      return '<div class="gsince">' + (r.score > top ? '<b class="ok-ink">🎉 ' + t('gmBest', { n: r.score - top }) + '</b> ' : '') + '<span>' + t('gLast', { n: last }) + ' ' + d(r.score - last) + '</span><span>' + t('gTop', { n: top }) + '</span></div>';
+    }
+    // a sentence for what a number alone would hide: slow practice, one hand left out
+    function remark(r, whole) {
+      var h = ''; if (r.one) h += '<div class="gnote"><p class="nomt">' + t(r.one === 'L' ? 'gNoL' : 'gNoR') + '</p>' + (lastT ? '<button class="btn sm" data-do="only">' + t(r.one === 'L' ? 'gOnlyR' : 'gOnlyL') + '</button>' : '') + '</div>';
+      if (whole && r.cost && r.cost.tempo >= 1 && r.pace < 1) h += '<p class="gnote">' + t('gSlow', { p: Math.round(r.pace * 100), n: r.own }) + '</p>'; else if (whole && r.cost && r.cost.tempo >= 1) h += '<p class="gnote">' + t('gFast', { n: ex.bpm }) + '</p>'; return h;
+    }
+    // where the points went, and the bars that would bring most of them back, each with its own exercise
+    function spent(r) { var c = r.cost || {}, l = ['notes', 'rhythm', 'stops', 'drift', 'tempo', 'hand'].filter(function (k) { return c[k] >= .5; }).map(function (k) { return '<span>' + t('gl_' + k) + ' <b>−' + Math.round(c[k]) + '</b></span>'; }); return l.length ? '<div class="glost"><b>' + t('gLost') + '</b>' + l.join('') + '</div>' : ''; }
+    function worth(r) {
+      var l = r.one || r.right < .35 * r.total ? [] : (r.gain || []).filter(function (x) { return x.up >= 2; }).slice(0, 2); lastR = r; return spent(r) + (l.length ? '<div class="gworth"><b>' + t('gWorth') + '</b><div class="row nomt">' + l.map(function (x) { return '<button class="btn sm" data-do="bar' + (x.n - ex.firstBar) + '">' + t('gWorthB', { n: x.n, p: x.up }) + '</button>'; }).join('') + '</div></div>' : '');
+    }
+    var lastR = null, lastT = null;
+    // one hand was practiced and that was the plan: grade the same recording for that hand, and take the low grade of the whole piece back
+    function only() {
+      var x = lastT, g = P.grades[key]; if (!x || !lastR || !lastR.one) return; if (g && g.h) { g.h = g.h.filter(function (q) { return q[0] !== x.at; }); g.best = g.h.reduce(function (n, q) { return Math.max(n, q[1]); }, 0); if (g.h.length) g.last = g.h[g.h.length - 1][1]; else delete P.grades[key]; }
+      x.hand = lastR.one === 'L' ? 'R' : 'L'; delete x.score; grade(x);
+    }
     function show(r, a, b, whole, fresh, auto) {
       var stars = r.score >= 90 ? 3 : r.score >= 75 ? 2 : r.score >= 60 ? 1 : 0, g = P.grades[key], c = Coach.look(r, ex, a, b), tried = !whole && fix && fix.a === a && fix.b === b, say2 = '', btn = '';
       function b1(d, x, p) { return '<button class="btn' + (p === false ? '' : ' primary') + '" data-do="' + d + '">' + x + '</button>'; }
       if (tried) { var v = fresh ? Coach.verdict(r, fix) : r.score >= 80 ? 'dOk' : 'dAgain'; say2 = t(v, { n: Coach.barName(ex, a, b), p: Math.round(fix.speed * 100) }); if (fresh) keep(fix); btn = v === 'dAgain' ? '' : b1('whole', '● ' + t('dWhole')); }
       else {
-        if (whole || c.fix) fix = c.fix ? c.fix : null;
+        if (whole || c.fix) fix = c.fix ? c.fix : null; if (c.next === 'keys') fix = { a: a, b: Math.min(a + 1, b), kind: 'notes', speed: .6 };
         if (whole && fresh && !c.unsure) { if (c.fix) keep(c.fix); else if (P.focus[key]) { P.focus[key].ok = true; keep(P.focus[key]); } }
-        say2 = t('n_' + c.next); fast = r.bpm / ex.bpm + .1; btn = c.next === 'slow' ? b1('slow', '▶ ' + t('nbSlow'), !c.fix) : c.next === 'click' ? b1('click', '▶ ' + t('nbClick')) : c.next === 'faster' ? b1('faster', '▶ ' + t('nbFast')) : c.next === 'on' ? '' : c.next === 'fix' ? '' : b1('whole', '● ' + t('dWhole'));
+        say2 = t('n_' + c.next); fast = r.bpm / ex.bpm + .1; btn = c.next === 'slow' ? b1('slow', '▶ ' + t('nbSlow'), !c.fix) : c.next === 'click' ? b1('click', '▶ ' + t('nbClick')) : c.next === 'faster' ? b1('faster', '▶ ' + t('nbFast')) : c.next === 'on' ? '' : c.next === 'fix' || c.next === 'keys' ? '' : b1('whole', '● ' + t('dWhole'));
       }
       var drill = fix && (!tried || say2 && !fix.ok && fix.tries < 3);
-      result.innerHTML = '<div class="grade">' + (auto ? '<p class="small muted">' + (r.exact ? Ic('piano') + ' ' + t('rlAuto') : Ic('mic') + ' ' + t('lsAuto')) + '</p>' : '') + '<div class="gtop"><div class="gnum"><b>' + r.score + '</b><small>/100</small></div><div><div class="stars" aria-hidden="true">' + [1, 2, 3].map(function (n) { return '<i' + (n <= stars ? ' class="on"' : '') + '>★</i>'; }).join('') + '</div><b>' + t('g' + stars) + '</b>' + (whole && g ? '<div class="small muted">' + (r.up ? '<b class="ok-ink">🎉 ' + t('gmBest', { n: r.up }) + '</b> ' : '') + t('best', { n: g.best }) + '</div>' : !whole ? '<div class="small muted">' + (r.hand ? t(r.hand === 'L' ? 'hdL' : 'hdR') + '. ' : '') + t('partOnly', { a: ex.firstBar + a, b: ex.firstBar + b }) + '</div>' : '') + '</div></div>' +
+      result.innerHTML = '<div class="grade">' + (auto ? '<p class="small muted">' + (r.exact ? Ic('piano') + ' ' + t('rlAuto') : Ic('mic') + ' ' + t('lsAuto')) + '</p>' : '') + '<div class="gtop"><div class="gnum"><b>' + r.score + '</b><small>/100</small></div><div>' + (whole ? '<div class="stars" aria-hidden="true">' + [1, 2, 3].map(function (n) { return '<i' + (n <= stars ? ' class="on"' : '') + '>★</i>'; }).join('') + '</div><b>' + t(r.score < 25 ? 'g00' : 'g' + stars) + '</b>' : '<b class="gpart">' + partText(r, a, b) + '</b><div class="small">' + t('gPartN') + '</div>') + since(r, a, b, whole) + '</div></div>' + remark(r, whole) + worth(r) +
         (c.good.length ? '<p class="cgood"><b>' + t('cGood') + '</b> ' + c.good.join(' ') + '</p>' : '') + (c.probs.length ? '<div class="cfix"><b>' + t('cFix') + '</b><ul>' + c.probs.map(function (x) { return '<li>' + (x.n ? '<b>' + t('cBar1', { n: x.n }) + ':</b> ' : '') + x.html + '</li>'; }).join('') + '</ul></div>' : '') +
         '<p class="cnext"><b>' + t('cNext') + '</b> ' + say2 + '</p>' + (btn ? '<div class="row nomt">' + btn + '</div>' : '') + (drill ? Coach.drill(ex, inst, fix) + (whole ? '<p class="small">' + t('dThen') + ' <button class="btn sm" data-do="whole">● ' + t('dWhole') + '</button></p>' : '') : '') +
-        '<details class="more"><summary>' + t('gMore') + '</summary><div class="gbits"><span>' + t('gNotes') + ' <b>' + r.right + '/' + r.total + '</b></span><span>' + t('gTime') + ' <b>' + r.timing + '%</b></span>' + (r.bpm ? '<span>' + t('gTempo') + ' <b>' + r.bpm + '</b> <small class="muted">(' + t('gTarget', { n: ex.bpm }) + ')</small></span>' : '') + (r.extra ? '<span>' + t('gExtra') + ' <b>' + r.extra + '</b></span>' : '') + '</div></details>' +
+        '<details class="more"><summary>' + t('gMore') + '</summary><div class="gbits"><span>' + t('gNotes') + ' <b>' + r.right + '/' + r.total + '</b></span><span>' + t('gTime') + ' <b>' + r.timing + '%</b></span>' + (r.bpm ? '<span>' + t('gTempo') + ' <b>' + r.bpm + '</b> <small class="muted">(' + t('gTarget', { n: ex.bpm }) + ')</small></span>' : '') + (r.extra ? '<span>' + t('gExtra') + ' <b>' + r.extra + '</b></span>' : '') + '</div>' + (r.exact && r.loud > 8 ? '<p class="small">' + t('gLoud') + '</p>' : '') + '</details>' +
         '<p class="legend small"><span class="l-ok">' + t('lOk') + '</span><span class="l-miss">' + t('lMiss') + '</span><span class="l-late">' + t('lLate') + '</span></p><div class="row">' + (P.set.ask === false ? '' : '<button class="btn askb">' + t('ask') + '</button>') + '<button class="btn ghost clr">' + t('clear') + '</button></div><p class="small muted">' + t(r.exact ? 'miGrade' : 'gradeNote') + '</p></div>';
       wire(result); result.querySelector('.clr').onclick = function () { mark(null); result.innerHTML = ''; };
       if (P.set.ask !== false) result.querySelector('.askb').onclick = function () { askAI(question(ex, inst, r, a, b)); };
       if (!auto && !(r.exact && o.big)) result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
     // this piece was played on a connected piano without the record button: its grade appears after a short pause
-    function heard(e) { var x = e.detail, f = x.full; if (x.k !== key || x.h && !hands || o.view || rec || busy || wait || !host.isConnected) return; if (player.playing) { late = e; return; } f.r.hand = x.h; var had = fix; if (!x.w) fix = had && had.a === f.a && had.b === f.b ? had : null; f.r.up = f.up || 0; mark(f.r.state); show(f.r, f.a, f.b, !!x.w, false, true); review(f.r, null); if (locked) lock(false); }
+    function heard(e) { var x = e.detail, f = x.full; if (x.k !== key || x.h && !hands || o.view || rec || busy || wait || !host.isConnected) return; if (player.playing) { late = e; return; } f.r.hand = x.h; f.r.at = f.at; var had = fix; lastT = null; if (!x.w) fix = had && had.a === f.a && had.b === f.b ? had : null; f.r.up = f.up || 0; mark(f.r.state); show(f.r, f.a, f.b, !!x.w, false, true); review(f.r, null, f.a, f.b); if (locked) lock(false); }
     if (inst.view === 'keyboard') { Real.meet(key, ex, host); addEventListener('realrun', heard); }
     // show the keys of a connected piano on the drawn keyboard
     var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { press(e.midi, e.on); }) : function () {};
@@ -577,7 +606,7 @@
   };
 
   window.takeList = function (box, list, again, grade) {
-    box.innerHTML = list.length ? '<h4>' + t('recs') + '</h4>' + list.map(function (x) { return '<div class="take" data-id="' + x.id + '"><span class="small">' + esc(L(x.title)) + ' · ' + new Date(x.at).toLocaleString(S.lang === 'vi' ? 'vi' : 'en', { dateStyle: 'medium', timeStyle: 'short' }) + (Sync.on() && (P.takes[x.rid] || {}).up ? ' · ' + t('sent') : '') + (x.score != null ? ' · <b>' + x.score + '/100</b>' : '') + '</span>' + (grade && x.keys ? '<button class="btn sm lb">▶ ' + t('rvPlay') + '</button>' : '<div class="au"></div>') + '<span>' + (/\/free-/.test(x.key) ? '' : grade ? '<button class="btn sm gr">' + t(x.score != null ? 'seeGrade' : 'getGrade') + '</button>' : '<a class="btn sm" href="#/' + x.key.replace('/', '/play/') + '">' + t('open') + '</a>') + '<button class="btn sm ghost dl">' + t('del') + '</button></span></div>'; }).join('') + '<p class="muted small">' + t(Sync.on() ? 'recShared' : 'recNote') + '</p>' : '';
+    box.innerHTML = list.length ? '<h4>' + t('recs') + '</h4>' + list.map(function (x) { return '<div class="take" data-id="' + x.id + '"><span class="small">' + esc(L(x.title)) + ' · ' + new Date(x.at).toLocaleString(S.lang === 'vi' ? 'vi' : 'en', { dateStyle: 'medium', timeStyle: 'short' }) + (Sync.on() && (P.takes[x.rid] || {}).up ? ' · ' + t('sent') : '') + (x.score != null ? ' · <b>' + x.score + '/100</b>' + (Coach.part((P.takes[x.rid] || {}).sum) ? ' (' + Coach.part(P.takes[x.rid].sum) + ')' : '') : '') + '</span>' + (grade && x.keys ? '<button class="btn sm lb">▶ ' + t('rvPlay') + '</button>' : '<div class="au"></div>') + '<span>' + (/\/free-/.test(x.key) ? '' : grade ? '<button class="btn sm gr">' + t(x.score != null ? 'seeGrade' : 'getGrade') + '</button>' : '<a class="btn sm" href="#/' + x.key.replace('/', '/play/') + '">' + t('open') + '</a>') + '<button class="btn sm ghost dl">' + t('del') + '</button></span></div>'; }).join('') + '<p class="muted small">' + t(Sync.on() ? 'recShared' : 'recNote') + '</p>' : '';
     list.forEach(function (x) {
       var d = box.querySelector('[data-id="' + x.id + '"]'), b = d.querySelector('.dl'), lb = d.querySelector('.lb'); if (lb) { lb.onclick = function () { grade(x, true); }; d.querySelector('.gr').onclick = function () { grade(x); }; b.onclick = del; return; } if (d.querySelector('.gr')) d.querySelector('.gr').onclick = function () { grade(x); }; soundBar(d.querySelector('.au'), x.blob, x);
       b.onclick = del; function del() { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = t('delSure'); return; } Takes.unshare(x.rid); Takes.del(x.id).then(again); }

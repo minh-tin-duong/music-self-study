@@ -26,8 +26,8 @@
   }
 
   // the bars to repair: the weakest one, with a neighbour if it is weak too, or if there are too few notes to judge
-  function range(r, ex, a, b, kind) {
-    var w = r.weak.map(function (n) { return n - ex.firstBar; }), x = r.worst - ex.firstBar, y = x;
+  function range(r, ex, a, b, kind, bar) {
+    var w = r.weak.map(function (n) { return n - ex.firstBar; }), x = bar, y = x;
     if (kind === 'stop' && x > a) x--; else if (w.indexOf(x + 1) >= 0) y++; else if (w.indexOf(x - 1) >= 0) x--;
     function n() { return evs(ex, x, y).length; } if (n() < 4 && y < b) y++; if (n() < 4 && x > a) x--;
     return [x, y];
@@ -35,11 +35,13 @@
   function listBars(l) { var g = [], i; for (i = 0; i < l.length; i++) { var z = g[g.length - 1]; if (z && z[1] === l[i] - 1) z[1] = l[i]; else g.push([l[i], l[i]]); } return join(g.slice(0, 4).map(function (x) { return x[0] === x[1] ? x[0] + '' : x[0] + '–' + x[1]; })); }
 
   window.Coach = {
+    // what a saved grade is for when it isn't the whole piece: one hand, some bars
+    part: function (s) { return !s || s.w || s.a == null ? '' : s.h && s.f ? t(s.h === 'L' ? 'hdL' : 'hdR') : (s.h ? t(s.h === 'L' ? 'hdL' : 'hdR') + ', ' : '') + t(s.a === s.b ? 'gShort1' : 'gShort', { a: s.a, b: s.b }); },
     // the grade in a few numbers, kept with the recording so that a day can be summed up later:
     // bars: [bar, right, notes, [not heard], [[heard, written]], "stop", "late" or "early"], the weakest six
     facts: function (r, ex, a, b, whole) {
       var l = Object.keys(r.bars).map(Number).filter(function (n) { return r.bars[n].ok < r.bars[n].n; }).sort(function (x, y) { return r.bars[x].ok / r.bars[x].n - r.bars[y].ok / r.bars[y].n || x - y; }).slice(0, 6);
-      return { ok: r.right, n: r.total, tm: r.timing, bpm: r.bpm, tg: ex.bpm, a: ex.firstBar + a, b: ex.firstBar + b, w: whole ? 1 : 0, x: r.exact ? 1 : 0, q: Coach.quality(r, ex, a, b), dr: r.drift || 0, bars: l.map(function (n) {
+      return { ok: r.right, n: r.total, tm: r.timing, bpm: r.bpm, tg: ex.bpm, a: ex.firstBar + a, b: ex.firstBar + b, w: whole ? 1 : 0, h: r.hand || undefined, f: !a && b === ex.bars - 1 ? 1 : undefined, x: r.exact ? 1 : 0, q: Coach.quality(r, ex, a, b), dr: r.drift || 0, bars: l.map(function (n) {
         var miss = [], swap = [], gap = ''; evs(ex, n - ex.firstBar, n - ex.firstBar).forEach(function (x) { (r.lost[x.i] || []).forEach(function (m) { var w = x.e.notes.filter(function (z) { return z.midi === m.midi; })[0]; if (!w) return; if (m.as != null) swap.push([Music.nameOf(m.as), sp(w)]); else miss.push(sp(w)); }); var g = r.gap[x.i]; if (g != null && gap !== 'stop') gap = g > .7 ? 'stop' : g > 0 ? 'late' : 'early'; });
         return [n, r.bars[n].ok, r.bars[n].n, uniq(miss).slice(0, 4), swap.slice(0, 2), gap];
       }) };
@@ -51,6 +53,7 @@
     look: function (r, ex, a, b) {
       var acc = r.right / r.total, probs = [], fix = null, clean = [], good = [], lastE = evs(ex, a, b).pop(), next;
       if (acc < .35) return { unsure: true, good: [], probs: [], next: r.exact ? 'keys' : 'unsure' };
+      if (r.one) return { good: r.timing >= 88 ? [t('cSteady')] : [], probs: [], fix: null, next: 'one' };
       for (var k = a; k <= b; k++) if (r.bars[k + ex.firstBar] && r.bars[k + ex.firstBar].ok >= r.bars[k + ex.firstBar].n) clean.push(k + ex.firstBar);
       if (r.right === r.total) good.push(t('cAll')); else if (clean.length) good.push(t(clean.length > 1 ? 'cCleanN' : 'cClean1', { n: listBars(clean) }));
       if (r.timing >= 88 && r.total > 3) good.push(t('cSteady')); if (!good.length) good.push(t(lastE && r.state[lastE.i] !== 'miss' ? 'cEnd' : 'cTried'));
@@ -58,13 +61,15 @@
       var bad = Object.keys(r.bars).map(Number).filter(function (n) { return r.bars[n].ok < r.bars[n].n; }).sort(function (x, y) { return r.bars[x].ok / r.bars[x].n - r.bars[y].ok / r.bars[y].n || x - y; }).slice(0, 4).sort(function (x, y) { return x - y; });
       if (r.drift) probs.push({ html: t(r.drift > 0 ? 'cRush' : 'cDrag') });
       bad.forEach(function (n) { var x = barText(r, ex, n - ex.firstBar); if (x.html && !(r.drift && x.kind === 'time')) probs.push({ n: n, html: x.html }); });
-      if (r.weak.length) {
-        var worst = barText(r, ex, r.worst - ex.firstBar);
-        var g = range(r, ex, a, b, worst.kind), own = r.bpm ? Math.min(1, r.bpm / ex.bpm) : .8;
-        fix = { a: g[0], b: g[1], kind: worst.kind, speed: Math.max(.4, Math.min(.8, Math.round(own * 15) / 20)) };
-      }
-      next = r.score < 60 ? 'slow' : fix ? 'fix' : r.timing < 75 ? 'click' : r.score >= 88 && r.bpm && r.bpm < ex.bpm * .88 ? 'faster' : r.score >= 80 ? 'on' : 'again';
+      // the exercise is for the bar that would raise the grade most
+      var first = r.gain && r.gain[0] && (r.gain[0].up >= 2 || r.weak.length) ? r.gain[0].n : r.weak.length ? r.worst : null;
+      if (first != null) fix = Coach.fixFor(r, ex, first - ex.firstBar, a, b);
+      next = (r.own || r.score) < 60 ? 'slow' : fix ? 'fix' : r.timing < 75 ? 'click' : (r.own || r.score) >= 88 && r.bpm && r.bpm < ex.bpm * .88 ? 'faster' : r.score >= 88 ? 'on' : 'again';
       return { good: good, probs: probs, fix: fix, next: next };
+    },
+    fixFor: function (r, ex, bar, a, b) {
+      var k = barText(r, ex, bar).kind, g = range(r, ex, a || 0, b == null ? ex.bars - 1 : b, k, bar), own = r.bpm ? Math.min(1, r.bpm / ex.bpm) : .8;
+      return { a: g[0], b: g[1], kind: k, speed: Math.max(.4, Math.min(.8, Math.round(own * 15) / 20)) };
     },
     // the short exercise, as numbered steps with a button each
     drill: function (ex, inst, f) {
