@@ -120,7 +120,7 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 .nonet { display:none; margin:0; padding:6px 16px; background:var(--soft); text-align:center; font-size:14px; } .offline .nonet { display:block; }
 /* microphone panel */
 [hidden] { display:none !important; } .micbox { text-align:left; } .micsel { display:block; } .micsel select { width:100%; margin-top:4px; } .level { height:18px; border-radius:9px; background:var(--soft); overflow:hidden; border:1px solid var(--line); } .level i { display:block; height:100%; width:0; background:var(--good); } .level i.hot { background:var(--bad); }
-.key.dn > :first-child { fill:var(--good) !important; } .has-midi .ctl [data-mic] { display:none; }
+.key.dn > :first-child { fill:#1d7a3a !important; } .has-midi .ctl [data-mic] { display:none; }
 .newver { position:fixed; left:50%; bottom:calc(76px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:20; font:inherit; font-weight:700; padding:12px 20px; border:0; border-radius:24px; background:var(--accent); color:#fff; box-shadow:0 4px 16px #0005; cursor:pointer; }
 /* stars, levels, boss; competitions */
 .game .meter { display:block; margin-top:6px; } .lvn { font-size:40px; line-height:1; color:var(--accent); min-width:44px; text-align:center; } .lvup { border-color:var(--good); } .evme { background:var(--soft); border-radius:10px; padding:4px 14px 14px; margin:10px 0; } .evme textarea, .evme input[type=text] { width:100%; }
@@ -305,3 +305,6 @@ summary { list-style:none; cursor:pointer; } summary::-webkit-details-marker { d
 .px-h .btn { white-space:nowrap; }
 @media (max-width:640px) { .dt.long b { font-size:13px; -webkit-line-clamp:3; } }
 @media (max-height:500px) { .veil { padding:8px; } .dlg { padding:14px 20px; } .dlg h2 { margin:0 0 8px; } .dlg textarea { height:52px; margin-bottom:6px; } .dlg:has(textarea) { max-width:640px; } .wrap > .back { margin-top:-4px; } .wrap > .back + h1 { line-height:28px; } }
+/* the drawn keyboard: color from the first shape of a key, light and shade from the others */
+.kbed { fill:#363c46; } .kbd .kw, .kbd.full .kw, .kbd.slim .kw { stroke:none; } .kb { fill:#1b1e24; } .kf, .ks, .kl, .kp, .ksh, .ktop { pointer-events:none; } .kl { fill:#1b2330; fill-opacity:.17; } .kp { fill:#0c1118; fill-opacity:.2; visibility:hidden; } .ksh { fill:#0c1118; fill-opacity:.3; } .kfelt { fill:#6d2530; }
+.kw.on ~ .kp, .key.dn > .kp, .key[data-p] > .kp { visibility:visible; } .kw.on ~ .kl, .key.dn > .kl, .key[data-p] > .kl { visibility:hidden; } .key[data-p=gone] > .kp { visibility:hidden; } .kb.on ~ .kf, .key.dn > .kb ~ .kf, .key[data-p] > .kb ~ .kf { transform:translateY(3px); } .key[data-p=gone] > .kf { visibility:hidden; }

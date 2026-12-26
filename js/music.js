@@ -250,6 +250,8 @@
     if (width / 52 >= 12.5) return keyboard([], [21, 108], width, height);
     return keyboard([], [21, 108], width, 0) + keyboard([], range, width, height);
   }
+  // the black keys of a piano do not stand in the middle between two white ones: how far each leans, in 24ths of a white key
+  var LEAN = { 1: -1.9, 3: 1.9, 6: -2.2, 8: 0, 10: 2.2 }, boards = 0;
   function keyboard(dots, range, width, height) {
     var lo = Math.min(range[0], range[1] - 12), hi = Math.max(range[1], range[0] + 12), m, x = 0, w = '', b = '', cs = '';
     while (BLACK[lo % 12]) lo--; while (BLACK[hi % 12]) hi++;
@@ -258,15 +260,26 @@
     if (width) { while (lo > 21 && lo % 12 !== 0 && lo % 12 !== 5) lo--; while (hi < 108 && hi % 12 !== 4 && hi % 12 !== 11) hi++; }
     function whites() { var n = 0; for (var k = lo; k <= hi; k++) if (!BLACK[k % 12]) n++; return n; }
     var n = whites(), slim = width && !height, kw = slim ? width / n : width ? Math.min(height / 5.4, width / n) : 24, px = width ? kw / 24 : 1, T = slim ? Math.min(118, 52 / px) : width ? Math.max(Math.min(84, height), Math.min(height, kw * 6.6)) / px : 106, KH = T * (width ? .6 : .625), f = width ? Math.max(9, Math.min(16, 24 * px * .5)) / px : 8;
-    var by = {}; dots.forEach(function (d) { by[d.midi] = d; });
+    // drawn like a real keyboard seen from above: light keys with a front edge in a dark bed, dark keys with a raised face and a shadow, a strip of
+    // felt behind them. The first shape of each key carries its color alone; light and shade lie over it, so they suit every color. u: one pixel
+    var by = {}, u = width ? 1 / px : .58, id = 'kb' + (++boards), gap = slim ? .7 * u : 1.05 * u, lip = slim ? 1.4 * u : 3.4 * u, r3 = Math.min(3.2, slim ? 1.2 * u : 3 * u), sh = ''; dots.forEach(function (d) { by[d.midi] = d; });
+    function v(n) { return +n.toFixed(2); }
+    // a shape that hangs down from behind the felt, with round lower corners
+    function tongue(x, w, y, h, r) { return 'M' + v(x) + ' ' + v(y) + 'h' + v(w) + 'v' + v(h - r) + 'a' + v(r) + ' ' + v(r) + ' 0 0 1 ' + v(-r) + ' ' + v(r) + 'h' + v(2 * r - w) + 'a' + v(r) + ' ' + v(r) + ' 0 0 1 ' + v(-r) + ' ' + v(-r) + 'z'; }
     for (m = lo; m <= hi; m++) {
-      var d = by[m], blk = BLACK[m % 12], cx = blk ? x - 7.5 : x, wd = blk ? 15 : 24, cl = (blk ? 'kb' : 'kw') + (d ? ' on ' + (d.cls || '') : ''), ht = blk ? KH : T, name = 'C D EF G A B'[m % 12];
-      var r = '<g class="key" data-m="' + m + '"><rect class="' + cl + '" x="' + cx + '" y="1" width="' + wd + '" height="' + ht + '" rx="2"/>', low = T - f * .55, cy = slim ? 0 : blk || !width ? ht - 14 : low - f * 1.1 - 10; r = r.replace('<g ', '<g data-c="' + cy.toFixed(1) + '" ');
-      if (d && d.label) r += '<g class="kd ' + (d.cls || '') + '"><circle cx="' + (cx + wd / 2) + '" cy="' + cy + '" r="8.5"/>' + text(cx + wd / 2, cy + 4.5, d.label, '') + '</g>';
-      if (slim) { if (name === 'C') cs += '<text class="kc c" x="' + (m === 108 ? cx + 23 : cx + 12) + '" y="' + (T - 5) + '" style="stroke-width:' + (2.6 / px).toFixed(1) + 'px;font-size:' + (9 / px).toFixed(1) + 'px' + (m === 108 ? ';text-anchor:end' : '') + '">C' + (m / 12 - 1) + '</text>'; } else if (width ? !blk && (24 * px > 13 || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + (cx + wd / 2) + '" y="' + low + '" style="font-size:' + f.toFixed(1) + 'px">' + name + (name === 'C' && (!width || 24 * px > 17) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
+      var d = by[m], blk = BLACK[m % 12], cx = blk ? x - 7.25 + LEAN[m % 12] : x + gap / 2, wd = blk ? 14.5 : 24 - gap, mid = cx + wd / 2, cl = (blk ? 'kb' : 'kw') + (d ? ' on ' + (d.cls || '') : ''), ht = blk ? KH : T, name = 'C D EF G A B'[m % 12];
+      var low = T - f * .55 - (slim ? 0 : lip * .55), cy = slim ? 0 : blk ? ht - 17 : width ? low - f * 1.1 - 11 : ht - 16;
+      var r = '<g class="key" data-c="' + cy.toFixed(1) + '" data-m="' + m + '"><rect class="' + cl + '" x="' + v(cx) + '" y="-9" width="' + v(wd) + '" height="' + v(ht + 10) + '" rx="' + v(blk ? Math.min(2.4, 2 * u) : r3) + '"/>';
+      if (blk) { r += '<path class="kf" fill="url(#' + id + 'b)" d="' + tongue(cx + 1.9, wd - 3.8, -9, ht + 10 - (slim ? 9 : 6.5), 1.8) + '"/>'; sh += tongue(cx + .4, wd + (slim ? 1 : 2.4 * u), -9, ht + 10 + (slim ? 1 : 2.6 * u), 2.4); }
+      else r += '<path class="ks" fill="url(#' + id + 'w)" d="' + tongue(cx, wd, -9, ht + 10, r3) + '"/><path class="kl" d="M' + v(cx) + ' ' + v(ht + 1 - lip) + 'h' + v(wd) + 'v' + v(lip - r3) + 'a' + v(r3) + ' ' + v(r3) + ' 0 0 1 ' + v(-r3) + ' ' + v(r3) + 'h' + v(2 * r3 - wd) + 'a' + v(r3) + ' ' + v(r3) + ' 0 0 1 ' + v(-r3) + ' ' + v(-r3) + 'z"/><path class="kp" d="M' + v(cx) + ' 0h' + v(1.7 * u) + 'v' + v(ht - r3 * .3) + 'h' + v(-1.7 * u) + 'zM' + v(cx + wd) + ' 0h' + v(-1.7 * u) + 'v' + v(ht - r3 * .3) + 'h' + v(1.7 * u) + 'z"/>';
+      if (d && d.label) r += '<g class="kd ' + (d.cls || '') + '"><circle cx="' + v(mid) + '" cy="' + v(cy) + '" r="8.5"/>' + text(v(mid), v(cy + 4.5), d.label, '') + '</g>';
+      if (slim) { if (name === 'C') cs += '<text class="kc c" x="' + (m === 108 ? cx + 23 : cx + 12) + '" y="' + (T - 5) + '" style="stroke-width:' + (2.6 / px).toFixed(1) + 'px;font-size:' + (9 / px).toFixed(1) + 'px' + (m === 108 ? ';text-anchor:end' : '') + '">C' + (m / 12 - 1) + '</text>'; } else if (width ? !blk && (24 * px > 13 || name === 'C') : m === 60 && !d) r += '<text class="kc' + (m === 60 ? ' mid' : name === 'C' ? ' c' : '') + (d ? ' lit' : '') + '" x="' + v(mid) + '" y="' + v(low) + '" style="font-size:' + f.toFixed(1) + 'px">' + name + (name === 'C' && (!width || 24 * px > 17) ? '<tspan class="oc">' + (m / 12 - 1) + '</tspan>' : '') + '</text>';
       r += '</g>'; if (blk) b += r; else { w += r; x += 24; }
     }
-    return '<svg class="kbd' + (width ? ' full' : '') + (slim ? ' slim" aria-hidden="true' : '') + '" data-z="' + (width && px < .9 ? Math.min(1.35, .9 / px).toFixed(2) : 1) + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + ' style="' + (width ? 'width:' + Math.floor(n * kw) + 'px' : 'max-width:' + Math.max(460, x * 1.7) + 'px') + '"' + ' role="img" aria-label="Keyboard">' + w + b + cs + '</svg>';
+    function fade(k, l) { return '<linearGradient id="' + id + k + '" x1="0" y1="0" x2="0" y2="1">' + l.map(function (q) { return '<stop offset="' + q[0] + '" stop-color="' + q[1] + '" stop-opacity="' + q[2] + '"/>'; }).join('') + '</linearGradient>'; }
+    var defs = '<defs>' + fade('w', [[0, '#1b2330', .13], [.3, '#1b2330', .035], [.62, '#1b2330', 0], [1, '#1b2330', .03]]) + fade('b', [[0, '#fff', .05], [.5, '#fff', .1], [.92, '#fff', .2], [1, '#fff', .34]]) + fade('t', [[0, '#000', .42], [1, '#000', 0]]) + '</defs>', felt = slim ? 1.2 * u : 2.4 * u;
+    return '<svg class="kbd' + (width ? ' full' : '') + (slim ? ' slim" aria-hidden="true' : '') + '" data-z="' + (width && px < .9 ? Math.min(1.35, .9 / px).toFixed(2) : 1) + '" viewBox="-1 0 ' + (x + 2) + ' ' + (T + 3) + '"' + ' style="' + (width ? 'width:' + Math.floor(n * kw) + 'px' : 'max-width:' + Math.max(460, x * 1.7) + 'px') + '"' + ' role="img" aria-label="Keyboard">' + defs +
+      '<rect class="kbed" x="-1" y="-9" width="' + (x + 2) + '" height="' + v(T + 11.6) + '" rx="' + v(r3 * 1.2) + '"/>' + w + '<path class="ksh" d="' + sh + '"/>' + b + '<g class="ktop"><rect x="-1" y="0" width="' + (x + 2) + '" height="' + v(slim ? 3 * u : 9 * u) + '" fill="url(#' + id + 't)"/><rect class="kfelt" x="-1" y="0" width="' + (x + 2) + '" height="' + v(felt) + '"/></g>' + cs + '</svg>';
   }
 
   // ------------------------------------------------------------------ sound
