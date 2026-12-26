@@ -543,9 +543,9 @@
       result.innerHTML = '<div class="grade"><p>' + t('grading') + '</p><progress max="1" value="0"></progress></div>'; if (!take.keys) result.scrollIntoView({ block: 'nearest', behavior: Glide() });
       (take.keys ? Promise.resolve().then(function () { return take.keys.length > 1 ? Grade.recording(take.keys, ex, a, b, take.hand, !take.view) : { r: { heard: 0 }, a: a, b: b }; }) : take.blob.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { Music.audio().decodeAudioData(d, ok, no); }); })
         .then(function (buf) { return Grade.hear(buf, take.from || 0, tick); }).then(function (got) {
-          return Grade.tries(got, function (from, until) {
+          return Grade.tries(got, function (from, until, lo, hi) {
             var some = function (end) { return got.filter(function (n) { return n.at >= from && n.at < end; }); };
-            return Grade.settle(Grade.fit(some(until), ex, a, b, take.hand), function (end, x, y) { return Grade.fit(some(Math.min(end, until)), ex, x, y, take.hand); }, ex, a, b, take.hand);
+            var a1 = lo == null ? a : lo, b1 = hi == null ? b : hi; return Grade.settle(Grade.fit(some(until), ex, a1, b1, take.hand), function (end, x, y) { return Grade.fit(some(Math.min(end, until)), ex, x, y, take.hand); }, ex, a1, b1, take.hand);
           }, ex, a, b, take.hand);
         }))
         .then(function (z) {
