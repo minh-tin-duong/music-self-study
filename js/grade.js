@@ -172,6 +172,9 @@
     // a microphone sometimes hears one note late, and then the gap before it is too long and the gap after it too short. Where both together are
     // right and the notes around are in time, only that note was out of its place: one mistake, not two, and it counts half, up to one note in twenty
     if (!exact) { var one1 = Math.ceil(on.length / 20), at1 = function (q) { return on[q] ? off[on[q].i] || 0 : 0; }, lone = []; for (k = 1; k + 1 < on.length; k++) if (at1(k) && at1(k + 1) && Math.abs(at1(k) + at1(k + 1)) < .2 && ![-3, -2, -1, 2, 3, 4].some(function (d) { return at1(k + d); })) lone.push(k); lone.slice(0, one1).forEach(function (k) { good += 1.5; var i = on[k + 1].i; delete late[i]; delete off[i]; tr(barOf[i]).late--; }); }
+    var late0 = Object.keys(late);
+    // keys: a note out of its place makes the gap before it wrong and the one after it wrong the other way round. Told and colored is the one note; the points stay as they are
+    if (exact) for (k = 1; k + 1 < on.length; k++) { var e1 = off[on[k].i] || 0, e2 = off[on[k + 1].i] || 0; if (e1 * e2 < 0 && Math.abs(e1 + e2) < .2) { delete late[on[k + 1].i]; delete off[on[k + 1].i]; k++; } }
     // steadily faster or slower from the first third to the last, with the middle in between
     var h = ratios.length / 3, d1 = median(ratios.slice(0, h)), d2 = median(ratios.slice(h, 2 * h)), d3 = median(ratios.slice(2 * h)), drift = 0;
     if (ratios.length >= 12) drift = d1 > d3 * 1.14 && d2 <= d1 && d2 >= d3 ? 1 : d3 > d1 * 1.14 && d2 >= d1 && d2 <= d3 ? -1 : 0;
@@ -194,7 +197,7 @@
     });
     var right = hit.filter(function (x) { return x != null; }).length, bars = {}, state = {};
     want.forEach(function (w, a) { var b = bars[w.bar] = bars[w.bar] || { ok: 0, n: 0 }; b.n++; if (hit[a] != null) b.ok++; if (hit[a] == null) state[w.i] = 'miss'; else if (!state[w.i]) state[w.i] = late[w.i] || 'ok'; });
-    Object.keys(late).forEach(function (i) { var w = want.filter(function (x) { return x.i === +i; })[0]; bars[w.bar].ok -= .4; });
+    late0.forEach(function (i) { var w = want.filter(function (x) { return x.i === +i; })[0]; bars[w.bar].ok -= .4; });
     // what was really played, note by note, for listening back: right, too early or late, or not in the music ("bad"), and what was left out
     var play = got.map(function (g, q) { return { at: g.at, dur: g.dur, midi: g.midi, i: -1, st: wrong[q] ? 'bad' : '', to: stead[q] && stead[q].i, h: stead[q] && stead[q].h }; }); want.forEach(function (w, a) { if (hit[a] != null) { play[hit[a]].i = w.i; play[hit[a]].st = late[w.i] || 'ok'; } });
     // the same for each printed note, so that one missed note does not color the whole chord; not listed among the bars' own states
@@ -206,6 +209,12 @@
       var z = p || (q ? { beat: q.beat - (q.at - play[0].at) / beat, at: play[0].at, i: q.i } : { beat: want.length ? want[0].beat : 0, at: play[0].at, i: want.length ? want[0].i : 0 }), b = z.beat + (x.at - z.at) / beat + .2; x.by = z.i;
       want.forEach(function (w, a) { if (hit[a] == null && w.beat > (p ? p.beat : -1) && w.beat <= b && (!q || w.beat < q.beat)) x.by = w.i; });
     });
+    // hardly a note was right, for example with the hands one key too far: the few that fit did so by chance and say nothing about the place. The clock does:
+    // from the first key on, at the speed of the whole playing, or at the printed one if only a part of it was played
+    if (N && M > 3 && right < N / 3) {
+      var w0 = want[0].beat, sp1 = 60 / bpm, sp2 = (play[M - 1].at - play[0].at) / Math.max(1, want[N - 1].beat - w0), step1 = M >= .6 * N && sp2 > .5 * sp1 && sp2 < 2.5 * sp1 ? sp2 : sp1;
+      play.forEach(function (x) { if (x.st !== 'bad') return; var b = w0 + (x.at - play[0].at) / step1, bd = 1e9; want.forEach(function (w) { var d = Math.abs(w.beat - b) + Math.min(.04, Math.abs(w.midi - x.midi) / 1000); if (d < bd) { bd = d; x.by = x.to = w.i; x.h = w.h; } }); });
+    }
     var acc = right / N, tim = on.length > 1 ? good / (on.length - 1) : right ? 1 : 0;
     // one of two hands was hardly played, the other one was
     var side = { L: [0, 0], R: [0, 0] }, one = ''; want.forEach(function (w, a) { var h = side[w.h]; if (h) { h[1]++; if (hit[a] != null) h[0]++; } }); ['L', 'R'].forEach(function (h) { var o = side[h === 'L' ? 'R' : 'L'], m = side[h]; if (m[1] >= Math.max(Math.min(4, .25 * N), .05 * N) && m[0] < .3 * m[1] && o[0] >= .5 * o[1] && o[1]) one = h; });

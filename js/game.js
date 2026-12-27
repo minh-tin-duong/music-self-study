@@ -7,7 +7,7 @@
   function need(n) { return 15 * n * (n - 1) / 2; }                      // stars for level n
   function stars(i, ix) {
     var n = 0, d; A.sessions(ix).forEach(function (x) { var k = A.key(i, x.w, x.s), b = x.d.blocks || 0; for (var q = 0; q < b; q++) { var c = P.checks[k + '/b' + q] || {}; if (!c.self && (c.on || P.done[k])) n++; } });
-    Object.keys(P.grades).forEach(function (k) { if (k.indexOf(i.id + '/')) return; var g = P.grades[k].best; n += g >= 90 ? 3 : g >= 75 ? 2 : g >= 60 ? 1 : 0; });
+    Object.keys(P.grades).forEach(function (k) { if (k.indexOf(i.id + '/')) return; var g = P.grades[k].best; if (g != null) n += Stars.of(g); });
     for (d in P.log) if (Day.state(d) === 'full' && (!P.set.course || P.set.course === i.id)) n += 2;
     Object.keys(P.focus).forEach(function (k) { if (k.indexOf('boss/' + i.id + '/') === 0 && P.focus[k].won) n += 5; }); return n;
   }

@@ -423,7 +423,7 @@
       if (!piano) { ex.events.forEach(function (e) { e.notes.forEach(function (n) { need[n.midi] = 1; }); }); back.forEach(function (b) { need[b.midi] = 1; }); }
       function ms(at) { return at * 1000; }
       // a silent run (the count before a recording) does not wait for the sounds
-      var got = Promise.all(Object.keys(need).map(function (m) { return sample(ex.sound, +m).then(function (s) { need[m] = s; }); })), slow = setTimeout(function () { if (cb.slow && run === token) cb.slow(true); }, 600);
+      var got = Promise.all(Object.keys(need).map(function (m) { return sample(ex.sound, +m).then(function (s) { need[m] = s; }); })), slow = setTimeout(function () { if (cb.slow && run === token) cb.slow(true); }, 300);
       if (opts.sound === 'none') { got.catch(function () {}); got = Promise.resolve(); }
       return got.then(function () { return piano || awake(); }).then(function (ok) {
         clearTimeout(slow); if (cb.slow && run === token) cb.slow(false);
