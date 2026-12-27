@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var A = window.App, app = document.getElementById('app'), modal = document.getElementById('modal');
+  var picks = window.MusicNative || navigator.standalone;                  // there a file goes through the share window of the iPhone or iPad
   function $(q) { return app.querySelector(q); }
   function all(q, f) { [].forEach.call(app.querySelectorAll(q), f); }
   var when = function (x) { return When(x); };
@@ -86,7 +87,7 @@
     } else {
       $('#syf').onsubmit = function (e) { e.preventDefault(); var m = $('#sym'), b = this.querySelector('button'); m.textContent = t('loading'); b.disabled = true; Sync.connect($('#tk').value.trim(), $('#rp').value).then(function () { A.route(true); }, function (x) { b.disabled = false; m.innerHTML = '<span class="bad-ink">' + why(x) + '</span>'; }); };
     }
-    $('#sv').onclick = function () { A.download(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' }), 'music-self-study-progress.json'); Note('✓ ' + t('savedFile')); };
+    $('#sv').onclick = function () { A.download(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' }), 'music-self-study-progress.json'); Note(picks ? t('savePick') : '✓ ' + t('savedFile')); };
     $('#ld').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (x) { var o = JSON.parse(x); if (o.app !== 'music-self-study' || !o.profiles) throw 0; 
       // on a new device the loaded learner takes the place of the empty one
       Store.absorb({ profiles: o.profiles }); var me = S.who, from = Store.live().filter(function (id) { return id !== me && o.profiles[id] && !o.profiles[id].del; })[0], pr = Family.profiles[me]; if (from && !o.profiles[me] && !pr.name && Store.idle(pr.data)) { Store.pick(from); Store.remove(me); }
@@ -125,7 +126,7 @@
   // ------------------------------------------------------------------ notes from the family
   var QUICK = { c1: 'cheer', c2: 'cheer', c3: 'cheer', c4: 'cheer', r1: 'remind', r2: 'remind' };
   function noteText(n) { return n.q ? t('q' + n.q) : n.text; }
-  function noteHtml(n) { return '<b>' + Ic(n.kind === 'cheer' ? 'star' : n.kind === 'remind' ? 'clock' : 'pen') + ' ' + esc(noteText(n)) + '</b>' + (n.mark ? ' <span class="stars">' + new Array(Math.min(3, n.mark) + 1).join('<i class="on">★</i>') + '</span>' : '') + '<br><small class="muted">' + esc(n.by || t('byFam')) + ' · ' + esc(when(n.at)) + (n.title ? ' · ' + esc(L(n.title)) : '') + '</small>'; }
+  function noteHtml(n) { return '<b>' + Ic(n.kind === 'cheer' ? 'star' : n.kind === 'remind' ? 'clock' : 'pen') + ' ' + esc(noteText(n)) + '</b>' + (n.mark ? ' <span class="stars">' + new Array(Math.min(3, n.mark) + 1).join('<i class="on">★</i>') + '</span>' : '') + '<br><small class="muted">' + esc(n.by || t('byFam')) + ' · ' + esc(when(n.at)) + (n.title ? ' · ' + esc(Whole(L(n.title))) : '') + '</small>'; }
   function live1(p) { return Object.keys(p.notes).filter(function (k) { return !p.notes[k].del; }).sort(function (a, b) { return p.notes[b].at - p.notes[a].at; }); }
   function send(who, n) { var p = Family.profiles[who]; p.data = data(who); n.at = n.t = Date.now(); n.by = who === S.who ? '' : Store.name(S.who); p.data.notes[Store.rid()] = n; var ks = Object.keys(p.data.notes).sort(function (a, b) { return p.data.notes[a].at - p.data.notes[b].at; }); while (ks.length > 150) delete p.data.notes[ks.shift()]; if (who === S.who) Store.pick(who); Store.progress(true); Sync.changed(true); }
   window.Notes = {
@@ -162,7 +163,7 @@
     var ids = Store.live();
     A.frame(null, '', '<a class="back" href="#/">' + Ic('left') + ' ' + t('home') + '</a><div class="hero"><h1>' + t('family') + '</h1><p class="muted">' + t('familyT') + '</p></div>' + (Sync.on() ? '' : '<div class="card fam"><p>' + t('familyNoSync') + '</p><a class="btn primary" href="#/settings" id="tosync">' + t('syGoSet') + '</a></div>') + ids.map(function (id) {
       var p = data(id), w = Day.week(null, p), st = Day.weeks(p), recs = shared(p).slice(0, 2);
-      return '<div class="card"><div class="row between nomt"><h2 class="nomb">' + esc(Store.name(id)) + '</h2>' + todayTag(p) + '</div><p class="small muted">' + esc(courseName(p)) + '</p>' + Week.dots(p) + '<p>' + (aimed(p) ? Week.line(p) + ' · ' + t('weekSum', { n: w.played }) : t('weekSum0', { a: Math.floor(w.secs / 60) })) + (st > 1 ? ' · ' + t('streak', { n: st }) : '') + '</p>' + dayLine(id, p) + recs.map(function (r) { return recRow(id, p, r, nm); }).join('') + '<div class="row"><a class="btn primary" href="#/family/' + id + '">' + t('seeAll') + '</a><button class="btn" data-n="' + id + '">' + Ic('star') + ' ' + t('encourage') + '</button></div></div>';
+      return '<div class="card"><div class="row between nomt"><h2 class="nomb">' + esc(Store.name(id)) + '</h2>' + todayTag(p) + '</div><p class="small muted">' + esc(courseName(p)) + '</p>' + Week.dots(p) + '<p>' + (aimed(p) ? Week.line(p) + ' · ' + t('weekSum', { n: w.played }) : t('weekSum0', { a: Week.time(w.secs / 60) })) + (st > 1 ? ' · ' + t('streak', { n: st }) : '') + '</p>' + dayLine(id, p) + recs.map(function (r) { return recRow(id, p, r, nm); }).join('') + '<div class="row"><a class="btn primary" href="#/family/' + id + '">' + t('seeAll') + '</a><button class="btn" data-n="' + id + '">' + Ic('star') + ' ' + t('encourage') + '</button></div></div>';
     }).join(''));
     if ($('#tosync')) $('#tosync').onclick = function () { A.goto = 'sync'; };
     all('[data-n]', function (b) { b.onclick = function () { compose(b.dataset.n); }; });
@@ -197,7 +198,7 @@
     function go() { if (++ready === 2 && pr && keys && blob) { pr.review(Object.assign({}, m, { blob: blob, keys: keys.keys, p: keys.p })); var lb = $('#sheet [data-lb]'); if (lb && A.played && Date.now() - A.played < 15000) { A.played = 0; lb.click(); } } }
     Promise.all([Sync.sound(who, id), Sync.takeKeys(who, id)]).then(function (z) {
       var b = blob = z[0]; keys = z[1]; if (!$('#au')) return; if (keys && !own) { $('#au').hidden = true; return go(); } $('#au').innerHTML = '<div class="au"></div><div class="row">' + (own ? '' : '<button class="btn" id="rg">' + t('showNotes') + '</button>') + '<button class="btn ghost" id="svr">' + t('saveRec') + '</button></div>'; soundBar($('.au'), b, m); if (A.played && Date.now() - A.played < 15000) { A.played = 0; $('.au button').click(); }
-      $('#svr').onclick = function () { var n = (title(p, nm, m.key, m) + ' ' + Store.day(new Date(m.at))).replace(/[\\/:*?"<>|]+/g, ' ') + '.' + (/mp4|aac/.test(b.type) ? 'm4a' : /ogg/.test(b.type) ? 'ogg' : 'webm'); A.download(b, n); Note('✓ ' + t('savedAs', { n: esc(n) })); };
+      $('#svr').onclick = function () { var n = (title(p, nm, m.key, m) + ' ' + Store.day(new Date(m.at))).replace(/[\\/:*?"<>|]+/g, ' ') + '.' + (/mp4|aac/.test(b.type) ? 'm4a' : /ogg/.test(b.type) ? 'ogg' : 'webm'); A.download(b, n); Note(picks ? t('savePick') : '✓ ' + t('savedAs', { n: esc(n) })); };
       if ($('#rg')) $('#rg').onclick = function () { if (pr) { pr.review(Object.assign({ blob: blob }, m)); $('#sheet').scrollIntoView({ behavior: Glide() }); } };
     }).catch(function (e) { if ($('#au')) $('#au').innerHTML = '<p>' + t(e && e.gone ? (Sync.on() ? 'notYet' : 'notHere') : 'soundErr') + '</p>'; });
     if (own) { if (/^free-/.test(ex)) $('#sheet').remove(); else $('#sheet').innerHTML = '<p class="muted">' + t('ownSheetHere') + '</p>'; return; }

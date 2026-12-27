@@ -161,7 +161,7 @@
   window.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   window.md = function (o) { return esc(L(o)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
   // a work's number stays in one line with its letters: K. 545, Op. 100, No. 1
-  window.Whole = function (x) { return x.replace(/(^|[\s(])(K\.|Op\.|No\.|WoO|BWV|Anh\.|số|n\.º) (?=\d)/g, '$1$2\u00a0').replace('BWV Anh', 'BWV\u00a0Anh'); };
+  window.Whole = function (x) { return x.replace(/(^|[\s(》）])(K\.|Op\.|No\.|WoO|BWV|Anh\.|số|n\.º) (?=\d)/g, '$1$2\u00a0').replace('BWV Anh', 'BWV\u00a0Anh').replace(/(Op\.\u00a0\d+) (?=(No\.|số|n\.º))/g, '$1\u00a0').replace(/》(?=[A-Z])/g, '》\u200b'); };
   // "G" in English and Chinese, "G (Sol)" in Vietnamese, "Sol (G)" in Spanish
   var DO = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
   window.noteLabel = function (name) { return S.lang === 'vi' && Music.SOLFA[name[0]] ? name + ' (' + Music.SOLFA[name[0]] + name.slice(1) + ')' : S.lang === 'es' && DO[name[0]] ? DO[name[0]] + name.slice(1) + ' (' + name + ')' : name; };

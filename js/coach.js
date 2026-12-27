@@ -2,6 +2,7 @@
    repeat, slow down or move on. It only knows what the grader heard, so it says "heard", never "you did". */
 (function () {
   'use strict';
+  function lab(n) { return noteLabel(n).replace(' ', '\u00a0'); }              // both names of a note stay on one line
   function sp(n) { return Music.spell(n).name; }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
   function join(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(S.lang === 'zh' ? '、' : ', ') + ' ' + t('and') + ' ' + a[a.length - 1]; }
@@ -21,12 +22,12 @@
       var g = r.gap[x.i]; if (g == null) return; var n0 = x.e.notes[x.e.notes.length - 1];
       if (g > .7 && !stop) stop = n0; else if (g > 0) late.push(n0); else early.push(n0);
     });
-    if (swap.length > 2) out.push(t('cMoreS', { n: swap.length - 2 })); swap.slice(0, 2).reverse().forEach(function (s) { out.unshift(t(r.exact ? 'cSwapX' : 'cSwap', { a: noteLabel(Music.nameOf(s[1]).replace('#', '♯')), b: '<b>' + noteLabel(sp(s[0])) + '</b>' + place(s[0]) })); });
+    if (swap.length > 2) out.push(t('cMoreS', { n: swap.length - 2 })); swap.slice(0, 2).reverse().forEach(function (s) { out.unshift(t(r.exact ? 'cSwapX' : 'cSwap', { a: lab(Music.nameOf(s[1]).replace('#', '♯')), b: '<b>' + lab(sp(s[0])) + '</b>' + place(s[0]) })); });
     // from the keys of a piano it is certain which notes are missing, and in which hand
-    var both = r.exact && !r.hand && ex.events.some(function (e) { return e.notes.some(function (n) { return n.hand === 'L'; }); }); if (r.exact && miss.length) { ['R', 'L'].forEach(function (h) { var m = both ? miss.filter(function (n) { return (n.hand === 'L') === (h === 'L'); }) : h === 'R' ? miss : [], l = uniq(m.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>'; })); if (l.length) out.push(((both ? t(h === 'L' ? 'dL' : 'dR') + Lang.mark(': ') : '') + t(l.length > 1 ? 'cGoneN' : 'cGone1', { n: join(l.slice(0, 4)) })).replace(/^[a-zà-ỹ]/, function (c) { return c.toUpperCase(); })); }); }
-    else if (miss.length) { var l = uniq(miss.map(function (n) { return '<b>' + noteLabel(sp(n)) + '</b>' + (miss.length < 3 ? place(n) : ''); })); out.push(t(l.length > 1 ? 'cMissN' : 'cMiss1', { n: join(l.slice(0, 4)) })); }
-    if (stop) out.push(t('cStop', { n: '<b>' + noteLabel(sp(stop)) + '</b>' }));
-    else if (late.length) out.push(t('cLate', { n: '<b>' + noteLabel(sp(late[0])) + '</b>' })); if (early.length) out.push(t('cEarly', { n: '<b>' + noteLabel(sp(early[0])) + '</b>' }));
+    var both = r.exact && !r.hand && ex.events.some(function (e) { return e.notes.some(function (n) { return n.hand === 'L'; }); }); if (r.exact && miss.length) { ['R', 'L'].forEach(function (h) { var m = both ? miss.filter(function (n) { return (n.hand === 'L') === (h === 'L'); }) : h === 'R' ? miss : [], l = uniq(m.map(function (n) { return '<b>' + lab(sp(n)) + '</b>'; })); if (l.length) out.push(((both ? t(h === 'L' ? 'dL' : 'dR') + Lang.mark(': ') : '') + t(l.length > 1 ? 'cGoneN' : 'cGone1', { n: join(l.slice(0, 4)) })).replace(/^[a-zà-ỹ]/, function (c) { return c.toUpperCase(); })); }); }
+    else if (miss.length) { var l = uniq(miss.map(function (n) { return '<b>' + lab(sp(n)) + '</b>' + (miss.length < 3 ? place(n) : ''); })); out.push(t(l.length > 1 ? 'cMissN' : 'cMiss1', { n: join(l.slice(0, 4)) })); }
+    if (stop) out.push(t('cStop', { n: '<b>' + lab(sp(stop)) + '</b>' }));
+    else if (late.length) out.push(t('cLate', { n: '<b>' + lab(sp(late[0])) + '</b>' })); if (early.length) out.push(t('cEarly', { n: '<b>' + lab(sp(early[0])) + '</b>' }));
     return { html: out.slice(0, 4).join(Lang.mark(' ')), kind: swap.length + miss.length > (stop ? 2 : late.length + early.length) ? 'notes' : stop ? 'stop' : late.length + early.length ? 'time' : 'notes' };
   }
 
@@ -82,14 +83,14 @@
     // the short exercise, as numbered steps with a button each; h: the learner played this hand alone
     drill: function (ex, inst, f) {
       var pct = Math.round(f.speed * 100), l = evs(ex, f.a, f.b), names = [], both = !f.h && inst.view === 'keyboard' && l.some(function (x) { return x.e.notes.some(function (n) { return n.hand === 'L'; }); }) && l.some(function (x) { return x.e.notes.some(function (n) { return n.hand !== 'L'; }); });
-      l.forEach(function (x) { var n = x.e.notes.filter(function (z) { return !f.h || (z.hand === 'L') === (f.h === 'L'); }).sort(function (p, q) { return q.midi - p.midi; })[0]; if (n) names.push(noteLabel(sp(n))); });
+      l.forEach(function (x) { var n = x.e.notes.filter(function (z) { return !f.h || (z.hand === 'L') === (f.h === 'L'); }).sort(function (p, q) { return q.midi - p.midi; })[0]; if (n) names.push(lab(sp(n))); });
       function b(d, x) { return ' <button class="btn sm' + (d === 'hear' ? ' primary' : '') + '" data-do="' + d + '">' + Ic('play') + ' ' + x + '</button>'; }
       var s = [t('dHear') + b('hear', t('dHearB'))];
-      if (f.kind === 'time') s.push(t('dClap') + b('clap', t('dClapB'))); else if (f.kind === 'stop') s.push(t('dCross', { n: Music.no(ex, f.b) })); else s.push(t('dSay') + ' <b>' + esc(names.slice(0, 12).join(' · ')) + (names.length > 12 ? ' …' : '') + '</b>');
+      if (f.kind === 'time') s.push(t('dClap') + b('clap', t('dClapB'))); else if (f.kind === 'stop') s.push(t('dCross', { n: Music.no(ex, f.b) })); else s.push(t('dSay') + ' <b>' + esc(names.slice(0, 12).join('\u00a0· ')) + (names.length > 12 ? ' …' : '') + '</b>');
       if (both) s.push(t('dHands') + b('R', t('dR')) + b('L', t('dL')));
       s.push(t('dLoop', { n: pct }) + b('loop', t('dLoopB', { n: pct })));
       s.push(t('dRec', { n: barName(ex, f.a, f.b) }) + ' <button class="btn sm" data-do="rec">' + Ic('rec') + ' ' + t('dRecB') + '</button>');
-      return '<div class="drill"><h3>' + t('dTitle', { n: barName(ex, f.a, f.b) }) + '</h3><ol class="todo">' + s.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>';
+      return '<div class="drill"><h3>' + t('dTitle', { n: barName(ex, f.a, f.b) }) + '</h3><ol class="todo">' + s.map(function (x) { return '<li>' + x.replace(/ (<button.*)$/, ' <span class="db">$1</span>') + '</li>'; }).join('') + '</ol></div>';
     },
     // after the repaired bars were recorded on their own
     verdict: function (r, f) { f.tries = (f.tries || 0) + 1; if (r.score >= 80) { f.ok = true; return 'dOk'; } if (f.tries >= 3) return 'dLater'; f.speed = Math.max(.4, Math.round((f.speed - .1) * 20) / 20); return 'dAgain'; },

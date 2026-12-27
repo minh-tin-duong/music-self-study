@@ -28,7 +28,7 @@ select { font:inherit; font-size:15px; min-height:36px; padding:4px 6px; border-
 .tabs { display:flex; gap:2px; padding:0 12px; background:var(--card); border-bottom:1px solid var(--line); overflow-x:auto; position:sticky; top:0; z-index:5; scrollbar-width:none; }
 .tabs a { padding:12px 12px 9px; color:var(--muted); text-decoration:none; white-space:nowrap; border-bottom:3px solid transparent; } .tabs a.on { color:var(--accent); border-color:var(--accent); font-weight:600; } .tabs .who { color:var(--ink); font-weight:600; border-right:1px solid var(--line); margin-right:4px; }
 .wrap { max-width:980px; margin:0 auto; padding:22px 18px 36px; } .foot { padding-top:0; } .foot p { margin:4px 0; }
-.hero { margin:4px 0 18px; } .hero p { max-width:820px; margin:0; text-wrap:pretty; } .back { display:inline-block; margin-bottom:14px; text-decoration:none; }
+.hero { margin:4px 0 18px; } .hero p { max-width:820px; margin:0; text-wrap:balance; } .back { display:inline-block; margin-bottom:14px; text-decoration:none; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:14px; }
 .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:14px; } .grid2 > .card { margin:0; } .grid2.top { margin-bottom:14px; } .grid2 + .card { margin-top:14px; }
 .pick { display:flex; gap:16px; align-items:center; text-decoration:none; color:inherit; } .pick:hover,.wkc[href]:hover,.plist .card:hover { border-color:var(--accent); } .pick .pic { font-size:44px; } .pick span span { display:block; } .pick b { font-size:20px; } .pick .tag { display:inline-block; margin-top:4px; }
@@ -152,7 +152,7 @@ button.step-h { font:inherit; color:inherit; background:none; border:0; padding:
 span.lg, span.st { white-space:nowrap; opacity:1; } span.st { display:none; } .btn .i { flex:none; }
 .deckbar { position:sticky; top:0; z-index:6; display:flex; align-items:center; gap:6px; min-height:52px; padding:4px max(10px,env(safe-area-inset-right)) 4px max(6px,env(safe-area-inset-left)); background:var(--card); border-bottom:1px solid var(--line); }
 .deckbar .btn.ghost { color:var(--ink); padding-inline:10px; } .deckbar .bk .i { width:24px; height:24px; } .deckbar .clock { flex:none; } #dx { display:contents; } .origb[aria-pressed=true] { background:var(--accent-soft); color:var(--accent) !important; }
-.dt { flex:1 1 0; min-width:0; line-height:1.25; } .dt b, .dt small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .dt b { font-size:17px; } .dt small { color:var(--muted); font-size:13px; }
+.dt { flex:1 1 0; min-width:0; line-height:1.25; } .dt b, .px-h b { text-wrap:balance; } .dt b, .dt small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .dt b { font-size:17px; } .dt small { color:var(--muted); font-size:13px; }
 .pstat.mini { flex:none; flex-wrap:nowrap; gap:6px; padding:0; background:none; border:0; } .pcon { color:var(--good); border-color:var(--line); } .pcon .dotr { margin:0 0 0 2px; }
 .stand { padding:0 max(14px,env(safe-area-inset-right)) 24px max(14px,env(safe-area-inset-left)); max-width:1500px; margin:0 auto; } .stand .note { margin:14px 0 0; } .stand:has(.px.big > .result:empty):has(.px.big > .takes:empty) { padding-bottom:0; }
 .deck { position:relative; } .paper { position:relative; } .px.big .px-h { display:none; }
@@ -240,7 +240,7 @@ button.step-h { min-height:44px; } .evt .tag, .tag.warn { white-space:normal; }
 @media (max-width:390px) { .tabs a { font-size:13px; } } @media (max-width:340px) { .tabs a { font-size:12px; } .tabs .who { font-size:15px; } }
 @media (max-width:700px) { .appbar #theme span { display:none; } .tabs a { padding-inline:8px; } }
 @media (max-width:640px) { .tabs a { padding-inline:2px; } .tabs .who, .tabs .gear2 { padding-inline:8px; } .pstat { padding-inline:12px; gap:4px 8px; } .pstat [data-letgo] { margin-left:auto; } }
-.goalq { border:1px solid var(--accent); background:var(--accent-soft); border-radius:10px; padding:10px 14px; margin:12px 0; } .goalq p { margin:0 0 8px; } .goalq p:last-child { margin:8px 0 0; } .gpick { display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:6px; max-width:460px; } .gpick .btn { padding-inline:0; justify-content:center; } #goal .gpick + h4 { margin-top:18px; } .incas { margin-top:8px; }
+.goalq { border:1px solid var(--accent); background:var(--accent-soft); border-radius:10px; padding:10px 14px; margin:12px 0; } .goalq p { margin:0 0 8px; } .goalq p:last-child { margin:8px 0 0; } .gpick { display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:6px; max-width:460px; } .gpick .btn { padding-inline:0; justify-content:center; column-gap:.28em; } .gpick .btn span { white-space:nowrap; } #goal .gpick + h4 { margin-top:18px; } .incas { margin-top:8px; }
 .note1 { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:21; max-width:min(92vw, 520px); font-weight:600; padding:12px 20px; border-radius:14px; background:var(--ink); color:var(--bg); box-shadow:0 4px 16px #0005; cursor:pointer; text-decoration:none; }
 /* looking at someone's playing: only what belongs to it */
 .view .ctl .own, .view .ctl .recb, .view .ctl [data-mic], .view .ctl [data-midi], .view .ctl [data-letgo] { display:none; }
@@ -394,7 +394,13 @@ body:has(.px.big) .cheer > b { top:calc(5px + env(safe-area-inset-top)); padding
 /* logo, course and page begin on one line, also where the page is a column in the middle */
 @media (min-width:981px) { .appbar, .pstat:not(.mini) { padding-inline:max(18px,calc((100% - 980px) / 2 + 18px)); } .tabs { padding-inline:max(12px,calc((100% - 980px) / 2 + 6px)) max(12px,calc((100% - 980px) / 2 + 18px)); } }
 /* Chinese titles and short labels break between words and at marks, not inside a word */
-:lang(zh) :is(h1,h2,h3,b,.btn,.tag,.what,.card > span.muted) { word-break:keep-all; overflow-wrap:anywhere; }
+:lang(zh) :is(h1,h2,h3,b,.btn,.tag,.what,li > a) { word-break:keep-all; overflow-wrap:anywhere; }
+/* no single word alone on the last line of a paragraph */
+:where(p,li,dd,.muted,.small) { text-wrap:pretty; } :lang(zh) :is(p,li,dd,.muted,.small) { line-break:strict; }
 /* the way out of a long window stays in view */
 .dlg.roomy > .row:last-child { position:sticky; bottom:-17px; margin:10px -24px -24px; padding:12px 24px 24px; background:var(--card); border-top:1px solid var(--line); border-radius:0 0 12px 12px; } .dlg.roomy > .row:last-child[hidden] { display:none; }
 @media (max-height:500px) { .dlg.roomy > .row:last-child { bottom:-9px; margin:8px -20px -14px; padding:8px 20px 14px; } }
+/* five choices beside each other on a phone: the number with its unit under it */
+@media (max-width:480px) { .gpick.many .btn { flex-direction:column; gap:0; line-height:1.25; padding-block:6px; } }
+/* phones: the buttons of a short exercise stand under their sentence */
+@media (max-width:560px) { .drill .db { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; } .drill .db .btn { margin-left:0; } }

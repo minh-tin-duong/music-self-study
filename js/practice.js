@@ -2,13 +2,19 @@
 (function () {
   'use strict';
   var current = null;                                   // only one widget makes sound at a time
-  var lock = null;
+  // the screen stays on while something plays or records, while the practice clock runs and while the microphone listens
+  var lock = null, awake = false;
   window.keepAwake = function (on) {
-    if (window.MusicNative && MusicNative.keepAwake) MusicNative.keepAwake(!!on);
-    if (on && !lock && navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }).catch(function () {});
-    if (!on && window.Listen && Listen.on()) return;
-    if (!on && lock) { lock.release(); lock = null; }
+    awake = !!(on || (window.Clock && Clock.on) || (window.Listen && Listen.on()));
+    if (window.MusicNative && MusicNative.keepAwake) MusicNative.keepAwake(awake);
+    if (awake) hold(); else if (lock) { lock.release(); lock = null; }
   };
+  function hold() {
+    if (lock || document.hidden || !navigator.wakeLock) return;
+    navigator.wakeLock.request('screen').then(function (l) { if (!awake || lock) return l.release(); lock = l; l.addEventListener('release', function () { if (lock === l) lock = null; }); }).catch(function () {});
+  }
+  // the browser takes it back whenever the page is left
+  document.addEventListener('visibilitychange', function () { if (awake) hold(); });
   window.stopSound = function () { if (current) current.stopAll(); };
   // what: true, only while recording; 'grade', while a recording is being graded
   window.isPractising = function (what) { return !!(current && (what === 'grade' ? current.grading() : what ? current.taking() : current.busy())); };

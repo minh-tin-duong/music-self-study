@@ -144,9 +144,9 @@
       box.querySelectorAll('.vf-stave path').forEach(function (e) { var q = e.getBoundingClientRect(); if (q.width) rows.push({ l: q.left, r: q.right, t: q.top - 1, b: q.bottom + 1 }); });
       box.querySelectorAll('.vf-text:not(.osmd-fingering):not(.osmd-measure-number), text.vf-repetition').forEach(function (g) { movers.push({ g: [g], q: rect(g), up: g.classList.contains('osmd-tempo') || g.classList.contains('vf-repetition') }); });
       var w = [].slice.call(box.querySelectorAll('.osmd-wedge')); for (var k = 0; k + 1 < w.length; k += 2) { var p = rect(w[k]), q = rect(w[k + 1]); if (Math.abs(p.l - q.l) < 3 && Math.abs(p.r - q.r) < 3) movers.push({ g: [w[k], w[k + 1]], q: { l: p.l, r: p.r, t: Math.min(p.t, q.t), b: Math.max(p.b, q.b) } }); }
-      var nums = [].map.call(box.querySelectorAll('.osmd-fingering'), function (e) { var q = e.getBoundingClientRect(); return { l: q.left - 1, r: q.right + 1, t: q.top + .2 * q.height, b: q.bottom - .2 * q.height }; });
+      var nums = [].map.call(box.querySelectorAll('.osmd-fingering'), function (e) { var q = e.getBoundingClientRect(); return { l: q.left - 1, r: q.right + 1, t: q.top + .2 * q.height, b: q.bottom - .2 * q.height }; }), threes = [].map.call(box.querySelectorAll('.vf-tuplet'), function (e) { var q = rect(e); q.t -= 2; q.b += 2; return q; });
       movers.forEach(function (m) {
-        var at1 = function (z) { return z.l < m.q.r && z.r > m.q.l && z.t < m.q.b + 18 && z.b > m.q.t - 18; }, by = solid.concat(nums).filter(at1), ln = rows.filter(at1), best = 0, least = 1e9; if (!by.some(function (z) { return over(m.q, z, 0) > 0; })) return;
+        var at1 = function (z) { return z.l < m.q.r && z.r > m.q.l && z.t < m.q.b + 18 && z.b > m.q.t - 18; }, by = solid.concat(nums, threes).filter(at1), ln = rows.filter(at1), best = 0, least = 1e9; if (!by.some(function (z) { return over(m.q, z, 0) > 0; })) return;
         [0, -2, 2, -4, 4, -6, 6, -9, 9, -12, 12, -15, 15].forEach(function (dy) {
           if (m.up && dy > 0) return; var c = Math.abs(dy) * .4; by.forEach(function (z) { var a = over(m.q, z, dy); if (a > 0) c += z.w ? 3 * z.w * a : 3 * a + 8; }); ln.forEach(function (z) { c += Math.max(0, over(m.q, z, dy) - over(m.q, z, 0)); }); movers.forEach(function (z) { if (z !== m) c += 3 * over(m.q, z.q, dy); }); if (c < least) { least = c; best = dy; }
         });
