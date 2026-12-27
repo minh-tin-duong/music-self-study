@@ -411,7 +411,7 @@
   // back from a piece or a lesson: the list stands where it was left
   var spot1 = null, from1 = '', spots = {}, at0 = '', left0 = 0, back1 = false; addEventListener('scroll', function () { if (at0 === location.hash) left0 = scrollY; }, { passive: true });
   var moved = 0; ['touchstart', 'wheel', 'keydown'].forEach(function (n) { addEventListener(n, function () { moved = Date.now(); }, { passive: true }); });
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a.recrow')) { App.played = Date.now(); Music.audio(); } });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a.recrow,.recrow a')) { App.played = Date.now(); Music.audio(); } });
   function route(keep) {
     var y = scrollY, my = ++token, here = location.hash; if (at0 !== here) { spots[at0] = left0; back1 = at0.indexOf(here.replace(/\/(pieces|lessons)$/, '') + '/') === 0 && /\/(pieces|lessons)$/.test(here) || here === from1 && /\/play\//.test(at0);
       if (/\/play\//.test(here)) { if (at0 && !/\/play\/|^#\/settings/.test(at0)) from1 = at0; } else if (!/^#\/settings/.test(here)) from1 = ''; } else back1 = false; at0 = here; stopSound(); cleanup.splice(0).forEach(function (f) { f(); }); modal.innerHTML = '';

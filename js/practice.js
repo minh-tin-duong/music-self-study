@@ -88,7 +88,11 @@
     // less room than before, because a grade came under the sheet: the notes keep their size. First the space between the lines goes, then the notes
     // get a little smaller, but only as far as the lines that were in view then really fit. Else one line less is better than small notes
     function lower() {
-      var d = inked.d, n = inked.n, H = lastH - 14, l, h; function high(m) { return l[Math.min(m, l.length) - 1][1] - l[0][0]; } function put(k, gap) { if (k < 1) { ex.box.style.width = 100 * k + '%'; ex.box.style.marginLeft = 50 * (1 - k) + '%'; } XmlScore.draw(ex, sheet, d[0] * k, d[1], gap); }
+      var d = inked.d, n = inked.n, H = lastH - 14, l, h; function high(m) { l = ex.lines; return l[Math.min(m, l.length) - 1][1] - l[0][0]; } function put(k, gap) { if (k < 1) { ex.box.style.width = 100 * k + '%'; ex.box.style.marginLeft = 50 * (1 - k) + '%'; } XmlScore.draw(ex, sheet, d[0] * k, d[1], gap); }
+      // three lines and more: the gaps between them give the room that the grade takes, so that as many lines stay in view as before
+      var all = ex.lines.length === n, g = d[2] - (inked.e - lastH + 2) / (n - (all ? 1 : .5)); if (n > 2 && inked.e > lastH) {
+        if (g >= 0) { put(1, g); if (high(n) <= H + 8) return; } if (all) { put(1, 0); h = high(n); if (h <= H + 8) return; if (H / h >= .9) { put(H / h, 0); return; } } put(1, d[2]); return;
+      }
       put(1, d[2]); if (n > 2 || inked.e <= lastH) return; if (d[2]) put(1, 0); l = ex.lines; h = high(n); if (h <= H) { if (n > 1 && d[2]) put(1, Math.min(d[2], (H - h) / (n - 1) * .96)); return; }
       if (H / h < .7) h = high(1); if (h > H) put(Math.max(.6, H / h), 0);
     }
@@ -262,9 +266,25 @@
     // only one hand is chosen: is this drawing the other hand's?
     function other(g, l) { if (!hands) return false; l = l.filter(function (n) { return !g.midis || g.midis.indexOf(n.midi) >= 0; }); return l.length && l.every(function (n) { return (n.hand === 'L' ? 'L' : 'R') !== hands; }); }
     // a key of the connected piano, down or up. A very short note stays lit for a moment, else it could fall between two pictures of the screen
-    var lit = {};
+    var lit = {}, hue = {}, roam = null;
+    // the piano does not say which hand pressed a key: the hand is the one that has this note on the sheet around event i, the nearest one counts.
+    // N: the note is not on the sheet there, so no hand is claimed
+    function handAt(m, i) {
+      if (i == null || !ex.events[i]) return 'N'; var b0 = Music.barOf(ex, ex.events[i].start), h = '';
+      function at(k) { var e = ex.events[k]; if (!e || Math.abs(Music.barOf(ex, e.start) - b0) > 2) return false; e.notes.some(function (n) { if (n.midi !== m) return false; h = n.hand === 'L' ? 'L' : 'R'; return !hands || h === hands; }); return !!h; }
+      for (var d = 0, up = true, dn = true; up || dn; d++) { if (dn && at(i - d) || up && at(i + d)) return h; dn = dn && !!ex.events[i - d] && b0 - Music.barOf(ex, ex.events[i - d].start) <= 2; up = up && !!ex.events[i + d] && Music.barOf(ex, ex.events[i + d].start) - b0 <= 2; }
+      return 'N';
+    }
+    // played freely, without the record button: the place on the sheet is followed all the same, and looked for anew after a pause.
+    // "Wait for me" and the app's own playing show the hands on the keys themselves; there green means: this is the key you pressed
+    function handNow(e) {
+      if (wait || back || player.playing || host.classList.contains('taping')) return ''; var k = opts.from + '|' + opts.to + '|' + hands;
+      if (!roam || roam.k !== k || e.at - roam.at > 6000) roam = { k: k, f: follower(opts.from, opts.to) }; roam.at = e.at; return handAt(e.midi, roam.f(e.midi, e.at));
+    }
+    function tint(m, h) { hue[m] = h; instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) { shade(k, m, k.classList.contains('dn')); }); }
+    function shade(k, m, v) { ['L', 'R', 'N'].forEach(function (h) { k.classList.toggle('p' + h, v && hue[m] === h); }); }
     function press(m, on) {
-      function set(v) { instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) { k.classList.toggle('dn', v); if (!v) { k.classList.remove('no'); cross(k, false); } }); }
+      function set(v) { instEl.querySelectorAll('.key[data-m="' + m + '"]').forEach(function (k) { k.classList.toggle('dn', v); shade(k, m, v); if (!v) { k.classList.remove('no'); cross(k, false); } }); }
       var now = performance.now(), rest = (lit[m] || 0) + 110 - now; if (on) { lit[m] = now; return set(true); } if (rest <= 0) return set(false);
       setTimeout(function () { if (!Midi.held()[m]) set(false); }, rest);
     }
@@ -540,7 +560,7 @@
     var key = inst.id + '/' + ex.id, busy = false, why1 = null;
     function takes() {
       Takes.mine().then(function (all) {
-        var box = $('.takes'); if (!box) return; all = all.filter(function (x) { return x.key === key; }); if (locked && all.length) lock(false);
+        var box = $('.takes'); if (!box || o.view) return; all = all.filter(function (x) { return x.key === key; }); if (locked && all.length) lock(false);
         takeList(box, all.reverse().slice(0, 5), takes, grade);
       });
     }
@@ -584,7 +604,7 @@
         rest1 = function (i) { if (i != null) atEnd = i === final || close1(i); clearTimeout(quiet1); if (atEnd && !foot && keys.length >= .6 * many && !Object.keys(down).length) quiet1 = setTimeout(function () { if (rec === me && me) me.stop(); }, 3000); };
         var un1 = Midi.listen(function (e) {
           if (!e.on) { setTimeout(rest1, 0); if (down[e.midi]) { down[e.midi][1] = Math.round(e.at - down[e.midi][0]) / 1000; delete down[e.midi]; } return; }
-          keys.push(down[e.midi] = [e.at, .1, e.midi, Math.round(e.vel * 100)]); if (me && me.on && me.from == null) go4(); var fi = fol(e.midi, e.at); rest1(fi); if (fi != null && spot == null) requestAnimationFrame(function () { var x = spot; spot = null; if (un) light(ex.events[x].start, true); }); if (fi != null) spot = fi;
+          keys.push(down[e.midi] = [e.at, .1, e.midi, Math.round(e.vel * 100)]); if (me && me.on && me.from == null) go4(); var fi = fol(e.midi, e.at); tint(e.midi, handAt(e.midi, fi)); rest1(fi); if (fi != null && spot == null) requestAnimationFrame(function () { var x = spot; spot = null; if (un) light(ex.events[x].start, true); }); if (fi != null) spot = fi;
         });
         // the piano went away: nothing more can be heard, so the recording ends here and what was played is graded
         var un2 = Midi.change(function () { if (!Midi.ready()) cut('recLost'); });
@@ -769,7 +789,7 @@
     function partText(r, a, b) { return (r.hand ? t(r.hand === 'L' ? 'hdL' : 'hdR') : '') + (a || b < ex.bars - 1 ? (r.hand ? ', ' : '') + bars2(a, b) : ''); }
     // earlier tries of the same thing: of the whole piece, or of just these bars with the same hands
     function since(r, a, b, whole) {
-      var l = whole ? ((P.grades[key] || {}).v === Grade.V && P.grades[key].h || []) : Object.keys(P.takes).map(function (id) { return P.takes[id]; }).filter(function (m) { return m.key === key && m.v === Grade.V && m.score != null && m.sum && !m.sum.w && (m.sum.h || '') === (r.hand || '') && m.sum.a === a + ex.firstBar && m.sum.b === b + ex.firstBar; }).map(function (m) { return [m.at, m.score]; });
+      var l = whole ? ((P.grades[key] || {}).v === Grade.V && P.grades[key].h || []) : Object.keys(P.takes).map(function (id) { return P.takes[id]; }).filter(function (m) { return m.key === key && m.gone !== 1 && m.v === Grade.V && m.score != null && m.sum && !m.sum.w && (m.sum.h || '') === (r.hand || '') && m.sum.a === a + ex.firstBar && m.sum.b === b + ex.firstBar; }).map(function (m) { return [m.at, m.score]; });
       l = l.filter(function (x) { return r.at && x[0] < r.at; }).sort(function (x, y) { return x[0] - y[0]; }); if (!l.length) return whole && r.at ? '<div class="small muted">' + t('gFirst') + '</div>' : '';
       var last = l[l.length - 1][1], top = Math.max.apply(null, l.map(function (x) { return x[1]; })), d = function (n) { return '<b class="' + (n > 0 ? 'ok-ink' : 'muted') + '">' + (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n) + '</b>'; };
       return '<div class="gsince">' + (r.score > top ? '<b class="ok-ink">' + Ic('star') + ' ' + t(whole ? 'gmBest' : 'gmBestP', { n: r.score - top }) + '</b> ' : '') + '<span>' + t('gLast', { n: last }) + ' ' + d(r.score - last) + '</span><span>' + t(whole ? 'gTop' : 'gTopP', { n: top }) + '</span></div>';
@@ -826,7 +846,7 @@
     function heard(e) { var x = e.detail, f = x.full; if (x.k !== key || x.h && !hands || o.view || rec || busy || wait || !host.isConnected) return; if (player.playing) { late = e; return; } f.r.hand = x.h; f.r.at = f.at; var had = fix; lastT = null; held1 = null; if (!x.w) fix = had && had.a === f.a && had.b === f.b ? had : null; f.r.up = f.up || 0; mark(f.r.state); show(f.r, f.a, f.b, !!x.w, false, true); review(f.r, null, f.a, f.b); if (x.w) Cheer.grade(f.r, bar1.querySelector('.rvs')); if (locked) lock(false); }
     if (inst.view === 'keyboard') { Real.meet(key, ex, host); addEventListener('realrun', heard); }
     // show the keys of a connected piano on the drawn keyboard
-    var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { press(e.midi, e.on); }) : function () {};
+    var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { if (e.on) hue[e.midi] = handNow(e); press(e.midi, e.on); }) : function () {};
     var wide0 = innerWidth, onSize = function () { if (!o.big && innerWidth !== wide0) { wide0 = innerWidth; engrave(); } }, eye = null, sizeT = null, lateT = null;
     addEventListener('resize', onSize);
     // inside a lesson the keyboard is drawn before the page has a width: draw it to size once it does
