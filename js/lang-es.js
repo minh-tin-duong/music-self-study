@@ -679,7 +679,7 @@
 "miNo": "Este navegador no puede conectarse a un piano. Bluetooth y el cable funcionan en Chrome o Edge en una computadora y en Chrome en Android, pero no en Safari ni en iPhone y iPad. Aquí puedes grabar con el micrófono, que funciona con cualquier piano.",
 "miDenied": "El navegador bloqueó el acceso al piano.",
 "miDeniedN": "Haz clic en el pequeño icono a la izquierda de la dirección web, activa **Dispositivos MIDI** y pulsa **Buscar por cable** otra vez.",
-"tooFew": "Hay muy pocas notas correctas para calificar. Toca al menos dos compases, o elige primero un compás.",
+"tooFew": "Hay muy pocas notas correctas para calificar. Toca unos compases más, o elige primero un compás.",
 "miEmpty": "Tu grabación está guardada, pero no llegó ninguna tecla del piano. Revisa la conexión o usa el micrófono.",
 "miGrade": "Se califica con rigor a partir de las teclas que presionaste: notas, ritmo, pausas y velocidad. No se califican la intensidad, la duración de las notas, el pedal, la digitación, la postura ni la expresión.",
 "newVer": "Nueva versión. Toca para actualizar",
