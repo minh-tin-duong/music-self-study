@@ -51,13 +51,13 @@
   // a reload would end a recording, a grade that is being worked out, or a practice clock that is running
   function busyNow() { return isPractising() || isPractising('grade') || Clock.on || Real.active(); }
   function look() {
-    if (told || !navigator.onLine || document.hidden || Ble.on()) return; // a reload would cut off a Bluetooth piano
+    if (!navigator.onLine || Ble.on()) return; // a reload would cut off a Bluetooth piano
     fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (x) {
-      var m = /js\/app\.js\?v=(\d+)/.exec(x); if (!m || +m[1] <= +A.version || told) return; told = true;
+      var m = /js\/app\.js\?v=(\d+)/.exec(x); if (!m || +m[1] <= +A.version) return; A.newer(m[1]); if (told) return; told = true;
       var b = document.createElement('button'); b.className = 'newver'; b.innerHTML = Ic('redo') + ' ' + t('newVer'); b.onclick = function () { if (busyNow()) return; Store.now(); location.reload(); }; var see = function () { b.hidden = busyNow(); }; see(); setInterval(see, 500); document.body.appendChild(b);
     }).catch(function () {});
   }
-  addEventListener('load', function () { setTimeout(look, 1500); }); document.addEventListener('visibilitychange', look); addEventListener('online', look); setInterval(look, 5 * 60000);
+  addEventListener('load', function () { setTimeout(look, 1500); }); document.addEventListener('visibilitychange', look); addEventListener('online', look); setInterval(look, 3 * 60000);
   // a line at the top while there is no connection
   function net() { document.documentElement.classList.toggle('offline', !navigator.onLine); } addEventListener('online', net); addEventListener('offline', net); net();
 })();

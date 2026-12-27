@@ -215,7 +215,7 @@ button.step-h { min-height:44px; } .evt .tag, .tag.warn { white-space:normal; }
 @media (max-width:390px) { .px.big .ctl .btn, .px.big .ctl .again { min-width:0; flex:0 1 auto; padding-inline:3px; font-size:calc(11px * var(--tz, 1)); } .px.big .play { min-width:48px; } .px.big .ctl .spd output { min-width:44px; } .px.big .ctl .spd output b { font-size:calc(14px * var(--tz, 1)); } }
 @media (max-width:340px) { .px.big .ctl .spd.tg { display:none; } .deckbar .btn.ghost { padding-inline:4px; } }
 /* no single word left on a last line, no label cut in two */
- h1, h2, h3 { text-wrap:pretty; }
+ h1 { text-wrap:balance; } h2, h3 { text-wrap:pretty; }
 .px.big .opts > * { flex:none; } .px.big .opts > p { max-width:100%; }
 .plb .chips { margin-top:10px; } .plb li small { white-space:nowrap; } .tog input { flex:none; }
 .plb summary .tag { display:inline-block; border-radius:12px; margin:2px 0; vertical-align:middle; }
@@ -294,7 +294,7 @@ summary { list-style:none; cursor:pointer; padding-left:20px; text-indent:-20px;
 .foot details { padding:4px 0 10px; } .foot summary { padding-block:8px; } .foot summary::before { width:5px; height:5px; }
 .noteb .i, .ok-ink .i, .btn .i { flex:none; } .ok-ink .i, b > .i { width:16px; height:16px; vertical-align:-2px; }
 .langsel #lang { width:auto; }
-.tabs.tight a { padding-inline:7px; } .tabs.tight .tabL { display:none; } .tabs.tight .tabS { display:inline; }
+.tabs.tight a { padding-inline:7px; } .tabs.brief .wide, .tabs.brief .clock span { display:none; } .tabs.tight .tabL { display:none; } .tabs.tight .tabS { display:inline; }
 .appbar.tight .gear span, .appbar.bare .brand span:last-child { display:none; } .brand span { white-space:nowrap; }
 /* still too wide: the tabs get a line of their own, as on a phone held upright */
 .tabs.two { flex-wrap:wrap; gap:0; overflow:visible; } .tabs.two a { order:2; flex:1 1 auto; text-align:center; } .tabs.two .who { order:0; flex:none; border-right:0; box-shadow:none; } .tabs.two .gear2 { order:0; flex:none; } .tabs.two .tabr { box-shadow:none; } .tabs.two::before { content:''; order:1; flex:0 0 100%; height:0; }
@@ -407,3 +407,6 @@ body:has(.px.big) .cheer > b { top:calc(5px + env(safe-area-inset-top)); padding
 @media (max-width:480px) { .gpick.many .btn { flex-direction:column; gap:0; line-height:1.25; padding-block:6px; } }
 /* phones: the buttons of a short exercise stand under their sentence */
 @media (max-width:560px) { .drill .db { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; } .drill .db .btn { margin-left:0; } }
+/* a phone held upright: the title of a sheet and the row of buttons under it have little room, so their letters grow by a tenth at most */
+:root { --tz1:min(var(--tz, 1), 1.1); } .px.big .ctl .spd output { white-space:nowrap; } @media (max-width:640px) { .deckbar, .px.big .ctl { --tz:var(--tz1); } }
+@media (max-width:640px), (max-height:500px) { .dt b.long { font-size:calc(13px * var(--tz, 1)); line-height:1.15; -webkit-line-clamp:3; } }

@@ -44,7 +44,8 @@
     function tabs() {
       // larger letters or a narrow window: the word beside the gear goes first
       var top1 = app.querySelector('.appbar'), me1 = top1 && top1.querySelector('.chip-me span'); if (top1) { top1.classList.remove('tight'); top1.classList.toggle('tight', top1.scrollWidth > top1.clientWidth + 1 || me1.scrollWidth > me1.clientWidth + 1); top1.classList.remove('bare'); top1.classList.toggle('bare', top1.scrollWidth > top1.clientWidth + 1 || me1.scrollWidth > me1.clientWidth + 1); }
-      var on = app.querySelector('.tabs .on'); if (!on) return; var b = on.parentNode; b.classList.remove('tight', 'two'); ['tight', 'two'].forEach(function (c) { b.classList.toggle(c, b.scrollWidth > b.clientWidth + 1); }); var gr = b.querySelector('.grow'), at = function (e) { return e.getBoundingClientRect(); };
+      // less air between the names, then the course and the clock in short, and only then a second row
+      var on = app.querySelector('.tabs .on'); if (!on) return; var b = on.parentNode; [[], ['tight'], ['brief'], ['tight', 'brief'], ['tight', 'brief', 'two']].some(function (l) { ['tight', 'brief', 'two'].forEach(function (c) { b.classList.toggle(c, l.indexOf(c) >= 0); }); return b.scrollWidth <= b.clientWidth + 1; }); var gr = b.querySelector('.grow'), at = function (e) { return e.getBoundingClientRect(); };
       b.classList.remove('six', 'thin'); gr.style.minWidth = ''; b.scrollLeft = 0;
       // six names that don't fit in one row with some air between them stand in two rows of three, not five and one
       if (getComputedStyle(b).flexWrap === 'wrap') { var ts = [].filter.call(b.querySelectorAll('a'), function (x) { return !x.classList.contains('who') && !x.classList.contains('gear2'); });
@@ -451,9 +452,21 @@
   addEventListener('hashchange', route); addEventListener('DOMContentLoaded', route);
   addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + (/\/free-\d+-\d+$/.test(x.key) ? x.key.replace(/\/free-(\d+)-(\d+)$/, '/week/$1/$2') : x.key.replace('/', '/play/')), function (open) { App.wanted = open ? S.unseen : null; Unseen(); }); }).catch(function () {}); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hash === '#sw')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
-  // a newer release is out: load it as soon as nobody is playing, typing or practising here
-  var newer = false, tried = ''; try { tried = sessionStorage.getItem('study.release'); } catch (e) { /* private window */ }
-  function typing() { return /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName); }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (!e.data || !e.data.release) return; newer = e.data.release !== '0' && e.data.release !== V && e.data.release !== tried ? e.data.release : false; });
-  setInterval(function () { if (newer && navigator.onLine && Real.idle() && !isPractising() && !Clock.on && !typing() && !modal.innerHTML && (document.hidden || Date.now() - Clock.last() > 3 * 60000)) { try { sessionStorage.setItem('study.release', newer); } catch (e) { return; } newer = false; Store.now(); location.reload(); } }, 15000);
+  // a newer release is out (said by sw.js, or seen by js/offline.js): a page that stayed open loads it by itself, because an older version can show
+  // things that a newer one corrected. Right away when somebody comes back to the page and has not touched it yet; else after three quiet minutes,
+  // but not on a sheet or a lesson, which may be read while playing. Never while something runs, is typed or is open.
+  var newer = '', tried = [], seen = Date.now(), touched = 0; try { tried = (sessionStorage.getItem('study.release') || '').split('@'); } catch (e) { /* private window */ }
+  function typing() { return /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) || [].some.call(document.querySelectorAll('#app textarea, #app input[type=text], #app input[type=search]'), function (x) { return x.value !== x.defaultValue; }); }
+  function quiet() { return navigator.onLine && Real.idle() && !isPractising() && !isPractising('grade') && !Clock.on && !typing() && !modal.innerHTML && !document.querySelector('#app iframe, #app progress:not([hidden])'); }
+  function fresh() {
+    // a reload that still brought the old version (the site hands out copies for some minutes) is tried again after ten minutes
+    if (!newer || tried[0] === newer && !(Date.now() - tried[1] > 6e5) || !quiet()) return;
+    if (!(document.hidden || touched < seen && Date.now() - seen < 15000 || Date.now() - Clock.last() > 3 * 60000 && !/\/(play|week)\//.test(location.hash))) return;
+    try { sessionStorage.setItem('study.release', newer + '@' + Date.now()); } catch (e) { return; } newer = ''; Store.now(); location.reload();
+  }
+  App.newer = function (v) { if (+v > +V && V !== '1') { newer = String(v); fresh(); } };
+  ['pointerdown', 'keydown', 'wheel'].forEach(function (n) { addEventListener(n, function () { touched = Date.now(); }, { passive: true, capture: true }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { seen = Date.now(); fresh(); } });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.release) App.newer(e.data.release); });
+  setInterval(fresh, 15000);
 })();

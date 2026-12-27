@@ -180,7 +180,7 @@
   window.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   window.md = function (o) { return esc(L(o)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
   // a work's number stays in one line with its letters: K. 545, Op. 100, No. 1
-  window.Whole = function (x) { return x.replace(/(^|[\s(》）])(K\.|Op\.|No\.|WoO|BWV|Anh\.|số|n\.º) (?=\d)/g, '$1$2\u00a0').replace('BWV Anh', 'BWV\u00a0Anh').replace(/(Op\.\u00a0\d+) (?=(No\.|số|n\.º))/g, '$1\u00a0').replace(/\b([A-Z]\.) (?=[A-Z])/g, '$1\u00a0').replace(/(\d) (to|a|đến|到) (?=\d)/g, '$1\u00a0$2\u00a0').replace(/》(?=[A-Z])/g, '》\u200b'); };
+  window.Whole = function (x) { return x.replace(/(^|[\s(》）])(K\.|Op\.|No\.|WoO|BWV|Anh\.|số|n\.º) (?=\d)/g, '$1$2\u00a0').replace('BWV Anh', 'BWV\u00a0Anh').replace(/(Op\.\u00a0\d+) (?=(No\.|số|n\.º))/g, '$1\u00a0').replace(/\b([A-Z]\.) (?=[A-Z])/g, '$1\u00a0').replace(/(ô) (?=nhịp)/gi, '$1\u00a0').replace(/(\d) (to|a|đến|到) (?=\d)/g, '$1\u00a0$2\u00a0').replace(/》(?=[A-Z])/g, '》\u200b'); };
   // "G" in English and Chinese, "G (Sol)" in Vietnamese, "Sol (G)" in Spanish
   var DO = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
   window.noteLabel = function (name) { return S.lang === 'vi' && Music.SOLFA[name[0]] ? name + ' (' + Music.SOLFA[name[0]] + name.slice(1) + ')' : S.lang === 'es' && DO[name[0]] ? DO[name[0]] + name.slice(1) + ' (' + name + ')' : name; };
@@ -230,7 +230,8 @@
       // (an earlier try of the same piece, whose recording was replaced, still counts if it has a grade)
       return !l.some(function (m) { return !m.gone && (!m.del || m.score != null && (!m.sum || m.sum.w)); }) && !Object.keys(p.plays).some(function (k) { var m = p.plays[k]; return !m.del && m.secs >= 60 && on(m); });
     },
-    has: function (item, d) { return !!((P.log[d || Store.day()] || {}).i || {})[item]; },
+    // recorded on that day, and not only by tries that were deleted since
+    has: function (item, d) { d = d || Store.day(); if (!((P.log[d] || {}).i || {})[item]) return false; var l = Object.keys(P.takes).map(function (k) { return P.takes[k]; }).filter(function (m) { return m.key === item && Store.day(new Date(m.at)) === d; }); return !l.length || l.some(function (m) { return !m.gone; }); },
     goalOn: function (d, p) { var l = (p || P).log[d] || {}; return l.g && d !== Store.day() ? l.g[1] : Day.goal(p).min; },
     // before the goal changes: the days so far keep the one they had
     keepGoal: function (p) { p = p || P; var n = Day.goal(p).min, d = Store.day(), mon = Store.addDays(-Day.dow(d)), past = p.set.past || [];

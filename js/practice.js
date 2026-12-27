@@ -868,7 +868,11 @@
     if (o.big) {
       host.classList.toggle('nokbd', S.kbd === false); var dt = document.getElementById('dt'); if (dt) dt.classList.toggle('long', L(ex.title).length > 24); if (dt) dt.innerHTML = '<b>' + esc(Whole(L(ex.title))) + '</b>' + (o.by ? '<small>' + esc(o.by) + '</small>' : '');
       // the deck fills the screen below the bar; turning the device or opening a panel sets the music again
-      var bar = document.querySelector('.deckbar'), fit = function () { document.documentElement.style.setProperty('--deck', (host.getBoundingClientRect().top + scrollY) + 'px'); };
+      var bar = document.querySelector('.deckbar'), fit = function () {
+        // a long title: smaller letters in three lines, so that its end (which bars) is not cut off
+        var ttl = bar && bar.querySelector('.dt b'); if (ttl) { ttl.classList.remove('long'); ttl.classList.toggle('long', ttl.scrollHeight > ttl.clientHeight + 2); }
+        document.documentElement.style.setProperty('--deck', (host.getBoundingClientRect().top + scrollY) + 'px');
+      };
       if (window.ResizeObserver) { eye = new ResizeObserver(function () { fit(); clearTimeout(sizeT); sizeT = setTimeout(function () { if (!sheet.clientWidth) return; if ((instEl.clientWidth !== lastK || inst.view === 'keyboard' && tallK() !== lastTall) && !player.playing) showInst([]); if (Math.abs(sheet.clientWidth - lastW) > 4 || Math.abs(sheet.clientHeight - lastH) > 40 && !self.busy()) anew(); else { rows(); if (Math.abs(sheet.clientHeight - lastH) > 40) { clearInterval(lateT); lateT = setInterval(function () { if (self.busy()) return; clearInterval(lateT); if (host.isConnected && Math.abs(sheet.clientHeight - lastH) > 40) anew(); }, 1000); } } }, 120); }); eye.observe(sheet); if (bar) eye.observe(bar); } fit();
       host.querySelector('[data-down]').onclick = function () { $('.takes').scrollIntoView({ block: 'start', behavior: Glide() }); };
       document.addEventListener('click', shut);
