@@ -432,3 +432,5 @@ body:has(.px.big) .cheer > b { top:calc(5px + env(safe-area-inset-top)); padding
 @media (max-height:500px) { .tuner:has(.strs) .tmsg { min-height:28px; } .tuner .tmsg small { display:inline; margin-left:8px; } }
 :lang(zh) :is(li > a .muted, p b, ul:not([class]) > li > b, ol:not([class]) > li > b, dd b) { word-break:normal; }
 @media (max-width:360px) { .dlg h2 { font-size:calc(19px * var(--tz, 1)); } .dlg:has(.dclose) h2 { margin-inline:14px; } }
+/* only in the App Store version: links at the end of Settings, the page of licenses */
+#sync .sgb > .row + p, #sync .btn + p { margin-top:10px; } .lcl { margin:14px 0; padding-left:18px; } .lcl li { margin:8px 0; } .lcc { margin:0 0 10px; } .lcc pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:50vh; overflow:auto; }

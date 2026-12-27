@@ -58,7 +58,7 @@
   A.pages.settings = function () {
     var on = Sync.on(), c = Sync.info();
     // a device that is connected already shows this first: adding another device is what its owner opens Settings for
-    var sync = group('sync', t('sync'), on ? '<span id="systate" role="status">' + syncLine() + '</span>' : t('setSync0'), on ?
+    var sync = SHOP ? group('sync', t('sync'), on ? '<span id="systate" role="status">' + syncLine() + '</span>' : A.cloudSet.state(on), A.cloudSet.html(on, c), on) : group('sync', t('sync'), on ? '<span id="systate" role="status">' + syncLine() + '</span>' : t('setSync0'), on ?
         '<div class="row"><button class="btn primary" id="inv">' + t('addDevice') + '</button><button class="btn" id="now">' + t('syNow') + '</button></div><div id="qr"></div><details class="more"><summary>' + t('syAbout') + '</summary><p>' + t('syWhere') + ' <a target="_blank" rel="noopener" href="https://github.com/' + esc(c.repo) + '">' + esc(c.repo) + ' ' + Ic('ext') + '</a>. ' + t('syWhat', { n: Sync.keep, h: Sync.hours }) + '</p><button class="btn ghost" id="off">' + t('syOff') + '</button><p class="small muted">' + t('syOffN') + '</p></details>' :
         '<p>' + t('jnCard') + '</p><button class="btn primary" data-join>' + t('jnJoin') + '</button><details class="more"><summary>' + t('syFirst') + '</summary><p>' + t('syIntro') + '</p><ol class="todo"><li>' + t('sy1') + ' <a class="btn sm" target="_blank" rel="noopener" href="https://github.com/new?name=music-practice-data&visibility=private&description=Private%20data%20of%20Music%20Self-Study">' + t('sy1b') + ' ' + Ic('ext') + '</a><br><span class="small muted">' + t('sy1n') + '</span></li><li>' + t('sy2') + ' <a class="btn sm" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=Music%20Self-Study&description=Music%20Self-Study%20sync&expires_in=366&contents=write">' + t('sy2b') + ' ' + Ic('ext') + '</a><br><span class="small muted">' + t('sy2n') + '</span></li><li>' + t('sy3') + '</li></ol><form id="syf"><label>' + t('syRepo') + '<input type="text" id="rp" autocomplete="off" autocapitalize="none" spellcheck="false" value="music-practice-data"></label><label>' + t('syTok') + '<input type="password" id="tk" autocomplete="off" placeholder="github_pat_…"></label><button class="btn primary">' + t('syGo') + '</button><p role="status" id="sym"></p></form></details><details class="more"><summary>' + t('syAbout') + '</summary><p>' + t('syPriv', { n: Sync.keep, h: Sync.hours }) + '</p></details>', on);
     A.frame(null, 'settings', '<a class="back" href="#/">' + Ic('left') + ' ' + t('home') + '</a><div class="hero"><h1>' + t('settings') + '</h1></div>' + (on ? sync : '') + '<h2>' + t('learners') + '</h2>' + Store.live().map(function (id) {
@@ -70,8 +70,8 @@
         '<details class="more"><summary>' + t('setMore') + '</summary>' + tog('game', 'gmOn') + tog('real', 'rlSet') + tog('ask', 'askOn') + '<p class="small muted">' + t('askAge') + '</p>' + (Store.live().length > 1 ? '<button class="btn sm ghost" data-rm>' + t('removeL') + '</button>' : '') + '</details>', me) + '</div>';
     }).join('') + '<div class="row"><button class="btn" id="addl">+ ' + t('addL') + '</button><small class="muted grow">' + t('learnersNote') + '</small></div><h2>' + t('setApp') + '</h2>' + (on ? '' : sync) +
       '<div class="card setr"><b class="grow">' + t('micPiano') + '</b><div class="row nomt">' + MicPick.button('x') + Midi.button('x') + Midi.offButton('x') + '</div></div><div class="card setr"><b class="grow">' + t('looks') + '</b><button class="btn" data-theme-btn>' + (Store.dark() ? Ic('sun') + ' ' + t('light') : Ic('moon') + ' ' + t('dark')) + '</button></div>' +
-      group('offline', t('offH'), t('offS'), A.offline.html()) + group('backup', t('backup'), t('bkS'), '<p>' + t('backupNote') + '</p><div class="row"><button class="btn" id="sv">' + t('save') + '</button><label class="btn">' + t('load') + '<input type="file" accept="application/json,.json" id="ld" class="sr"></label><span id="lm" role="status"></span></div>') +
-      '<p class="small muted">' + (window.MusicNative && /^\d/.test(MusicNative.version || '') ? t('verApp', { v: esc(MusicNative.version) }) + '\u00a0· ' : '') + t('ver', { n: A.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d).*/, '$1.$2$3.$4$5') }) + '</p>');
+      group('offline', t(SHOP ? 'opH' : 'offH'), t(SHOP ? 'opS' : 'offS'), A.offline.html()) + group('backup', t('backup'), t('bkS'), '<p>' + t('backupNote') + '</p><div class="row"><button class="btn" id="sv">' + t('save') + '</button><label class="btn">' + t('load') + '<input type="file" accept="application/json,.json" id="ld" class="sr"></label><span id="lm" role="status"></span></div>') +
+      '<p class="small muted">' + (window.MusicNative && /^\d/.test(MusicNative.version || '') ? t('verApp', { v: esc(MusicNative.version) }) + '\u00a0· ' : '') + t('ver', { n: A.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d).*/, '$1.$2$3.$4$5') }) + '</p>' + (SHOP ? A.links() : ''));
     all('.setg', function (d) { d.ontoggle = function () { opened[d.id] = d.open; }; });
     A.offline.wire(app);
     all('[data-l]', function (d) {
@@ -81,7 +81,7 @@
           var k = f.dataset.f; if (k === 'min' && f.value) { Day.setMin(Math.max(1, Math.min(240, +f.value || 10)), pr.data); if (id === S.who) Store.pick(id); Store.progress(); return A.route(true).then(function () { Note('✓ ' + t('saved')); }); }
           if (k === 'course') Day.keepGoal(pr.data); var set = Object.assign({}, pr.data.set, { t: Date.now() });
           if (k === 'name') { pr.name = f.value.trim(); pr.t = Date.now(); }
-          else if (k === 'ask' || k === 'game' || k === 'real') set[k] = f.checked; else if (k === 'course') { set.course = f.value || undefined; /* minutes and days that the learner chose go along to the next level or instrument */ if (f.value && !set.wd) { set.min = (A.course(f.value).goal || Day.start).min; set.days = Day.suggest(set.min); } }
+          else if (k === 'ask' || k === 'game' || k === 'real') { set[k] = f.checked; if (k === 'ask') delete set.aiOk; } else if (k === 'course') { set.course = f.value || undefined; /* minutes and days that the learner chose go along to the next level or instrument */ if (f.value && !set.wd) { set.min = (A.course(f.value).goal || Day.start).min; set.days = Day.suggest(set.min); } }
           if (k !== 'name') pr.data.set = set; if (id === S.who) Store.pick(id); Store.progress(); if (k !== 'ask' && k !== 'game' && k !== 'real') A.route(true); else Clock.paint(); Note('✓ ' + t('saved'));
         };
       });
@@ -90,7 +90,7 @@
       if (r) r.onclick = function () { if (!sure(r)) { r.textContent = t('removeSure'); r.classList.add('danger'); return; } Store.remove(id); Sync.changed(true); A.route(true); };
     });
     $('#addl').onclick = function () { var me = S.who, id = Store.add(''); Family.profiles[id].data.set = { ask: false, t: Date.now() }; Store.pick(me); Store.progress(); opened['l-' + id] = true; Promise.resolve(A.route(true)).then(function () { var x = $('[data-l="' + id + '"] input'); if (x) { x.focus(); x.scrollIntoView({ block: 'center' }); } }); };
-    if (on) {
+    if (SHOP) A.cloudSet.wire(app); else if (on) {
       $('#now').onclick = function () { $('#systate').textContent = t('loading'); Sync.run(); };
       $('#off').onclick = function () { if (!sure(this)) { this.textContent = t('syOffSure'); return; } Sync.off(); A.route(true); };
       $('#inv').onclick = function () {
@@ -126,11 +126,12 @@
     if (cam) m.querySelector('[data-scan]').onclick = function () { var b = this; b.disabled = true; say.textContent = ''; window.MusicNative.scanCode().then(function (v) { b.disabled = false; if (v) join(v); }, function () { b.disabled = false; }); };
     if (pb) pb.onclick = function () { navigator.clipboard.readText().then(join, function () { say.textContent = t('jnHand'); f.focus(); }); };
   }
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-join]')) joinHelp(); });
+  document.addEventListener('click', function (e) { if (!(e.target.closest && e.target.closest('[data-join]'))) return; if (SHOP) { A.goto = 'sync'; location.hash = '#/settings'; } else joinHelp(); });
 
   // ------------------------------------------------------------------ a device joining the family
   A.pages.join = function (a) {
     var x = Sync.readInvite(a[1] || ''); if (a[1]) history.replaceState(null, '', '#/join');       // the key should not stay in the address bar
+    if (SHOP && A.joining) { var j = A.joining; A.joining = null; A.frame(null, '', '<div class="hero"><h1>' + t('joinT') + '</h1></div><p>' + t('loading') + '</p>'); return j.then(who, who); }
     if (!x && !Sync.on()) return A.frame(null, '', '<div class="hero"><h1>' + t('joinT') + '</h1></div><div class="card"><p>' + t('joinBad') + '</p><a class="btn" href="#/settings">' + t('settings') + '</a></div>');
     function who() {
       A.frame(null, '', '<div class="hero"><h1>' + t('joinWho') + '</h1><p class="muted">' + t('joinWhoT') + '</p></div><div class="wholist big">' + Store.live().map(function (id) { return '<button class="btn lg" data-w="' + id + '">' + esc(Store.name(id)) + '</button>'; }).join('') + '<button class="btn lg ghost" data-w="">+ ' + t('addL') + '</button></div><p class="row center"><a class="btn ghost" href="#/family">' + t('joinLook') + '</a></p><div class="card"><p class="small">' + t('sharedNote') + '</p><p class="small muted">' + t(window.MusicNative ? 'joinApp' : 'joinIos') + '</p></div>');

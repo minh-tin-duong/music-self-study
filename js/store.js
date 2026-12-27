@@ -175,7 +175,9 @@
   };
   // Chinese lines may break between any two characters: a number stays with its unit (10 分钟, 第 1 乐章)
   function knit(s) { return S.lang !== 'zh' ? s : s.replace(/第 (?=\d)/g, '第\u00a0').replace(/(\d) ([分小乐年美])([钟节章级时元])/g, '$1\u00a0$2\u2060$3').replace(/(\d) (?=[分周天月日年级首品弦指拍次秒个号](?![\u4e00-\u9fff]))/g, '$1\u00a0'); }
-  window.t = function (k, v) { var w = own(), x = TX[k] || [k, k], s = w && w.ui[k] || x[S.lang === 'vi' ? 1 : 0]; if (v) for (var z in v) s = s.split('{' + z + '}').join(v[z]); return knit(s).replace(/ × /g, '\u00a0×\u00a0'); };
+  // the App Store version of our own app: everything is inside the app, sync goes through iCloud (js/shop.js). A text that would be untrue there has a twin with _s
+  window.SHOP = !!window.MUSIC_STORE;
+  window.t = function (k, v) { if (SHOP && TX[k + '_s']) k += '_s'; var w = own(), x = TX[k] || [k, k], s = w && w.ui[k] || x[S.lang === 'vi' ? 1 : 0]; if (v) for (var z in v) s = s.split('{' + z + '}').join(v[z]); return knit(s).replace(/ × /g, '\u00a0×\u00a0'); };
   window.L = function (o) { var w; return o == null ? '' : typeof o !== 'object' ? String(o) : o[S.lang] || (w = own()) && knit(w.text[o.en + '|' + o.vi] || w.text[o.en] || '') || o.en || ''; };
   window.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   window.md = function (o) { return esc(L(o)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };

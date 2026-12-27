@@ -6,6 +6,9 @@
   function have() { try { return JSON.parse(localStorage.getItem('study.offline')) || {}; } catch (e) { return {}; } }
   function keep(h) { localStorage.setItem('study.offline', JSON.stringify(h)); }
   function base() { return location.origin + location.pathname.replace(/[^/]*$/, ''); }
+  // a line at the top while there is no connection
+  function net() { document.documentElement.classList.toggle('offline', !navigator.onLine); } addEventListener('online', net); addEventListener('offline', net); net();
+  if (window.SHOP) return;                                   // there everything is inside the app: see js/shop.js
   function list() { return fetch('content/files.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }); }
   function changed(files, id, h) { return files.core.concat(files[id] || []).filter(function (f) { return h.files[f[0]] !== f[2]; }); }
   function size(l) { return l.reduce(function (n, f) { return n + f[1]; }, 0); }
@@ -58,6 +61,4 @@
     }).catch(function () {});
   }
   addEventListener('load', function () { setTimeout(look, 1500); }); document.addEventListener('visibilitychange', look); addEventListener('online', look); setInterval(look, 3 * 60000);
-  // a line at the top while there is no connection
-  function net() { document.documentElement.classList.toggle('offline', !navigator.onLine); } addEventListener('online', net); addEventListener('offline', net); net();
 })();

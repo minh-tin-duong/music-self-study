@@ -78,6 +78,8 @@
   // course exercises come as events; full engravings and library pieces as MusicXML
   function openEx(ex, i) {
     if (ex.xmlText) return XmlScore.open(ex.xmlText, ex, i).then(function (e) { e.own = true; return e; });
+    // the App Store version: the notes of some exercises may not be packed into the app, it asks the website for them and keeps them
+    if (!ex.xml && ex.away && !ex.events) return read('site/content/' + i.id + '/exercises.json').then(function (l) { var x = l.filter(function (z) { return z.id === ex.id; })[0]; if (!x || !x.events) throw new Error('no notes: ' + ex.id); ex.events = x.events; return openEx(ex, i); });
     if (!ex.xml) return Promise.resolve(Music.normalize(ex.id, ex, i));
     return text(ex.xml).then(function (x) { return XmlScore.open(x, ex, i); }).then(function (e) { ['credit', 'license', 'licenseUrl', 'where', 'audio', 'libraryId'].forEach(function (k) { e[k] = ex[k]; }); return e; });
   }
@@ -102,6 +104,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.yt[data-yt] button'); if (!b) return; var d = b.parentNode, x = d.dataset; stopSound();
     if (!navigator.onLine) { d.innerHTML = '<p>' + t('vidOff') + '</p>'; return; }
+    if (SHOP) return App.playVideo(d, x);
     var was = d.innerHTML;
     d.innerHTML = '<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(x.t) + '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.yt) + '?autoplay=1&enablejsapi=1&rel=0&playsinline=1' + (x.s ? '&start=' + x.s : '') + (x.e ? '&end=' + x.e : '') + '&hl=' + Lang.loc + '"></iframe>';
     // the whole picture with its full screen button, clear of the course bar above and the bar of a running block below

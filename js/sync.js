@@ -1,4 +1,5 @@
-/* Sync between the family's own devices. Progress and recordings go to one PRIVATE GitHub repository that the family owns,
+/* Sync between the family's own devices. (In the App Store version the same files go to the family's own iCloud, through cloud() below, and no key exists.)
+    Progress and recordings go to one PRIVATE GitHub repository that the family owns,
    with a token that can open that repository only. Nothing is stored anywhere else, and this public app holds no key:
    the token stays in this browser. Files there: progress.json, reviews.json, takes/<learner>/<recording>,
    plays/<learner>/<id>.json (keys pressed on a connected piano), and the family's own sheets: sheets/index.json and sheets/<id>/<file>. */
@@ -8,8 +9,23 @@
   function load() { try { return JSON.parse(localStorage.getItem('study.sync')) || {}; } catch (e) { return {}; } }
   var cfg = load();
   function saveCfg() { try { localStorage.setItem('study.sync', JSON.stringify(cfg)); } catch (e) { console.warn(e); } if (Sync.onstate) Sync.onstate(); }
+  function un(s) { var b = atob(s.replace(/\s/g, '')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  // the App Store version: the native part of the app keeps the files in iCloud and gives answers of the same meaning
+  function native(q, ms) {
+    return new Promise(function (ok, no) {
+      var to = ms && setTimeout(function () { no({ net: 1 }); }, ms); window.MusicNative.cloud(q).then(function (r) { clearTimeout(to); ok(r || {}); }, function (e) { clearTimeout(to); console.warn('cloud', q.do, e); no({ net: 1 }); });
+    }).then(function (r) { if (!r.err) return r; throw r.err === 'gone' ? { gone: 1 } : r.err === 'clash' ? { clash: 1 } : r.err === 'auth' ? { auth: 1 } : r.err === 'wait' ? { limit: 1 } : r.err === 'full' ? { full: 1 } : r.err === 'off' ? { off: 1 } : { net: 1 }; });
+  }
+  function cloud(path, o) {
+    var m = o.method || 'GET', q = { do: m === 'PUT' ? 'put' : m === 'DELETE' ? 'delete' : 'get', path: path.replace(/^\/contents\//, '') };
+    if (m === 'PUT') { q.data = o.body.content; if (o.body.sha) q.etag = o.body.sha; } else if (m === 'GET' && o.etag) q.etag = o.etag;
+    return native(q, o.slow ? 240000 : 25000).then(function (r) {
+      if (m === 'PUT') return { content: { sha: r.etag } }; if (m === 'DELETE') return {}; if (r.same) return null;
+      if (o.keep) etag = r.etag || ''; if (o.tag) o.tag(r.etag || ''); return o.raw ? new Blob([un(r.data)]) : { sha: r.etag, content: r.data };
+    });
+  }
   function call(path, o) {
-    o = o || {}; var ac = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ac) ac.abort(); }, o.slow ? 240000 : 25000);
+    o = o || {}; if (SHOP) return cloud(path, o); var ac = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ac) ac.abort(); }, o.slow ? 240000 : 25000);
     var h = { Accept: o.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', Authorization: 'Bearer ' + (o.token || cfg.token) }; if (o.etag) h['If-None-Match'] = o.etag;
     return fetch(API + path, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined, signal: ac ? ac.signal : undefined, cache: 'no-store' }).then(function (r) {
       clearTimeout(to); if (r.status === 304) return null;
@@ -18,9 +34,9 @@
       if (!r.ok) throw { status: r.status }; if (o.keep) etag = r.headers.get('etag') || ''; if (o.tag) o.tag(r.headers.get('etag') || ''); return o.raw ? r.blob() : r.json();
     }, function () { clearTimeout(to); throw { net: 1 }; });
   }
-  function at(p) { return '/repos/' + cfg.repo + p; }
+  function at(p) { return SHOP ? p : '/repos/' + cfg.repo + p; }
   function b64(buf) { var u = new Uint8Array(buf), s = '', i; for (i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
-  function un64(s) { var b = atob(s.replace(/\s/g, '')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new TextDecoder().decode(u); }
+  function un64(s) { return new TextDecoder().decode(un(s)); }
 
   // ---- progress: read, join with this device's copy, write back when there is something new
   function read() {
@@ -49,7 +65,7 @@
   // ---- the daily review: written once a day outside the app, only read here
   var RV = 'reviews.json', rvTag = '', rvAt = 0;
   function reviews() {
-    if (Date.now() - rvAt < 5 * 60000) return; var h = { raw: 1, etag: rvTag, tag: function (x) { rvTag = x; } };
+    if (SHOP || Date.now() - rvAt < 5 * 60000) return; var h = { raw: 1, etag: rvTag, tag: function (x) { rvTag = x; } };
     return call(at('/contents/' + RV), h).then(function (b) { rvAt = Date.now(); if (!b) return; return b.text().then(function (s) { if (Review.take(JSON.parse(s)) && Sync.onnews) Sync.onnews(); }); }).catch(function (e) { if (e && e.gone) { rvAt = Date.now(); return; } if (e instanceof SyntaxError) { console.warn(e); return; } throw e; });
   }
 
@@ -58,7 +74,7 @@
   function path(who, id, m) { return '/contents/takes/' + who + '/' + id + '.' + m.ext; }
   // beside a recording from a connected piano: the keys and the pedal, so that listening back can light them on every device
   function tpath(who, id) { return '/contents/takes/' + who + '/' + id + '.json'; }
-  function rub(p) { return call(at(p)).then(function (f) { return call(at(p), { method: 'DELETE', body: { message: 'remove', sha: f.sha } }); }).catch(function (e) { if (!e.gone) throw e; }); }
+  function rub(p) { return (SHOP ? Promise.resolve({}) : call(at(p))).then(function (f) { return call(at(p), { method: 'DELETE', body: { message: 'remove', sha: f.sha } }); }).catch(function (e) { if (!e.gone) throw e; }); }
   // the sounds that have to go, the oldest first, and those whose keys stay before the others
   function loud(f) {
     var l = [], sum = 0; Object.keys(Family.profiles).forEach(function (who) { var ts = (Family.profiles[who].data || {}).takes || {}; Object.keys(ts).forEach(function (id) { var m = ts[id]; if (m.up && !m.del && !m.ns) { l.push([who, id, m]); sum += m.secs || 0; } }); });
@@ -91,7 +107,7 @@
       Object.keys(ps).forEach(function (id) {
         var m = ps[id], mine = l.filter(function (x) { return x.rid === id && x.done; })[0]; function ok(up) { m.up = up; m.t = Date.now(); dirty = true; Store.progress(true); }
         if (!m.del && m.at < old) { m.del = true; delete m.runs; m.t = Date.now(); dirty = true; }
-        if (m.del && m.up) jobs.push(function () { return call(at(kpath(who, id))).then(function (f) { return call(at(kpath(who, id)), { method: 'DELETE', body: { message: 'remove', sha: f.sha } }); }).catch(function (e) { if (!e.gone) throw e; }).then(function () { ok(0); }); });
+        if (m.del && m.up) jobs.push(function () { return rub(kpath(who, id)).then(function () { ok(0); }); });
         else if (!m.del && !m.up && mine) jobs.push(function () { return call(at(kpath(who, id)), { method: 'PUT', slow: 1, body: { message: 'keys', content: b64(new TextEncoder().encode(JSON.stringify({ v: 1, at: mine.at, n: mine.n, p: mine.p, l: mine.l }))) } }).catch(function (e) { if (!e.clash) throw e; }).then(function () { ok(1); }); });
       });
     });
@@ -106,7 +122,7 @@
     return call(at('/contents/' + SH), { etag: shTag, tag: function (x) { shTag = x; } }).then(function (f) { if (f) { shIx = JSON.parse(un64(f.content)); shSha = f.sha; } }, function (e) { if (!e.gone) throw e; shIx = { v: 1, sheets: {} }; shSha = shTag = ''; }).then(function () { ix = shIx.sheets; return Sheets.all(); }).then(function (l) {
       var jobs = [], have = {}; l.forEach(function (x) { have[x.id] = x; });
       gone().forEach(function (id) { jobs.push(function () {
-        var e = ix[id]; return (!e || e.del ? Promise.resolve() : e.files.reduce(function (p, z) { return p.then(function () { return call(at('/contents/sheets/' + id + '/' + z.f)); }).then(function (f) { return call(at('/contents/sheets/' + id + '/' + z.f), { method: 'DELETE', body: { message: 'remove', sha: f.sha } }); }).catch(function (x) { if (!x.gone) throw x; }); }, Promise.resolve()).then(function () { ix[id] = { del: true, t: Date.now() }; changed = true; }));
+        var e = ix[id]; return (!e || e.del ? Promise.resolve() : e.files.reduce(function (p, z) { return p.then(function () { return rub('/contents/sheets/' + id + '/' + z.f); }); }, Promise.resolve()).then(function () { ix[id] = { del: true, t: Date.now() }; changed = true; }));
       }); });
       l.forEach(function (x) {
         var e = ix[x.id], t = x.t || x.at; if (gone().indexOf(x.id) >= 0) return;
@@ -140,6 +156,7 @@
   }
   // git keeps old versions; start the history again so that deleted recordings and old copies do not pile up
   function compact() {
+    if (SHOP) { cfg.n = 0; return; }
     var ref = '/git/refs/heads/' + cfg.branch;
     return call(at('/git/ref/heads/' + cfg.branch)).then(function (r) { return call(at('/git/commits/' + r.object.sha)); }).then(function (c) { return call(at('/git/commits'), { method: 'POST', body: { message: 'Music Self-Study data', tree: c.tree.sha, parents: [] } }); }).then(function (c) { return call(at(ref), { method: 'PATCH', body: { sha: c.sha, force: true } }); }).then(function () { cfg.n = 0; });
   }
@@ -151,14 +168,31 @@
       if (light && !was && tag && etag === tag) return newSheets().then(function (x) { if (x) return sheets(); });
       return Promise.resolve(reviews()).then(takes).then(function () { return sheets(); }).then(function () { return dirty ? progress(0) : null; });
     }).then(function () { cfg.last = Date.now(); cfg.err = ''; }).catch(function (e) {
-      dirty = dirty || was; etag = ''; cfg.err = e && e.limit ? 'wait' : e && (e.auth || e.gone) ? 'auth' : navigator.onLine ? 'net' : 'off'; if (!(e && (e.net || e.limit || e.auth || e.gone))) console.warn('sync', e);
-    }).then(saveCfg);
+      dirty = dirty || was; etag = ''; if (e && e.off) { ended(); throw e; } cfg.err = e && e.full ? 'full' : e && e.limit ? 'wait' : e && (e.auth || e.gone) ? 'auth' : navigator.onLine ? 'net' : 'off'; if (!(e && (e.net || e.limit || e.auth || e.gone || e.full))) console.warn('sync', e);
+    }).then(saveCfg, function (e) { if (!(e && e.off)) throw e; });
   }
+  function forget() { cfg = {}; etag = rvTag = shTag = shSha = ''; shIx = null; gone([]); rvAt = 0; Review.clear(); saveCfg(); }
+  // ---- only in the App Store version: switching iCloud on and off, inviting, and an invitation that was accepted
+  // The files are no longer there, or it is another family's storage: what was sent before has to be sent again if this device still has it
+  function anew() { Object.keys(Family.profiles).forEach(function (who) { var d = Family.profiles[who].data || {}; [d.takes, d.plays].forEach(function (l) { Object.keys(l || {}).forEach(function (id) { var m = l[id]; if (m.up && !m.del) { m.up = 0; m.t = Date.now(); } }); }); }); Store.progress(true); }
+  // sync has ended from outside: deleted from iCloud on another device, or taken out of the family. What is on this device stays
+  function ended() { anew(); forget(); cfg.ended = 1; saveCfg(); if (Sync.onended) Sync.onended(); }
+  function state(r) { if (!cfg.token) return; cfg.role = r.role; cfg.people = r.people || 0; saveCfg(); }
+  var shop = {
+    on: function () { return native({ do: 'on' }, 60000).then(function () { forget(); cfg = { token: 'icloud', branch: '' }; dirty = true; saveCfg(); return Sync.run(); }).then(shop.look); },
+    look: function () { return native({ do: 'state' }, 25000).then(function (r) { if (r.on === false && r.account === 'ok' && cfg.token) ended(); else if (r.on && !cfg.token) { forget(); cfg = { token: 'icloud', branch: '' }; dirty = true; Sync.run(); } state(r); return r; }, function () { return {}; }); },
+    off: function () { return native({ do: 'off' }, 60000).then(forget); },
+    erase: function () { return native({ do: 'erase' }, 60000).then(function () { anew(); forget(); }); },
+    invite: function () { return Sync.run().then(function () { return native({ do: 'invite' }); }).then(shop.look); },
+    // (a sending to the storage used so far may still be on its way)
+    joined: function () { return Promise.resolve(busy).then(function () { anew(); forget(); cfg = { token: 'icloud', branch: '' }; dirty = true; saveCfg(); return Sync.run(); }).then(shop.look); }
+  };
+  if (SHOP) addEventListener('load', function () { shop.look(); });
   window.Sync = {
     on: function () { return !!cfg.token; }, info: function () { return cfg; }, keep: KEEP, hours: HOURS,
     run: function (light) {
       if (!cfg.token) return Promise.resolve(); if (busy) { if (!light) again = true; return busy; }
-      return busy = once(light).then(function () { busy = null; var more = again && !cfg.err; again = false; if (more) return Sync.run(); if (dirty && !cfg.err) Sync.changed(); });
+      return busy = once(light).then(function () { busy = null; if (!cfg.token) return; var more = again && !cfg.err; again = false; if (more) return Sync.run(); if (dirty && !cfg.err) Sync.changed(); });
     },
     // everything a person does goes at once; the minutes of the practice clock are gathered for a minute
     changed: function (now) { dirty = true; if (!cfg.token) return; var at = Date.now() + (now ? 1500 : Math.max(4000, 60000 - (Date.now() - lastPush))); if (timer && due <= at) return; clearTimeout(timer); due = at; timer = setTimeout(function () { timer = null; Sync.run(); }, at - Date.now()); },
@@ -171,7 +205,8 @@
       }).then(function () { if (cfg.err) { var e = cfg.err; cfg = {}; saveCfg(); throw e === 'auth' ? { perm: 1 } : { net: 1 }; } });
     },
     dropSheet: function (id) { gone(gone().concat(id)); Sync.changed(true); },
-    off: function () { cfg = {}; etag = rvTag = shTag = shSha = ''; shIx = null; gone([]); rvAt = 0; Review.clear(); saveCfg(); },
+    off: forget,
+    shop: shop,
     // the sound of a recording: from this device if it was made here, else from the private repository
     sound: function (who, id) { return Takes.all().then(function (l) { var x = l.filter(function (z) { return z.rid === id; })[0], m = Family.profiles[who].data.takes[id]; if (x && x.blob.size) return x.blob; if (m.ns) throw { gone: 1, ns: 1 }; if (!cfg.token || !m.up) throw { gone: 1 }; return call(at(path(who, id, m)), { raw: 1, slow: 1 }).then(function (b) { return new Blob([b], { type: m.type }); }); }); },
     // the keys and the pedal of a recording: {keys, p}, or nothing for a recording by microphone
