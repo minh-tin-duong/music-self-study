@@ -64,10 +64,11 @@
       Object.keys(Family.profiles).forEach(function (who) {
         var ts = (Family.profiles[who].data || {}).takes || {};
         Object.keys(ts).forEach(function (id) {
-          var m = ts[id], mine = all.filter(function (x) { return x.rid === id; })[0];
+          // (joining with news from another device puts a new object in the place of m while a job runs)
+          var m = ts[id], mine = all.filter(function (x) { return x.rid === id; })[0], now = function () { return ((Family.profiles[who] || {}).data || {}).takes[id] || m; };
           if (m.up && !m.del && m.at < old) { m.del = true; m.t = Date.now(); }
-          if (m.del && m.up) jobs.push(function () { return rub(path(who, id, m)).then(function () { if (m.k) return rub(tpath(who, id)); }).then(function () { m.up = 0; m.t = Date.now(); freed = dirty = true; Store.progress(true); }); });
-          else if (!m.del && !m.up && mine && m.at > Date.now() - 30 * 864e5 && mine.blob.size < 40e6) jobs.push(function () { return (mine.keys ? call(at(tpath(who, id)), { method: 'PUT', slow: 1, body: { message: 'recording', content: b64(new TextEncoder().encode(JSON.stringify({ v: 1, k: mine.keys, p: mine.p }))) } }).catch(function (e) { if (!e.clash) throw e; }) : Promise.resolve()).then(function () { return mine.blob.arrayBuffer(); }).then(function (b) { return call(at(path(who, id, m)), { method: 'PUT', slow: 1, body: { message: 'recording', content: b64(b) } }); }).catch(function (e) { if (!e.clash) throw e; }).then(function () { m.up = 1; m.t = Date.now(); dirty = true; Store.progress(true); if (Sync.onstate) Sync.onstate(); }); });
+          if (m.del && m.up) jobs.push(function () { return rub(path(who, id, m)).then(function () { if (m.k) return rub(tpath(who, id)); }).then(function () { var x = now(); x.up = 0; x.t = Date.now(); freed = dirty = true; Store.progress(true); }); });
+          else if (!m.del && !m.up && mine && m.at > Date.now() - 30 * 864e5 && mine.blob.size < 40e6) jobs.push(function () { if (now().del) return; return (mine.keys ? call(at(tpath(who, id)), { method: 'PUT', slow: 1, body: { message: 'recording', content: b64(new TextEncoder().encode(JSON.stringify({ v: 1, k: mine.keys, p: mine.p }))) } }).catch(function (e) { if (!e.clash) throw e; }) : Promise.resolve()).then(function () { return mine.blob.arrayBuffer(); }).then(function (b) { return call(at(path(who, id, m)), { method: 'PUT', slow: 1, body: { message: 'recording', content: b64(b) } }); }).catch(function (e) { if (!e.clash) throw e; }).then(function () { var x = now(); x.up = 1; x.t = Date.now(); dirty = true; Store.progress(true); if (Sync.onstate) Sync.onstate(); }); });
         });
       });
       return Plays.all().then(function (l) { keyJobs(l, jobs, old); }).then(function () { return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()); }).then(function () { if (freed || cfg.n > 300) return compact(); });

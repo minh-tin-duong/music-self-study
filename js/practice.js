@@ -21,7 +21,7 @@
   // larger letters set on an iPhone or iPad (17 is Apple's normal size): the text of the app follows, up to a quarter larger
   function letters() {
     if (!window.CSS || !CSS.supports('font', '-apple-system-body') || !CSS.supports('-webkit-touch-callout', 'none')) return; var e = document.createElement('span'); e.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden'; document.body.appendChild(e);
-    var k = parseFloat(getComputedStyle(e).fontSize) / 17; e.remove(); document.documentElement.style.webkitTextSizeAdjust = k > 1.03 ? Math.round(Math.min(1.25, k) * 100) + '%' : '';
+    var k = parseFloat(getComputedStyle(e).fontSize) / 17; e.remove(); document.documentElement.style.setProperty('--tz', k > 1.03 ? Math.round(Math.min(1.25, k) * 100) / 100 : 1);
   }
   // a phone or tablet turned while something is typed: the field must not end up behind the keyboard
   try {
@@ -96,18 +96,20 @@
     var inked = null, sizes = {}; // the print by the width of the sheet: a device turned sideways and back finds the size it had
     // less room than before, because a grade came under the sheet: the notes keep their size. First the space between the lines goes, then the notes
     // get a little smaller, but only as far as the lines that were in view then really fit. Else one line less is better than small notes
-    function lower() {
+    function lower(z) {
       var d = inked.d, n = inked.n, H = lastH - 14, l, h; function high(m) { l = ex.lines; return l[Math.min(m, l.length) - 1][1] - l[0][0]; } function put(k, gap) { if (k < 1) { ex.box.style.width = 100 * k + '%'; ex.box.style.marginLeft = 50 * (1 - k) + '%'; } XmlScore.draw(ex, sheet, d[0] * k, d[1], gap); }
       // three lines and more: the gaps between them give the room that the grade takes, so that as many lines stay in view as before
       var all = ex.lines.length === n, g = d[2] - (inked.e - lastH + 2) / (n - (all ? 1 : .5)); if (n > 2 && inked.e > lastH) {
-        if (g >= 0) { put(1, g); if (high(n) <= H + 8) return; } if (all) { put(1, 0); h = high(n); if (h <= H + 8) return; if (H / h >= .9) { put(H / h, 0); return; } } put(1, d[2]); return;
+        if (g >= 0) { put(1, g); if (high(n) <= H + 8) return; } if (all) { put(1, 0); h = high(n); if (h <= H + 8) return; if (H / h >= .9) { put(H / h, 0); return; }
+          // else fewer lines with more bars in each, if the notes stay nearly as large
+          snug(z, 2); l = ex.lines; if (high(l.length) <= H + 8 && ex.drawn[0] >= .75 * d[0]) return; ex.box.style.width = ex.box.style.marginLeft = ''; } put(1, d[2]); return;
       }
       put(1, d[2]); if (n > 2 || inked.e <= lastH) return; if (d[2]) put(1, 0); l = ex.lines; h = high(n); if (h <= H) { if (n > 1 && d[2]) put(1, Math.min(d[2], (H - h) / (n - 1) * .96)); return; }
       if (H / h < .7) h = high(1); if (h > H) put(Math.max(.6, H / h), 0);
     }
     function engrave() {
       if (o.big) { lastW = sheet.clientWidth; lastH = sheet.clientHeight; } var w = sheet.clientWidth || 600, zoom = o.big ? Math.max(1.05, Math.min(1.35, w / 640)) : w > 700 ? 1.1 : 1;
-      if (ex.osmd) { var size = S.noteSize || 1, z = (o.big ? 1 : size) * (w < 520 ? o.big ? .78 : .72 : !o.big ? .9 : w < 900 ? 1 : 1.12); if (o.big && sizes[lastW] && host.querySelector('.grade')) inked = sizes[lastW]; var same = o.big && inked && inked.w === lastW && inked.s === size && lastH < inked.h && host.querySelector('.grade'); ex.box.style.width = ex.box.style.marginLeft = ''; if (same) lower(); else { XmlScore.draw(ex, sheet, z); if (o.big) { snug(z); if (size !== 1) XmlScore.draw(ex, sheet, ex.drawn[0] * size); inked = sizes[lastW] = { w: lastW, h: lastH, s: size, d: ex.drawn }; } } XmlScore.tidy(ex); middle(); if (band) band.remove(); band = document.createElement('div'); band.className = 'band'; band.hidden = true; ex.box.appendChild(band); index(); curKey = ''; range_(); mark(marks); if (o.big) { rows(); if (!same) { inked.n = lastFrom(0) + 1; inked.e = (edge[inked.n] || 0) - edge[0]; } } wrongs(); if (litAt != null) light(litAt, false, litP); return; }
+      if (ex.osmd) { var size = S.noteSize || 1, z = (o.big ? 1 : size) * (w < 520 ? o.big ? .78 : .72 : !o.big ? .9 : w < 900 ? 1 : 1.12); if (o.big && sizes[lastW] && host.querySelector('.grade')) inked = sizes[lastW]; var same = o.big && inked && inked.w === lastW && inked.s === size && lastH < inked.h && host.querySelector('.grade'); ex.box.style.width = ex.box.style.marginLeft = ''; if (same) lower(z); else { XmlScore.draw(ex, sheet, z); if (o.big) { snug(z); if (size !== 1) XmlScore.draw(ex, sheet, ex.drawn[0] * size); inked = sizes[lastW] = { w: lastW, h: lastH, s: size, d: ex.drawn }; } } XmlScore.tidy(ex); middle(); if (band) band.remove(); band = document.createElement('div'); band.className = 'band'; band.hidden = true; ex.box.appendChild(band); index(); curKey = ''; range_(); mark(marks); if (o.big) { rows(); if (!same) { inked.n = lastFrom(0) + 1; inked.e = (edge[inked.n] || 0) - edge[0]; } } wrongs(); if (litAt != null) light(litAt, false, litP); return; }
       var cs = getComputedStyle(sheet), room = w - 2 - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), tall = function () { return Math.max.apply(null, [].map.call(sheet.querySelectorAll('.sys'), function (x) { return x.getBoundingClientRect().height; })); };
       var put = function (k) { draw = Music.score(ex, room, { staff: staff, names: names, zoom: zoom * k, label: esc(L(ex.title)) }); sheet.innerHTML = draw.html; var s = sheet.querySelectorAll('.sys'); return s.length ? s[s.length - 1].getBoundingClientRect().bottom - s[0].getBoundingClientRect().top : Infinity; }, H = sheet.clientHeight - 24;
       if (put(1) < H * .72 && o.big && w >= 520) { var big = 1.75; while (big > 1.1 && put(big) > H) big -= .15; if (big <= 1.1) put(1); }
@@ -127,14 +129,14 @@
     // a learner's own size (more options) counts from here: 100% is the print that fills the page best
     // a slightly larger or smaller print when that fills the page with whole lines. Most lines count, not the one that is taller than all others: a page with
     // such a line shows one line less
-    function snug(z) {
+    function snug(z, page) {
       var H = sheet.clientHeight - 16, l = ex.lines, most = function (a) { return a.sort(function (x, y) { return x - y; })[Math.floor((a.length - 1) * .75)]; }, high = l.map(function (x, k) { return k ? x[1] - l[k - 1][1] : x[1] - x[0]; }), p = Math.max(1, most(high)), max = Math.max.apply(null, high), n = Math.max(1, Math.floor(H / p)), f = H / (n * p); if (H < 80) return;
       // a short piece: all of it on one page, with the bars shared out over the lines so that the notes are as large as possible
       var all = function () { var q = ex.lines; return q[q.length - 1][1] - q[0][0]; };
-      if (l.length && all() < H * 1.5) {
+      if (l.length && all() < H * (page || 1.5)) {
         var gaps, room, best = null, m, per, was = 0, k, i, h; for (m = 1; m <= 6 && m <= ex.bars; m++) {
           per = Math.ceil(ex.bars / m); if (per === was) continue; was = per;
-          for (k = 1.9, i = 0; i < 12 && k > (best ? best.k * 1.02 : .8); i++) { XmlScore.draw(ex, sheet, z * k, per); h = all(); if (ex.lines.length <= Math.ceil(ex.bars / per) && h <= H) { best = { k: k, per: per }; break; } k *= h > H ? Math.max(.7, Math.min(.96, Math.sqrt(H / h))) : .94; }
+          for (k = 1.9, i = 0; i < 12 && k > (best ? best.k * 1.02 : page ? .72 : .8); i++) { XmlScore.draw(ex, sheet, z * k, per); h = all(); if (ex.lines.length <= Math.ceil(ex.bars / per) && h <= H) { best = { k: k, per: per }; break; } k *= h > H ? Math.max(.7, Math.min(.96, Math.sqrt(H / h))) : .94; }
         }
         if (best) {
           XmlScore.draw(ex, sheet, z * best.k, best.per); gaps = ex.lines.length - 1; room = gaps ? Math.min((H - all()) / gaps, .45 * (ex.lines[0][1] - ex.lines[0][0])) : 0;
@@ -798,7 +800,7 @@
     function partText(r, a, b) { return (r.hand ? t(r.hand === 'L' ? 'hdL' : 'hdR') : '') + (a || b < ex.bars - 1 ? (r.hand ? ', ' : '') + bars2(a, b) : ''); }
     // earlier tries of the same thing: of the whole piece, or of just these bars with the same hands
     function since(r, a, b, whole) {
-      var l = whole ? ((P.grades[key] || {}).v === Grade.V && P.grades[key].h || []) : Object.keys(P.takes).map(function (id) { return P.takes[id]; }).filter(function (m) { return m.key === key && m.gone !== 1 && m.v === Grade.V && m.score != null && m.sum && !m.sum.w && (m.sum.h || '') === (r.hand || '') && m.sum.a === a + ex.firstBar && m.sum.b === b + ex.firstBar; }).map(function (m) { return [m.at, m.score]; });
+      var l = whole ? ((P.grades[key] || {}).v === Grade.V && P.grades[key].h || []) : Object.keys(P.takes).map(function (id) { return P.takes[id]; }).filter(function (m) { return m.key === key && !m.gone && m.v === Grade.V && m.score != null && m.sum && !m.sum.w && (m.sum.h || '') === (r.hand || '') && m.sum.a === a + ex.firstBar && m.sum.b === b + ex.firstBar; }).map(function (m) { return [m.at, m.score]; });
       l = l.filter(function (x) { return r.at && x[0] < r.at; }).sort(function (x, y) { return x[0] - y[0]; }); if (!l.length) return whole && r.at ? '<div class="small muted">' + t('gFirst') + '</div>' : '';
       var last = l[l.length - 1][1], top = Math.max.apply(null, l.map(function (x) { return x[1]; })), d = function (n) { return '<b class="' + (n > 0 ? 'ok-ink' : 'muted') + '">' + (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n) + '</b>'; };
       return '<div class="gsince">' + (r.score > top ? '<b class="ok-ink">' + Ic('star') + ' ' + t(whole ? 'gmBest' : 'gmBestP', { n: r.score - top }) + '</b> ' : '') + '<span>' + t('gLast', { n: last }) + ' ' + d(r.score - last) + '</span><span>' + t(whole ? 'gTop' : 'gTopP', { n: top }) + '</span></div>';
@@ -929,7 +931,7 @@
       // the button under the finger keeps the recording; deleting is the new one beside it
       function del() {
         var y = d.querySelector('.dy'), n = d.querySelector('.dn1'); if (y) { y.remove(); n.remove(); b.textContent = t('del'); return; } b.textContent = t('keepIt'); y = document.createElement('button'); y.className = 'btn sm danger dy'; y.textContent = t('delSure'); y.onclick = function () { Takes.unshare(x.rid); Takes.del(x.id).then(again); }; b.before(y);
-        n = document.createElement('small'); n.className = 'muted dn1'; n.textContent = x.score != null ? t('delN') : ''; d.appendChild(n);
+        n = document.createElement('small'); n.className = 'muted dn1'; n.textContent = x.score != null ? t('rdAll') : ''; d.appendChild(n);
       }
     });
   };

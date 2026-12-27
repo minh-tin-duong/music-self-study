@@ -446,6 +446,8 @@
   };
   // when the learner last moved the page by hand
   App.moved = 0; ['wheel', 'touchmove'].forEach(function (n) { addEventListener(n, function () { App.moved = Date.now(); }, { passive: true }); }); addEventListener('keydown', function (e) { if (/^(Page|Arrow)(Up|Down)$|^(Home|End)$/.test(e.key)) App.moved = Date.now(); });
+  // in the iPad and iPhone app the clock stands on a bar of its own above the page: no halves of buttons under it while the header leaves
+  if (window.MusicNative || navigator.standalone) addEventListener('scroll', function () { document.documentElement.classList.toggle('left', scrollY > 6); }, { passive: true });
   addEventListener('hashchange', route); addEventListener('DOMContentLoaded', route);
   addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + (/\/free-\d+-\d+$/.test(x.key) ? x.key.replace(/\/free-(\d+)-(\d+)$/, '/week/$1/$2') : x.key.replace('/', '/play/')), function (open) { App.wanted = open ? S.unseen : null; Unseen(); }); }).catch(function () {}); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hash === '#sw')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });

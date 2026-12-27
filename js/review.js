@@ -14,11 +14,11 @@
   // The same piece opened from two courses is one piece, and a run that was also recorded with the button counts once.
   function pieces(p, d) {
     var by = {}, name = {}, add = function (k, x) { var id = k.split('/').slice(1).join('/') || k; k = name[id] = name[id] || k; (by[k] = by[k] || []).push(x); };
-    Object.keys(p.takes).forEach(function (id) { var m = p.takes[id], s = m.sum; if (m.score == null || m.gone === 1 || Store.day(new Date(m.at)) !== d) return; add(m.key, { m: m, n: m.score, at: m.at, w: !s || !!s.w, a: s && s.a, b: s && s.b, q: s && s.q, take: true }); });
+    Object.keys(p.takes).forEach(function (id) { var m = p.takes[id], s = m.sum; if (m.score == null || m.gone || Store.day(new Date(m.at)) !== d) return; add(m.key, { m: m, id: id, n: m.score, at: m.at, w: !s || !!s.w, a: s && s.a, b: s && s.b, q: s && s.q, take: true }); });
     Object.keys(p.plays || {}).forEach(function (id) { var c = p.plays[id]; if (c.del || Store.day(new Date(c.at)) !== d) return; (c.runs || []).forEach(function (r) { if (taped(p, c.at + r.o * 1000, r.d * 1000)) return; add(r.k, { m: { name: r.name, sum: r.sum }, n: r.n, at: c.at + r.o * 1000, w: !!r.w, a: r.a, b: r.b, q: r.q, h: r.h }); }); });
     return Object.keys(by).map(function (k) {
       var l = by[k].sort(function (a, b) { return a.at - b.at; }), w = l.filter(function (x) { return x.w; }), top = w.length ? w.reduce(function (a, b) { return b.n >= a.n ? b : a; }) : null, c = change(l);
-      return { k: k, m: (top || l[l.length - 1]).m, n: top ? top.n : null, first: top ? w[0].n : null, tries: l.filter(function (x) { return !x.m || !x.m.auto; }).length || 1, whole: w.length, at: l[l.length - 1].at, better: c.better, still: c.still };
+      return { k: k, m: (top || l[l.length - 1]).m, id: top && top.id, n: top ? top.n : null, first: top ? w[0].n : null, tries: l.filter(function (x) { return !x.m || !x.m.auto; }).length || 1, whole: w.length, at: l[l.length - 1].at, better: c.better, still: c.still };
     }).sort(function (a, b) { return a.at - b.at; });
   }
   // bars that went wrong at first and right at the last try, and bars still wrong; a hand played alone is left out

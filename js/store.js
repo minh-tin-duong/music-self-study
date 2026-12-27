@@ -17,7 +17,7 @@
      grades {"guitar/<piece>": {best, last, n:{device: tries}, t, h:[[time, score]]}}   review {key: {due, days, t}}
      start {course: {week, t}}   plan {day: {course: {items, t}}} */
   /* takes {id: {key, at, secs, score, type, ext, from, a, b, up, del, t}}   sum (Coach.facts) says what was heard, for the day's summary; notes {id: {kind, text, by, at, take, mark, seen, t}}: from the family
-     gone in a take: 1 deleted with its grade, 2 only the recording deleted; it is so on every device, see rid of() and undo()
+     gone in a take: deleted for good together with its grade, on every device, see Takes.drop and undo() (2 was written for one evening in 2026 and means the same)
      focus {"guitar/<piece>": {a, b, kind, speed, ok, tries, t}}: bars still to repair; {"guitar": {w, s, ok, t}}: a session to repeat; {"boss/guitar/<monday>": {id, won, t}}
      events {<event id>: {on, steps, pieces, status, result, t}}   plays: see js/real.js; mic 1 = heard through the microphone
      zero {all: {t, d}}: the learner began again from zero at that moment, on day d, see since() */
@@ -49,7 +49,7 @@
   // A recording that was deleted together with its grade: the grade leaves the history of the piece, also when another device that did not know of it yet
   // brings it back. The best is worked out anew only if it came from a deleted one, because the history holds the last 30 tries only.
   function undo(o) {
-    var out = {}; Object.keys(o.takes || {}).forEach(function (id) { var m = o.takes[id]; if (m.gone === 1 && m.score != null) (out[m.key] = out[m.key] || {})[m.at] = m.score; });
+    var out = {}; Object.keys(o.takes || {}).forEach(function (id) { var m = o.takes[id]; if (m.gone && m.score != null) (out[m.key] = out[m.key] || {})[m.at] = m.score; });
     Object.keys(out).forEach(function (k) {
       var g = o.grades[k], x = out[k], h, top; if (!g) return; h = (g.h || []).filter(function (z) { return !(z[0] in x); }); if (!h.length) { delete o.grades[k]; return; }
       top = max.apply(null, h.map(function (z) { return z[1]; })); if (h.length === g.h.length && !(g.t in x) && !(g.best > top && Object.keys(x).some(function (z) { return x[z] === g.best; }))) return;
@@ -91,7 +91,7 @@
     if (old) Object.keys(old.done || {}).forEach(function (k) { d0.done[k] = { d: old.done[k], t: 1 }; });
     F.profiles[id0] = { name: '', t: 0, c: Date.now(), data: d0 }; S.who = id0;
   }
-  Object.keys(F.profiles).forEach(function (id) { var x = F.profiles[id]; x.data = since(fill(x.data), zero(x.data)); });
+  Object.keys(F.profiles).forEach(function (id) { var x = F.profiles[id]; x.data = undo(since(fill(x.data), zero(x.data))); });
   // in the order they were added (c), so that "Learner 1" stays Learner 1; learners from before c existed come first
   function live() { return Object.keys(F.profiles).filter(function (k) { return !F.profiles[k].del; }).sort(function (a, b) { return (F.profiles[a].c || 0) - (F.profiles[b].c || 0) || (a < b ? -1 : 1); }); }
   function pick(id) {
@@ -222,9 +222,9 @@
     recs: function (d, p) { p = p || P; d = d || Store.day(); var n = sum((p.log[d] || {}).r); return n && Day.wiped(d, p) ? 0 : n; },
     // every recording of that day was deleted together with its grade, and nothing was played on a connected piano for a minute: the day has no recording any more
     wiped: function (d, p) {
-      var on = function (m) { return Store.day(new Date(m.at)) === d; }, l = Object.keys(p.takes).map(function (k) { return p.takes[k]; }), last = {}; if (!l.some(function (m) { return m.gone === 1 && on(m); })) return false;
-      l.filter(on).forEach(function (m) { if (!last[m.key] || m.at > last[m.key].at) last[m.key] = m; });
-      return Object.keys(last).every(function (k) { return last[k].gone === 1; }) && !Object.keys(p.plays).some(function (k) { var m = p.plays[k]; return !m.del && m.secs >= 60 && on(m); });
+      var on = function (m) { return Store.day(new Date(m.at)) === d; }, l = Object.keys(p.takes).map(function (k) { return p.takes[k]; }).filter(on); if (!l.some(function (m) { return m.gone; })) return false;
+      // (an earlier try of the same piece, whose recording was replaced, still counts if it has a grade)
+      return !l.some(function (m) { return !m.gone && (!m.del || m.score != null && (!m.sum || m.sum.w)); }) && !Object.keys(p.plays).some(function (k) { var m = p.plays[k]; return !m.del && m.secs >= 60 && on(m); });
     },
     has: function (item, d) { return !!((P.log[d || Store.day()] || {}).i || {})[item]; },
     goalOn: function (d, p) { var l = (p || P).log[d] || {}; return l.g && d !== Store.day() ? l.g[1] : Day.goal(p).min; },
@@ -327,20 +327,18 @@
     var ty = (x.blob.type || 'audio/webm').split(';')[0]; P.takes[x.rid] = { key: x.key, name: x.name, at: x.at, secs: x.secs, type: x.blob.type, ext: /mp4|aac/.test(ty) ? 'm4a' : /ogg/.test(ty) ? 'ogg' : /wav/.test(ty) ? 'wav' : 'webm', from: x.from, a: x.a, b: x.b, t: Date.now() }; if (x.keys) P.takes[x.rid].k = 1; if (x.hand) P.takes[x.rid].hand = x.hand;
     Store.progress(true); if (window.Sync) Sync.changed(true);
   };
-  // deleted for good, on every device: keep leaves the grade in the progress, otherwise it goes too
-  Takes.drop = function (who, rid, keep) {
+  // deleted for good with its grade, on every device
+  Takes.drop = function (who, rid) {
     var f = F.profiles[who]; if (f && who !== S.who) f.data = fill(f.data); var p = f && f.data, m = p && p.takes[rid], fx = m && p.focus[m.key];
-    if (m && !(m.gone === 1 || keep && m.gone)) {
-      m.del = true; m.gone = keep ? 2 : 1; m.t = Date.now(); if (S.unseen === rid) { delete S.unseen; Store.settings(); }
-      if (!keep) {
-        // bars that this grade put on the list of repairs leave it as well, unless a later try speaks for them
-        delete m.sum; if (fx && !fx.ok && fx.t >= m.at && !((p.grades[m.key] || {}).h || []).some(function (z) { return z[0] > m.at; })) { fx.ok = true; fx.t = Date.now(); } undo(p);
-      }
+    if (m && !m.gone) {
+      m.del = true; m.gone = 1; m.t = Date.now(); if (window.Sync && Sync.on()) m.up = 1; /* a sending may be on its way: look for the file and take it away, also if it was never said to have arrived */ if (S.unseen === rid) { delete S.unseen; Store.settings(); }
+      // bars that this grade put on the list of repairs leave it as well, unless a later try speaks for them
+      delete m.sum; if (fx && !fx.ok && fx.t >= m.at && !((p.grades[m.key] || {}).h || []).some(function (z) { return z[0] > m.at; })) { fx.ok = true; fx.t = Date.now(); } undo(p);
       Store.progress(true); if (window.Sync) Sync.changed(true);
     }
     return Takes.all().then(function (l) { return Promise.all(l.filter(function (x) { return x.rid === rid; }).map(function (x) { return Takes.del(x.id); })); }).catch(function (e) { console.warn(e); });
   };
-  Takes.unshare = function (rid) { return Takes.drop(S.who, rid, true); };
+  Takes.unshare = function (rid) { return Takes.drop(S.who, rid); };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   setTimeout(Store.sweep, 1500);
   addEventListener('pagehide', Store.now); document.addEventListener('visibilitychange', function () { if (document.hidden) Store.now(); });
