@@ -144,7 +144,7 @@
     addDays: function (n, from) { var d = from ? new Date(from + 'T12:00') : new Date(); d.setDate(d.getDate() + n); return Store.day(d); }
   };
   Store.settings();
-  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (!S.theme) Store.settings(); }); } catch (e) {}
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (!S.theme) { Store.settings(); dispatchEvent(new Event('devicelook')); } }); } catch (e) {}
   /* Languages. English and Vietnamese stand side by side in js/texts.js and in the lessons ({en, vi}).
      Chinese and Spanish have files of their own, read only by those who chose them: js/lang-<zh|es>.js (buttons and messages) and
      content/lang/<zh|es>/<folder of content>.json (lessons), where the English text is the key. A text that is missing there shows in English;
