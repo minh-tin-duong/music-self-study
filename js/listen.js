@@ -67,7 +67,7 @@
   function clip(at, r, f) {
     var p = at - (Date.now() - performance.now()), b = cut(p + r.o * 1000 - 600, p + (r.o + r.d) * 1000 + 800); if (!b || who !== S.who) return;
     var x = { rid: Store.rid(), who: who, key: r.k, name: r.name, title: f.ex.title, at: Math.round(at + (r.o + r.d) * 1000), secs: r.d, from: 0, a: f.a, b: f.b, blob: b, score: r.n };
-    Takes.share(x); Day.recorded(r.k, Store.day(new Date(x.at))); var m = P.takes[x.rid]; m.auto = 1; m.score = r.n; m.sum = r.sum; Store.progress(true); return Takes.add(x).catch(function (e) { console.warn(e); });
+    Takes.share(x, true); Day.recorded(r.k, Store.day(new Date(x.at))); var m = P.takes[x.rid]; m.score = r.n; m.sum = r.sum; Store.progress(true); return Takes.add(x).catch(function (e) { console.warn(e); });
   }
 
   // ------------------------------------------------------------------ start, stop, and what iPhone and iPad do to a page in the background

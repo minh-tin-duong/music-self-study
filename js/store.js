@@ -1,5 +1,5 @@
 /* Settings, language, learner profiles and progress (localStorage); recordings and own sheets (IndexedDB).
-   Everything is on this device. If the family turns sync on, js/sync.js copies progress and one recording per piece and day
+   Everything is on this device. If the family turns sync on, js/sync.js copies progress and the recordings
    to the family's own private storage. Own sheets always stay here. */
 (function () {
   'use strict';
@@ -67,8 +67,8 @@
       log: union(a.log, b.log, function (x, y) { var o = { s: union(x.s, y.s, max), r: union(x.r, y.r, max), i: union(x.i, y.i, max) }; if (x.p || y.p) o.p = union(x.p, y.p, max); if (x.g || y.g) o.g = !x.g || y.g && (y.g[0] > x.g[0] || y.g[0] === x.g[0] && y.g[1] > x.g[1]) ? y.g : x.g; if (x.z || y.z) o.z = max(x.z || 0, y.z || 0); return o; }),
       // v: the rule of js/grade.js the grades were worked out by; two rules are never mixed, the newer one stays
       grades: union(a.grades, b.grades, function (x, y) {
-        var n = newer(x, y), h = {}, vx = x.v || 0, vy = y.v || 0, l = vx === vy ? [x, y] : [vx > vy ? x : y]; if (l.length < 2) n = l[0]; l.forEach(function (g) { (g.h || []).forEach(function (z) { h[z[0]] = z; }); });
-        var o = { best: max.apply(null, l.map(function (g) { return g.best; }).concat(0)), last: n.last, t: n.t, name: n.name || x.name || y.name, n: union(x.n, y.n, max), h: Object.keys(h).sort().map(function (k) { return h[k]; }).slice(-30) }; if (vx || vy) o.v = Math.max(vx, vy); return o;
+        var n = newer(x, y), h = {}, vx = x.v || 0, vy = y.v || 0, l = vx === vy ? [x, y] : [vx > vy ? x : y]; if (l.length < 2) n = l[0]; l.forEach(function (g) { (g.h || []).forEach(function (z) { if (!h[z[0]] || z[1] > h[z[0]][1]) h[z[0]] = z; }); });
+        var o = { best: max.apply(null, l.map(function (g) { return g.best; }).concat(0)), last: h[n.t] ? h[n.t][1] : n.last, t: n.t, name: n.name || x.name || y.name, n: union(x.n, y.n, max), h: Object.keys(h).sort().map(function (k) { return h[k]; }).slice(-30) }; if (vx || vy) o.v = Math.max(vx, vy); return o;
       }),
       // whichever device planned the day first keeps its plan
       plan: union(a.plan, b.plan, function (x, y) { return union(x, y, function (p, q) { return p.t <= q.t ? p : q; }); })
@@ -318,7 +318,7 @@
         var beat = Date.now() - Math.max(meta ? meta.beat : 0, now ? now.beat : 0) < 10000, lock = navigator.locks && meta && meta.lock;
         return (beat && lock ? held().catch(function () { return beat; }) : Promise.resolve(beat)).then(function (busy) {
         if (busy) return new Promise(function (ok) { setTimeout(function () { ok(Draft.rescue()); }, lock ? 4000 : 11000); });
-        if (!meta || !now || now.from == null || now.secs - now.from < 3 || !l.length || Store.past(live().indexOf(meta.who) >= 0 ? meta.who : S.who, meta.at)) { wipe(n); return null; }
+        if (!meta || !now || now.from == null || now.secs - now.from < 3 || !l.length && !(now.keys && now.keys.length > 1) || Store.past(live().indexOf(meta.who) >= 0 ? meta.who : S.who, meta.at)) { wipe(n); return null; }
         // already among the recordings: only the copy was left behind
         return Takes.all().then(function (saved) { if (meta.rid && saved.some(function (x) { return x.rid === meta.rid; })) { wipe(n); return last(); }
         var from = now.keys && now.keys.length ? Math.max(0, now.keys[0][0] - .25) : now.from, x = { rid: meta.rid || Store.rid(), who: live().indexOf(meta.who) >= 0 ? meta.who : S.who, name: meta.name, key: meta.key, title: meta.title, at: meta.at, secs: Math.round(now.secs - from), from: Math.max(0, from - .25), a: meta.a, b: meta.b, blob: new Blob(l, { type: meta.type }) };
@@ -326,11 +326,16 @@
       });
     }
   };
-  // what the family sees of a recording: one per piece and day, the newest replaces the earlier one
-  Takes.share = function (x) {
-    var day = Store.day(new Date(x.at)); Object.keys(P.takes).forEach(function (id) { var m = P.takes[id]; if (m.sum && m.at < Date.now() - 30 * 864e5) { delete m.sum; m.t = Date.now(); } if (!m.del && m.key === x.key && Store.day(new Date(m.at)) === day) { m.del = true; m.t = Date.now(); } });
-    var ty = (x.blob.type || 'audio/webm').split(';')[0]; P.takes[x.rid] = { key: x.key, name: x.name, at: x.at, secs: x.secs, type: x.blob.type, ext: /mp4|aac/.test(ty) ? 'm4a' : /ogg/.test(ty) ? 'ogg' : /wav/.test(ty) ? 'wav' : 'webm', from: x.from, a: x.a, b: x.b, t: Date.now() }; if (x.keys) P.takes[x.rid].k = 1; if (x.hand) P.takes[x.rid].hand = x.hand;
+  // what the family sees: every recording, until somebody deletes it. Of the pieces that the microphone caught by itself (auto) only the best of the day
+  Takes.share = function (x, auto) {
+    var day = Store.day(new Date(x.at)); Object.keys(P.takes).forEach(function (id) { var m = P.takes[id]; if (m.sum && m.at < Date.now() - 30 * 864e5) { delete m.sum; m.t = Date.now(); } if (auto && m.auto && !m.del && m.key === x.key && Store.day(new Date(m.at)) === day) { m.del = true; m.t = Date.now(); } });
+    var ty = (x.blob.type || 'audio/webm').split(';')[0]; P.takes[x.rid] = { key: x.key, name: x.name, at: x.at, secs: x.secs, type: x.blob.type, ext: /mp4|aac/.test(ty) ? 'm4a' : /ogg/.test(ty) ? 'ogg' : /wav/.test(ty) ? 'wav' : 'webm', from: x.from, a: x.a, b: x.b, t: Date.now() }; if (x.keys) P.takes[x.rid].k = 1; if (!x.blob.size) P.takes[x.rid].ns = 1; if (auto) P.takes[x.rid].auto = 1; if (x.hand) P.takes[x.rid].hand = x.hand;
     Store.progress(true); if (window.Sync) Sync.changed(true);
+  };
+  // until 2026-12-27 a newer recording of the same day put the earlier one away. The device that made it still has it, and brings it back
+  Takes.back = function (all) {
+    var n = 0; all.forEach(function (x) { var m = (((F.profiles[x.who || S.who] || {}).data || {}).takes || {})[x.rid]; if (m && m.del && !m.gone && !m.auto) { m.del = false; m.up = 0; m.t = Date.now(); n++; } });
+    if (n) Store.progress(true); return n;
   };
   // deleted for good with its grade, on every device
   Takes.drop = function (who, rid) {
@@ -343,8 +348,14 @@
     }
     return Takes.all().then(function (l) { return Promise.all(l.filter(function (x) { return x.rid === rid; }).map(function (x) { return Takes.del(x.id); })); }).catch(function (e) { console.warn(e); });
   };
+  // the grade of a saved recording was worked out again by a corrected rule and is higher now: in the account of the recording and in the history of the piece
+  Takes.raise = function (who, rid, n, sum) {
+    var D = (F.profiles[who] || {}).data, m = D && D.takes[rid], g = m && D.grades[m.key]; if (!m || m.gone || m.score == null || !(n > m.score) || (m.v || 1) !== Grade.V) return false;
+    m.score = n; m.t = Date.now(); if (sum) m.sum = sum; if (g && (g.h || []).some(function (z) { return z[0] === m.at; })) { g.h = g.h.map(function (z) { return z[0] === m.at ? [z[0], max(z[1], n)] : z; }); g.best = max(g.best, n); if (g.t === m.at) g.last = max(g.last, n); }
+    Store.progress(true); Sync.changed(true); return true;
+  };
   Takes.unshare = function (rid) { return Takes.drop(S.who, rid); };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-  setTimeout(Store.sweep, 1500);
+  setTimeout(function () { Store.sweep(); Takes.all().then(function (l) { if (Takes.back(l) && window.Sync) Sync.changed(true); }); }, 1500);
   addEventListener('pagehide', Store.now); document.addEventListener('visibilitychange', function () { if (document.hidden) Store.now(); });
 })();

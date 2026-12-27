@@ -102,7 +102,7 @@
   function recorder(el, i, id, name) {
     var key = i.id + '/' + id, rec = null; el.innerHTML = '<div class="ctl ownrec"><button class="btn primary recb">' + Ic('rec') + ' ' + t('ownRec') + '</button>' + MicPick.button() + '<span role="status"></span></div><div class="takes"></div>';
     var b = el.querySelector('.recb'), msg = el.querySelector('[role=status]');
-    function takes() { Takes.mine().then(function (l) { if (el.isConnected) { var box = el.querySelector('.takes'); takeList(box, l.filter(function (z) { return z.key === key; }).reverse().slice(0, 5), takes); A.others(l.map(function (x) { return x.rid; }), key).then(function (h) { if (h) box.insertAdjacentHTML('beforeend', h); }); } }); } takes(); addEventListener('progressnews', takes);
+    function takes() { Takes.mine().then(function (l) { if (el.isConnected) { var box = el.querySelector('.takes'); takeList(box, l.filter(function (z) { return z.key === key; }).reverse(), takes, null, 5); A.others(l.map(function (x) { return x.rid; }), key).then(function (h) { if (h) box.insertAdjacentHTML('beforeend', h); }); } }); } takes(); addEventListener('progressnews', takes);
     var iv = setInterval(function () { if (rec) { var s = Math.round((Date.now() - rec.t0) / 1000); msg.innerHTML = '<span class="reco"><i></i>' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + '</span>'; } }, 500);
     // iPhone and iPad stop a page that is left: the recording ends there
     function left() { if (document.hidden && rec && !rec.end && (window.MusicNative || MicPick.device() === 'ios')) { rec.end = Date.now(); rec.mr.stop(); } }

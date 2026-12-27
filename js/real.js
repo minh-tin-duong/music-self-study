@@ -209,11 +209,11 @@
     });
   }
   function count(c, r) {
-    var D = (Family.profiles[c.who] || {}).data; if (!D) return; var me = c.who === S.who, f = r.full, day = Store.day(), at = c.at + r.o * 1000, foc = D.focus[r.k], cover = foc && foc.a != null && !r.h && f.a <= foc.a && f.b >= foc.b;
+    var D = (Family.profiles[c.who] || {}).data; if (!D) return; var me = c.who === S.who, f = r.full, day = Store.day(), at = f.at = c.at + r.o * 1000, foc = D.focus[r.k], cover = foc && foc.a != null && !r.h && f.a <= foc.a && f.b >= foc.b;
     if (me && Store.day(new Date(at)) === day && !Day.has(r.k) && (r.w || cover || !r.h && (r.b - r.a + 1) / f.ex.bars >= .5)) Day.mark(r.k);
     if (r.w) {
       var g = Grade.book(D.grades[r.k]), d0 = Store.day(new Date(at)), top = (g.h || []).filter(function (h) { return Store.day(new Date(h[0])) === d0; }).reduce(function (m, h) { return Math.max(m, h[1]); }, -1);
-      f.at = at; f.up = g.best && r.n > g.best ? r.n - g.best : 0; g.n[S.device] = (g.n[S.device] || 0) + 1; if (r.name) g.name = r.name;
+      f.up = g.best && r.n > g.best ? r.n - g.best : 0; g.n[S.device] = (g.n[S.device] || 0) + 1; if (r.name) g.name = r.name;
       if (r.n > top) { if (c.mic && me) Listen.clip(c.at, r, f); g.best = Math.max(g.best, r.n); g.last = r.n; g.t = at; g.h = (g.h || []).concat([[at, r.n]]).sort(function (x, y) { return x[0] - y[0]; }).slice(-30); var fx = Coach.look(f.r, f.ex, f.a, f.b).fix; if (fx) D.focus[r.k] = Object.assign(fx, { t: Date.now(), f0: f.ex.firstBar }); else if (foc) { foc.ok = true; foc.t = Date.now(); } }
       D.grades[r.k] = g;
     } else if (cover && !foc.ok && r.n >= 80) { foc.ok = true; foc.t = Date.now(); }

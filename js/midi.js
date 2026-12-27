@@ -39,7 +39,7 @@
     return navigator.requestMIDIAccess({ sysex: false }).then(function (a) { acc = a; a.onstatechange = hook; hook(); });
   }
   // the keys as sound, into the recording only: the piano itself is what the player hears
-  function sound(m, v) { if (!sink) return; release(m); voices[m] = Music.voice('piano', m, v / 127, sink); }
+  function sound(m, v) { if (!sink || sink.context !== Music.audio()) return; release(m); voices[m] = Music.voice('piano', m, v / 127, sink); }
   function release(m) { if (!voices[m] || pedal && !held[m]) return; voices[m].stop(); delete voices[m]; }
   function label() { document.querySelectorAll('[data-midi]').forEach(function (b) { b.innerHTML = Ic('piano') + ' ' + (Midi.ready() ? Ic('check') + ' ' + t('miOn') : t('miB')); }); document.querySelectorAll('[data-letgo]').forEach(function (b) { b.hidden = !Midi.frees(); }); document.documentElement.classList.toggle('has-midi', Midi.ready()); if (window.Real) Real.strip(); }
   // in every open tab of the app: whatever sounds is ended first, then the connection
@@ -74,11 +74,12 @@
     // a sound stream made from the key presses, for the recorder
     // first: the keys that the piece needs first. The others follow by themselves, and until then the nearest key sounds for them
     stream: function (first) {
-      var ctx = Music.audio(), rest = []; for (var m = 21; m <= 108; m++) if (first.indexOf(m) < 0) rest.push(m);
+      // (a sound engine that stands still is replaced first: a stream made from the old one stays empty)
+      Music.audio(); var up = Music.awake(), rest = []; for (var m = 21; m <= 108; m++) if (first.indexOf(m) < 0) rest.push(m);
       function get(l) { return Promise.all(l.map(function (m) { return Music.ready('piano', m).catch(function () {}); })); }
       var now = get(first); now.then(function next() { if (rest.length) return get(rest.splice(0, 6)).then(next); });
-      return Promise.race([now, new Promise(function (ok) { setTimeout(ok, 3000); })]).then(function () {
-        sink = ctx.createMediaStreamDestination(); var hum = ctx.createConstantSource(), g = ctx.createGain(); g.gain.value = .00001; hum.connect(g); g.connect(sink); hum.start();
+      return Promise.all([up, Promise.race([now, new Promise(function (ok) { setTimeout(ok, 3000); })])]).then(function () {
+        var ctx = Music.audio(); sink = ctx.createMediaStreamDestination(); var hum = ctx.createConstantSource(), g = ctx.createGain(); g.gain.value = .00001; hum.connect(g); g.connect(sink); hum.start();
         sink.stream.end = function () { Object.keys(voices).forEach(function (k) { voices[k].stop(); }); voices = {}; hum.stop(); sink = null; }; return sink.stream;
       });
     },
