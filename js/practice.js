@@ -439,7 +439,7 @@
     this.busy = function () { return player.playing || !!wait || !!rec || !!back; };
     this.taking = function () { return !!rec; }; this.grading = function () { return busy; };
     this.stopAll = function () { player.stop(); endWait(); if (back) back.stop(); if (rec) rec.stop(); };
-    this.destroy = function () { self.stopAll(); unKeys(); removeEventListener('realrun', heard); if (current === self) current = null; removeEventListener('resize', onSize); document.removeEventListener('click', shut); if (eye) eye.disconnect(); clearTimeout(restT); clearTimeout(sizeT); clearInterval(lateT); };
+    this.destroy = function () { self.stopAll(); unKeys(); removeEventListener('realrun', heard); if (current === self) current = null; removeEventListener('resize', brief); removeEventListener('resize', onSize); document.removeEventListener('click', shut); if (eye) eye.disconnect(); clearTimeout(restT); clearTimeout(sizeT); clearInterval(lateT); };
     this.play = play;
     // in a lesson the first line to be played is in view before the count begins
     function seeStart() { var g = els[evAt(opts.start != null ? opts.start : ex.barAt[opts.from])], y = g && host.isConnected && rowOf(g), t0 = sheet.getBoundingClientRect().top - sheet.scrollTop; if (y) view1({ top: y[0] + t0, bottom: y[1] + t0, height: y[1] - y[0] }); }
@@ -757,11 +757,13 @@
       seenA = [r, take, a, b]; if (!r.play) return; var part = a == null || !a && b === ex.bars - 1 && !r.hand ? '' : Coach.part({ a: ex.firstBar + a, b: ex.firstBar + b, nb: Coach.shift(ex), h: r.hand, f: !a && b === ex.bars - 1 }); seenR = { r: r, take: take, sure: r.exact || r.right >= .7 * r.total }; var off = r.play.filter(function (n) { return n.st === 'late' || n.st === 'early'; }).length, can = take ? take.blob : r.exact;
       function n1(c, n, k, of) { return '<span class="rvc ' + c + '"><b>' + n + '</b>' + (of ? '<small>/' + of + '</small>' : '') + ' ' + t(k) + '</span>'; }
       bar1.innerHTML = (can ? '<button class="btn primary" data-lb>' + hearIt() + '</button>' : '') + '<b class="rvs">' + r.score + '<small>/100</small></b>' + (part ? '<span class="rvw">' + part + '</span>' : '') + '<span class="rvk">' + n1('ok', r.right - off, 'rvOk', r.total) + (off ? n1('off', off, 'rvOff') : '') + n1('gone', r.total - r.right, 'rvGone') + n1('bad', r.extra, (inst.strings ? 'rvBadG' : 'rvBad') + (r.extra === 1 ? '1' : '')) + '</span><span class="ped" hidden>' + t('rvPed') + '</span>' + (o.big && take && why1 && why1.rid === take.rid ? '<span class="small muted rvy">' + why1.text + '</span>' : '') + (o.view && r.extra ? '<span class="small muted lbn">' + t(inst.strings ? 'labG' : 'labN') + '</span>' : '') + (o.big ? '<button class="btn" data-md>' + t('rvMore') + '</button>' : '');
-      bar1.hidden = false; host.classList.add('rev'); if (can) bar1.querySelector('[data-lb]').onclick = listen; if (o.big) bar1.querySelector('[data-md]').onclick = function () { result.scrollIntoView({ block: 'start', behavior: Glide() }); };
+      bar1.hidden = false; brief(); host.classList.add('rev'); if (can) bar1.querySelector('[data-lb]').onclick = listen; if (o.big) bar1.querySelector('[data-md]').onclick = function () { result.scrollIntoView({ block: 'start', behavior: Glide() }); };
       if (inst.view === 'keyboard') { r.play.forEach(function (n) { if (n.st) range = [Math.min(range[0], n.midi), Math.max(range[1], n.midi)]; }); showInst([]); } wrongs(); if (!o.big || !take || still) return; scrollTo({ top: 0, behavior: Glide() });
       // back to the line where the playing began
       var fp = r.play.filter(function (n) { return n.i >= 0; })[0]; if (!fp || !els[fp.i] || !edge.length) return; rows(); var y = rowOf(els[fp.i]), k = 0; while (k + 1 < edge.length && edge[k + 1] < (y[0] + y[1]) / 2) k++; turn(k);
     }
+    // "Hear the recording" becomes one word where it would push "Details" to a second row and make the sheet smaller
+    function brief() { var a = bar1.querySelector('[data-lb]'), d = bar1.querySelector('[data-md]'); if (!a || !d || back) return; bar1.classList.remove('short'); bar1.classList.toggle('short', d.offsetTop > a.offsetTop + 8); }
     function hearIt() { return Ic('play') + '<span class="longw">' + t('rvPlay') + '</span><span class="shortw">' + t('rvPlayS') + '</span>'; }
     function listen() {
       if (back) return back.stop(); if (!seenR || rec) return; var z = seenR, take = z.take, l = z.r.play.filter(function (n) { return n.st; }), b = bar1.querySelector('[data-lb]'), off = take && !take.keys ? take.from || 0 : 0; if (!l.length) return;
@@ -862,7 +864,7 @@
     // show the keys of a connected piano on the drawn keyboard
     var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { if (e.on) hue[e.midi] = handNow(e); press(e.midi, e.on); }) : function () {};
     var wide0 = innerWidth, onSize = function () { if (!o.big && innerWidth !== wide0) { wide0 = innerWidth; engrave(); } }, eye = null, sizeT = null, lateT = null;
-    addEventListener('resize', onSize);
+    addEventListener('resize', onSize); addEventListener('resize', brief);
     // inside a lesson the keyboard is drawn before the page has a width: draw it to size once it does
     if (!o.big && inst.view === 'keyboard' && window.ResizeObserver) { eye = new ResizeObserver(function () { if (instEl.clientWidth && instEl.clientWidth !== lastK && !player.playing) showInst([]); }); eye.observe(instEl); }
     if (o.big) {
@@ -931,7 +933,7 @@
   };
 
   window.takeList = function (box, list, again, grade) {
-    box.innerHTML = list.length ? '<h4>' + t('recs') + '</h4>' + list.map(function (x) { return '<div class="take" data-id="' + x.id + '"><span class="small">' + (grade ? '' : '<b>' + esc(Whole(L(x.title))) + '</b><br>') + When(x.at) + (Sync.on() && (P.takes[x.rid] || {}).up ? ' · ' + t('sent') : '') + (x.score != null ? ' · <b>' + x.score + '/100</b>' + (Coach.part((P.takes[x.rid] || {}).sum) ? Lang.mark(' (') + Coach.part(P.takes[x.rid].sum) + Lang.mark(')') : '') : '') + '</span>' + (grade && x.keys ? '<button class="btn sm lb">' + Ic('play') + ' ' + t('rvPlay') + '</button>' : '<div class="au"></div>') + '<span>' + (/\/free-/.test(x.key) ? '' : grade ? '<button class="btn sm gr">' + t(x.score != null ? 'seeGrade' : 'getGrade') + '</button>' : '<a class="btn sm" href="#/' + x.key.replace('/', '/play/') + '">' + t('open') + '</a>') + '<button class="btn sm ghost dl">' + t('del') + '</button></span></div>'; }).join('') + '<p class="muted small recn">' + t(Sync.on() ? 'recShared' : 'recNote') + '</p>' : '';
+    box.innerHTML = list.length ? '<h4>' + t('recs') + '</h4>' + list.map(function (x) { return '<div class="take" data-id="' + x.id + '"><span class="small">' + (grade ? '' : '<b>' + esc(Whole(L(x.title))) + '</b><br>') + When(x.at) + (Sync.on() && (P.takes[x.rid] || {}).up ? '\u00a0· ' + t('sent') : '') + (x.score != null ? '\u00a0· <b>' + x.score + '/100</b>' + (Coach.part((P.takes[x.rid] || {}).sum) ? Lang.mark(' (') + Coach.part(P.takes[x.rid].sum) + Lang.mark(')') : '') : '') + '</span>' + (grade && x.keys ? '<button class="btn sm lb">' + Ic('play') + ' ' + t('rvPlay') + '</button>' : '<div class="au"></div>') + '<span>' + (/\/free-/.test(x.key) ? '' : grade ? '<button class="btn sm gr">' + t(x.score != null ? 'seeGrade' : 'getGrade') + '</button>' : '<a class="btn sm" href="#/' + x.key.replace('/', '/play/') + '">' + t('open') + '</a>') + '<button class="btn sm ghost dl">' + t('del') + '</button></span></div>'; }).join('') + '<p class="muted small recn">' + t(Sync.on() ? 'recShared' : 'recNote') + '</p>' : '';
     list.forEach(function (x) {
       var d = box.querySelector('[data-id="' + x.id + '"]'), b = d.querySelector('.dl'), lb = d.querySelector('.lb'); if (lb) { lb.onclick = function () { grade(x, true); }; d.querySelector('.gr').onclick = function () { grade(x); }; b.onclick = del; return; } if (d.querySelector('.gr')) d.querySelector('.gr').onclick = function () { grade(x); }; soundBar(d.querySelector('.au'), x.blob, x);
       b.onclick = del;

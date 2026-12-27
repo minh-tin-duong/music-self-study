@@ -362,7 +362,9 @@ html[lang^=es] .rvc.bad::before { content:'Do'; }
 .stars i { display:inline-block; width:1em; height:1em; margin-right:.14em; overflow:hidden; text-indent:2em; white-space:nowrap; vertical-align:-.12em; background:currentColor; -webkit-mask:var(--star) center/contain no-repeat; mask:var(--star) center/contain no-repeat; } .stars.big { letter-spacing:0; margin-top:10px; line-height:1.2; }
 :root { --star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.3c0.5 0 0.90.3 1.10.7l2.5 5.2 5.70.8c1 0.1 1.4 1.30.7 2l-4.2 4 1 5.7c0.2 1-0.8 1.7-1.7 1.3L12 19.3 6.9 22c-0.90.4-1.9-0.3-1.7-1.3l1-5.7-4.2-4c-0.7-0.7-0.3-1.90.7-2l5.7-0.8L10.9 3c0.2-0.40.6-0.7 1.1-0.7z'/%3E%3C/svg%3E"); }
 /* narrow phone upright: the short word on the button, so that the name of the block can be read */
-@media (max-width:400px) { .longw { display:none; } .shortw { display:inline; } }
+@media (max-width:400px) { .longw { display:none; } .shortw { display:inline; } } .short .longw { display:none; } .short .shortw { display:inline; }
+/* the stars of a session stay in one row: they get smaller where eight do not fit */
+.pl .stars { display:flex; } .pl .stars i { flex:0 1 1em; min-width:0; }
 /* the first minute: something to play before anything is read */
 .first { border:2px solid var(--accent); } .first h2 { margin:0 0 4px; } .first p { margin:0 0 8px; } .fsd { max-width:620px; } .fsd .fb { max-width:440px; } .fsd .fbstr.hit { stroke:var(--accent); stroke-width:4 !important; } .fsd .fbstr.good { stroke:#2f9e55; stroke-width:4 !important; } .fbdot.good circle, .fbdot.good rect { fill:#23813f; }
 .fsd .kd.good circle { fill:#23813f; } .fsd .kw.on.good { fill:#cdeed8; } .fsd .kd.bad circle { fill:#c22d22; } .fsd .kw.on.bad { fill:#f9d2ce; } .fsd .kb.on.bad { fill:#c22d22; } .fsm:empty { display:none; } .fsm { font-weight:600; } .fsm.ok b { color:var(--good); }
