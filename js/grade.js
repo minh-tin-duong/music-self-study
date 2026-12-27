@@ -380,13 +380,21 @@
     // the grade of one try. When its keys all fit in some bars, the others were not played: they are left out, however many chance notes they share
     function one(k) {
       var c = cuts[k], at = k ? c.i : 0, end = k + 1 < cuts.length ? cuts[k + 1].i : p.length, from = k ? c.t - .06 : -1, until = k + 1 < cuts.length ? cuts[k + 1].t - .06 : Infinity, x = grade(from, until);
-      if (x.few || c.n < .6 * (end - at) || c.l[0][1] - at + end - 1 - c.l[c.l.length - 1][1] > Math.max(2, .05 * (end - at))) return x;
+      if (c.n < .6 * (end - at)) return place(x, from, until, [c]); if (x.few || c.l[0][1] - at + end - 1 - c.l[c.l.length - 1][1] > Math.max(2, .05 * (end - at))) return x;
       if ((c.lo > a + edge || c.hi < b - edge) && (c.lo !== x.a || c.hi !== x.b)) x = grade(from, until, c.lo, c.hi);
       // a first and a second ending often begin alike: the one that fits better was played
       if (skip[x.b] && x.r.score < 100) { for (var e = x.b; skip[e]; e++); if (e <= b) { var y = grade(from, until, x.a, e); if (y.r.score > x.r.score) x = y; } }
       // stopped in the middle of the last bar: that bar is left out, as for any part
       if (x.b < b && x.b > x.a && begun(x.r, ex, x.b)) { var z = grade(from, until, x.a, x.b - 1); if (z.r.score > x.r.score) x = z; }
       return x;
+    }
+    // Some bars are named, but not even half of their notes are right: in a long piece such a place is easily found by chance.
+    // The bars in which the keys of the tries follow one another as on the sheet are the better name, when more of their notes are right
+    function place(x, from, until, tries) {
+      if (x.few || x.a <= a && x.b >= b || x.r.right >= .5 * x.r.total) return x; var gain = [], c, sum = 0, top = 0, at = a, lo = a, hi = -1, y;
+      for (c = a; c <= b; c++) gain[c] = 0; printed(hand).forEach(function (n) { gain[n.bar - ex.firstBar] -= .5; }); tries.forEach(function (t) { t.l.forEach(function (q) { gain[q[0]]++; }); });
+      for (c = a; c <= b; c++) { if (sum <= 0) { sum = 0; at = c; } sum += gain[c]; if (sum > top) { top = sum; lo = at; hi = c; } }
+      if (hi < lo) return x; y = grade(from, until, lo, hi); return !y.few && y.r.right / y.r.total > x.r.right / x.r.total ? y : x;
     }
     // the whole piece from its first to its last note somewhere in the recording, with a false start before it or the beginning again after it, however
     // short the pause was. The keys around it have to belong to the piece: wrong ones at the beginning or the end are not cut off.
@@ -422,7 +430,7 @@
     // a bar that repeats one chord fits by chance somewhere in almost any playing: a part has to explain a good share of the keys,
     // with its repeats or together with other parts that went well. Else everything that was pressed is graded
     function fair(x) { var q = 0, g = 0; cuts.forEach(function (c) { if (c.lo > x.a - 2 && c.hi < x.b + 2) q += c.n; }); all.forEach(function (y) { if (y.r.score >= 50) g += y.r.right; }); return q >= (x.a === x.b ? .75 : .5) * p.length || g >= .5 * p.length; }
-    if (all.indexOf(best) >= 0 && !done(best) && !fair(best)) best = full();
+    if (all.indexOf(best) >= 0 && !done(best) && !fair(best)) best = place(full(), -1, Infinity, cuts);
     if (all.indexOf(best) >= 0) best.r.tries = all.filter(function (x) { return Math.abs(x.a - best.a) < 2 && Math.abs(x.b - best.b) < 2; }).length; return best;
   }
   // V: the rule of the grades; two rules are never mixed. E: a correction within it that can only raise a grade: a saved one rises when its sheet or its recording is opened

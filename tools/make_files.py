@@ -10,6 +10,8 @@ def group(*pats):
 # the release number in sw.js follows the ?v= of index.html, so that every publish retires old tabs
 v = re.search(r'app\.js\?v=(\d+)', (root / 'index.html').read_text(encoding='utf-8')).group(1); sw = root / 'sw.js'
 sw.write_text(re.sub(r"RELEASE = '\w*'", f"RELEASE = '{v}'", sw.read_text(encoding='utf-8')), encoding='utf-8')
+miss = [x for x in re.findall(r'src="(js/[\w-]+\.js)\?v=', (root / 'index.html').read_text(encoding='utf-8')) if f"'{x}'" not in sw.read_text(encoding='utf-8')]
+if miss: raise SystemExit(f'not in CORE of sw.js, so the app would not start offline: {miss}')
 courses = re.findall(r"id: '([\w-]+)', family: '(\w+)'(, hidden: true)?", (root / 'js/instruments.js').read_text(encoding='utf-8'))
 # the week in which a lesson video is first shown, for videos that later weeks show again: there the app folds them into one line
 first = {}

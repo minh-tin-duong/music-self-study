@@ -29,8 +29,8 @@
   var GEAR = Ic('gear'), barSeen = window.IntersectionObserver && new IntersectionObserver(function (l) { var off = !l[l.length - 1].isIntersecting; if (off !== document.body.classList.contains('nobar')) { document.body.classList.toggle('nobar', off); dispatchEvent(new Event('tabroom')); } });
   function frame(i, tab, body, cls) {
     if (i) { Clock.course = i; Day.def = i.goal || Day.start; }
-    if (cls === 'stand') app.innerHTML = '<header class="deckbar"><a class="btn ghost bk" href="' + (from1 || href(i.id, tab)) + '" aria-label="' + t(from1 ? 'back' : tab) + '">' + Ic('back') + '</a><div class="dt" id="dt"></div><span id="dx"></span><div class="pstat mini" id="ps" role="status" hidden></div>' + Clock.pill() + '<a class="btn ghost" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a></header><p class="nonet" role="status">' + t('noNet') + '</p><main class="stand">' + body + '</main>';
-    else app.innerHTML = '<header class="appbar"><a class="brand" href="#/"><span class="logo">' + Mark + '</span><span>' + t('app') + '</span></a><span class="grow"></span>' +
+    if (cls === 'stand') app.innerHTML = SKIP() + '<header class="deckbar"><a class="btn ghost bk" href="' + (from1 || href(i.id, tab)) + '" aria-label="' + t(from1 ? 'back' : tab) + '">' + Ic('back') + '</a><div class="dt" id="dt"></div><span id="dx"></span><div class="pstat mini" id="ps" role="status" hidden></div>' + Clock.pill() + '<a class="btn ghost" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a></header><p class="nonet" role="status">' + t('noNet') + '</p><main class="stand">' + body + '</main>';
+    else app.innerHTML = SKIP() + '<header class="appbar"><a class="brand" href="#/" aria-label="' + t('app') + '"><span class="logo">' + Mark + '</span><span>' + t('app') + '</span></a><span class="grow"></span>' +
       '<button class="btn ghost chip-me" id="me" aria-haspopup="dialog">' + Ic('person') + '<span>' + esc(Store.name(S.who)) + '</span><i id="sy"></i></button><label class="langsel"><span class="sr">' + t('lang') + '</span><select id="lang">' + Lang.all.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>' +
       '<button class="btn ghost" id="theme" aria-label="' + t(Store.dark() ? 'light' : 'dark') + '">' + (Store.dark() ? Ic('sun') + '<span>' + t('light') : Ic('moon') + '<span>' + t('dark')) + '</span></button><a class="btn ghost gear" href="#/settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>' + GEAR + '<span>' + t('settings') + '</span></a></header>' +
       (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">' + Lang.mark(', ') + esc(L(i.level)).toLowerCase() + '</span><i class="chev"></i></a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].concat(i.events ? [['events', href(i.id, 'events')]] : []).map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '>' + [['tabL', t(x[0] === 'daily' ? 'dailyS' : x[0])], ['tabS', t(x[0] + 'S')]].map(function (z) { return '<span class="' + z[0] + '" data-t="' + esc(z[1]) + '">' + z[1] + '</span>'; }).join('') + '</a>'; }).join('') + '<span class="grow"></span><span class="tabr"><a class="gear2" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a>' + Clock.pill() + '</span></nav>' + (i.view === 'keyboard' ? '<div class="pstat" id="ps" role="status" hidden></div>' : '') : '') +
@@ -54,8 +54,24 @@
       var miss = to - (b.scrollWidth - b.clientWidth); if (miss > 0) gr.style.minWidth = (gr.offsetWidth + miss) + 'px'; b.scrollLeft = to;
     }
     tabsNow = tabs; tabs(); setTimeout(tabs, 0); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(tabs);
-    App.me(); Clock.paint(); if (window.Real) Real.strip(); document.title = t('app') + (i ? ' · ' + L(i.name) : '');
+    App.me(); Clock.paint(); if (window.Real) Real.strip(); course1 = i; tidy();
   }
+  // ---- for the keyboard and for screen readers: a way past the menu, headings without a gap between their levels (h2 to h4 are chosen by their look),
+  // and a title for every page, which also names it in the history of the browser. Parts of a page come later, so this looks again when something changed
+  var course1 = null, tidyT = 0;
+  function SKIP() { return '<button class="skip btn primary" type="button" onclick="App.top(true)">' + t('skip') + '</button>'; }
+  function tidy() {
+    var l = [].slice.call(app.querySelectorAll('h1,h2,h3,h4')), up = [], one = topOf(), old = one && !/^H1$/.test(one.tagName); if (old) { one.setAttribute('role', 'heading'); one.setAttribute('aria-level', 1); up.push(1); }
+    l.forEach(function (h) {
+      var n = +h.tagName[1]; if (h.nextElementSibling && h.nextElementSibling.tagName === 'H1') { h.setAttribute('role', 'presentation'); return; }
+      while (up.length && up[up.length - 1] >= n) up.pop(); up.push(n); if (up.length !== n) h.setAttribute('aria-level', up.length); else h.removeAttribute('aria-level');
+    });
+    // a learner's name stays out of the browser's history
+    var n = /^#\/family/.test(location.hash) ? t('family') : one ? one.textContent.trim().replace(/[.。]$/, '') : ''; document.title = (n ? n + ' · ' : '') + (course1 ? L(course1.name) + ' · ' : '') + t('app');
+  }
+  function topOf() { return app.querySelector('main h1') || app.querySelector('#dt b'); }
+  function toTop(must) { var h = topOf() || app.querySelector('main'); if (!h || !must && document.activeElement !== document.body) return; h.tabIndex = -1; h.setAttribute('data-top', ''); h.focus({ preventScroll: !must }); }
+  new MutationObserver(function () { if (!tidyT) tidyT = setTimeout(function () { tidyT = 0; if (!isPractising()) tidy(); }, 200); }).observe(app, { childList: true, subtree: true });
   function $(q) { return app.querySelector(q); }
   function list(xs, tag) { return '<' + (tag || 'ul') + '>' + xs.map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</' + (tag || 'ul') + '>'; }
   function text(url) { return fetch(url + '?v=' + V).then(function (r) { if (!r.ok) throw new Error(url); return r.text(); }); }
@@ -67,9 +83,9 @@
   }
   function mount(host, ex, i, o) {
     var dead = false, p; cleanup.push(function () { dead = true; if (p) p.destroy(); }); host.innerHTML = '<p class="muted">' + t('loading') + '</p>';
-    return openEx(ex, i).then(function (e) { if (!dead && host.isConnected) p = new Practice(host, e, i, o); return p; }).catch(function (e) { console.warn(e); host.innerHTML = '<div class="card"><p>' + t('exOff') + '</p><button class="btn primary">' + t('tryAg') + '</button></div>'; host.querySelector('button').onclick = function () { mount(host, ex, i, o); }; });
+    return openEx(ex, i).then(function (e) { e.raw = ex; if (!dead && host.isConnected) p = new Practice(host, e, i, o); return p; }).catch(function (e) { console.warn(e); host.innerHTML = '<div class="card"><p>' + t('exOff') + '</p><button class="btn primary">' + t('tryAg') + '</button></div>'; host.querySelector('button').onclick = function () { mount(host, ex, i, o); }; });
   }
-  function sheets(i) { return get('content/sheets/index.json').then(function (l) { return l.filter(function (x) { return x.instrument === i.family; }).map(function (x) { x.xml = 'content/sheets/' + x.file; return x; }); }).catch(function () { return []; }); }
+  function sheets(i) { return get('content/sheets/index.json').then(function (l) { return l.filter(function (x) { return x.instrument === i.family; }).map(function (x) { x.xml = 'content/sheets/' + x.file; return x; }); }).catch(function () { var l = []; l.lost = true; return l; }); }                         // lost: no internet, not an empty library
 
   // a lesson video: nothing is loaded from YouTube before the button is pressed
   function vidHtml(v) {
@@ -107,7 +123,7 @@
   function pHome() {
     return load(SHOWN.map(function (i) { return indexOf(i).catch(function () { return { weeks: [], pieces: [] }; }); })).then(function (ixs) {
       var me = P.set.course && App.course(P.set.course), goal = Day.goal().min, sec = Day.secs();
-      frame(null, '', (me ? '<div class="card today' + (Day.state(Store.day()) === 'full' ? ' full' : '') + '"><h4>' + esc(L(me.name)) + '</h4><h1>' + t(Day.state(Store.day()) === 'full' ? 'dayDone' : Day.on(Store.day()) || sec >= 60 ? 'daily' : 'offDay') + '</h1><div class="meter"><i style="width:' + Math.min(100, sec / goal / .6) + '%"></i></div><p class="muted">' + t('today') + Lang.mark(': ') + t('minOf', { a: Math.floor(sec / 60), b: goal }) + '</p>' + Week.bar(P) + '<p class="muted">' + Week.line(P) + '</p><a class="btn primary lg" href="' + href(me.id) + '">' + t(sec ? 'cont' : 'startS') + '</a></div><h2>' + t('courses') + '</h2>' : '<div class="hero"><h1>' + t('tagline') + '</h1><p class="muted">' + t('hero') + '</p></div><h2>' + t('choose') + '</h2>') + (LEVELS.soon ? ladders(ixs) : '<div class="grid2">' + SHOWN.map(function (i, k) {
+      frame(null, '', (me ? '<div class="card today' + (Day.state(Store.day()) === 'full' ? ' full' : '') + '"><h4>' + esc(L(me.name)) + '</h4><h1>' + t(Day.state(Store.day()) === 'full' ? 'dayDone' : Day.on(Store.day()) || sec >= 60 ? 'daily' : 'offDay') + '</h1><div class="meter" role="progressbar" aria-label="' + t('today') + '" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + Math.floor(sec / 60) + '"><i style="width:' + Math.min(100, sec / goal / .6) + '%"></i></div><p class="muted">' + t('today') + Lang.mark(': ') + t('minOf', { a: Math.floor(sec / 60), b: goal }) + '</p>' + Week.bar(P) + '<p class="muted">' + Week.line(P) + '</p><a class="btn primary lg" href="' + href(me.id) + '">' + t(sec ? 'cont' : 'startS') + '</a></div><h2>' + t('courses') + '</h2>' : '<div class="hero"><h1>' + t('tagline') + '</h1><p class="muted">' + t('hero') + '</p></div><h2>' + t('choose') + '</h2>') + (LEVELS.soon ? ladders(ixs) : '<div class="grid2">' + SHOWN.map(function (i, k) {
         var n = count(i, ixs[k]);
         return '<a class="card pick" href="' + href(i.id) + '"><span class="pic">' + Art(i.family) + '</span><span><b>' + esc(L(i.name)) + '</b> <span class="lvl">' + esc(L(i.level)) + '</span><span class="muted">' + esc(L(i.sub)) + '</span>' + (n ? '<span class="small">' + n + '</span>' : '<span class="tag">' + t('soon') + '</span>') + '</span></a>';
       }).join('') + '</div>'));
@@ -297,6 +313,12 @@
   window.dialog = dialog;
   function dialog(html) { modal.innerHTML = '<div class="veil"><div class="dlg" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div></div>'; modal.querySelector('.dlg').focus(); modal.firstChild.onclick = function (e) { if (e.target === modal.firstChild || (e.target.closest && e.target.closest('a:not(.stay)'))) modal.innerHTML = ''; }; }
   addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.innerHTML = ''; });
+  // while a dialog is open, the page behind it is out of reach; afterwards the keyboard is back where it was
+  var open1 = null, was1 = null; ['focusin', 'click'].forEach(function (n) { addEventListener(n, function (e) { var b = e.target.closest && e.target.closest('a[href],button,input,select,summary'); if (b && app.contains(b)) was1 = b; }, true); });
+  new MutationObserver(function () {
+    var d = modal.querySelector('.dlg'), h = d && d.querySelector('h2'); if (h) { h.id = 'dlgt'; d.setAttribute('aria-labelledby', 'dlgt'); } if (!!d === !!open1) return; app.inert = !!d;
+    if (!d && open1.isConnected && document.activeElement === document.body) open1.focus({ preventScroll: true }); open1 = d ? was1 || app : null;
+  }).observe(modal, { childList: true });
 
   function pPieces(i) {
     return load([indexOf(i), sheets(i), App.own.mine(i).catch(function () { return []; })]).then(function (r) {
@@ -309,7 +331,7 @@
         return mine.map(one).join('') + (rest.length ? '<details class="more"' + (openMore[i.id] ? ' open' : '') + '><summary>' + t(rest.every(function (n) { return n > b; }) ? 'hardSheets' : rest.every(function (n) { return n < a; }) ? 'easySheets' : 'otherSheets') + '</summary>' + rest.map(one).join('') + '</details>' : '');
       }
       var nx = nextOf(i, ix), now = nx ? nx.w : 0, card1 = function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(Whole(L(p.title))) + '</b><span class="muted small">' + p.bars + ' ' + t('bars').toLowerCase() + '\u00a0· ' + p.bpm + ' bpm</span>' + best(p.id) + '</a>'; }, ps = (by[now] || []).filter(function (p) { return !/^(technique|sight-reading)$/.test(p.kind); }), wk = ps.length ? '<h3 class="phase" data-now>' + t('nowSh', { n: now }) + '</h3><div class="plist" data-now>' + ps.map(card1).join('') + '</div>' : '';
-      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p><input type="search" id="fp" class="find" placeholder="' + t('findP') + '" aria-label="' + t('findP') + '" autocomplete="off" autocapitalize="none" spellcheck="false"></div><p class="muted" id="fno" role="status" hidden>' + t('findNo') + '</p>' + (own ? '' : wk) + '<section id="own"></section>' + (own ? wk : '') + (i.strings && lib.length ? '<h2 class="phase">' + t('libT') + '</h2><p class="small muted" data-now>' + t('libWhen') + '</p>' : '') + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + phases(ix).map(function (f) { var ws = f.weeks.filter(function (w) { return by[w.week]; }); return ws.length ? phase(i, f, false, ws.map(function (w) { return '<h3 class="phase">' + t('week', { n: w.week }) + '</h3><div class="plist">' + by[w.week].map(card1).join('') + '</div>'; }).join(''), 'plists') : ''; }).join('')); App.own.block($('#own'), i);
+      frame(i, 'pieces', '<div class="hero"><h1>' + t('pieces') + '</h1><p class="muted">' + t('piecesNote') + '</p><input type="search" id="fp" class="find" placeholder="' + t('findP') + '" aria-label="' + t('findP') + '" autocomplete="off" autocapitalize="none" spellcheck="false"></div><p class="muted" id="fno" role="status" hidden>' + t('findNo') + '</p>' + (own ? '' : wk) + '<section id="own"></section>' + (own ? wk : '') + (lib.length ? '<h2 class="phase">' + t('libT') + '</h2>' + (i.strings ? '<p class="small muted" data-now>' + t('libWhen') + '</p>' : '') : '') + (lib.lost ? '<h2 class="phase">' + t('libT') + '</h2><p class="muted" data-now>' + t('libOff') + '</p>' : '') + libHtml() + (ix.pieces.length ? '<h2 class="phase">' + t('exLessons') + '</h2>' : '') + phases(ix).map(function (f) { var ws = f.weeks.filter(function (w) { return by[w.week]; }); return ws.length ? phase(i, f, false, ws.map(function (w) { return '<h3 class="phase">' + t('week', { n: w.week }) + '</h3><div class="plist">' + by[w.week].map(card1).join('') + '</div>'; }).join(''), 'plists') : ''; }).join('')); App.own.block($('#own'), i);
       var more = $('.more'), f = $('#fp'); if (more) more.ontoggle = function () { if (!f.value) openMore[i.id] = more.open; };
       // finds without accents too: "fur elise", "ngay tho"
       function flat(x) { return x.normalize('NFD').replace(/[\u0300-\u036f\u200b]/g, '').replace(/\s+/g, ' ').replace(/đ/gi, 'd').toLowerCase(); }
@@ -324,9 +346,9 @@
   var openMore = {};
   function pPlay(i, id, fx) {
     if (/^mine-/.test(id)) return App.own.play(i, id);
-    return load([pieces(i).catch(function () { return {}; }), sheets(i)]).then(function (r) {
+    var lost = false; return load([pieces(i).catch(function () { lost = true; return {}; }), sheets(i)]).then(function (r) {
       var m = r[0]; r[1].forEach(function (x) { m[x.id] = x; });
-      if (!m[id]) return pMissing();
+      if (!m[id]) { if (lost || r[1].lost) throw new Error('not loaded: ' + id); return pMissing(); }
       frame(i, 'pieces', '<div id="stand"></div>', 'stand');
       var p; mount($('#stand'), m[id], i, { big: true, by: m[id].composer && Lang.name(m[id].composer), fix: fx && P.focus[i.id + '/' + id] }).then(function (x) { p = x; }); var onKey = function (e) { if (e.code === 'Space' && !/^(INPUT|SELECT|BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); if (p) p.play(); } };
       addEventListener('keydown', onKey); cleanup.push(function () { removeEventListener('keydown', onKey); });
@@ -406,13 +428,14 @@
       var again = function () { Takes.mine().then(function (all) { all.reverse(); takeList($('#tk'), all, again); if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3><p class="muted">' + t('noRecs') + '</p>'; return App.others(all.map(function (x) { return x.rid; })).then(function (h) { if (!h || !$('#tk')) return; if (!all.length) $('#tk').innerHTML = '<h3>' + t('recs') + '</h3>'; $('#tk').insertAdjacentHTML('beforeend', h); }); }); }; again();
     });
   }
-  function pMissing() { frame(null, '', '<div class="card"><p>' + t('notFound') + '</p><a class="btn" href="#/">' + t('home') + '</a></div>'); }
+  function pMissing() { frame(null, '', '<div class="card"><h1 class="h2">' + t('notFound') + '</h1><a class="btn" href="#/">' + t('home') + '</a></div>'); }
 
   // ------------------------------------------------------------------ router
   // back from a piece or a lesson: the list stands where it was left
   var spot1 = null, from1 = '', spots = {}, at0 = '', left0 = 0, back1 = false; addEventListener('scroll', function () { if (at0 === location.hash) left0 = scrollY; }, { passive: true });
   var moved = 0; ['touchstart', 'wheel', 'keydown'].forEach(function (n) { addEventListener(n, function () { moved = Date.now(); }, { passive: true }); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a.recrow,.recrow a')) { App.played = Date.now(); Music.audio(); } });
+  var moved1 = false;
   function route(keep) {
     var y = scrollY, my = ++token, here = location.hash; if (at0 !== here) { spots[at0] = left0; back1 = at0.indexOf(here.replace(/\/(pieces|lessons)$/, '') + '/') === 0 && /\/(pieces|lessons)$/.test(here) || here === from1 && /\/play\//.test(at0);
       if (/\/play\//.test(here)) { if (at0 && !/\/play\/|^#\/settings/.test(at0)) from1 = at0; } else if (!/^#\/settings/.test(here)) from1 = ''; } else back1 = false; at0 = here; stopSound(); cleanup.splice(0).forEach(function (f) { f(); }); modal.innerHTML = '';
@@ -428,12 +451,12 @@
       return pMissing();
     };
     try { p = Promise.resolve(run()); } catch (e) { p = Promise.reject(e); }
-    return p.catch(function (e) { console.error(e); if (my === token) frame(i, '', '<div class="card"><p>' + t('failed') + '</p><div class="row nomt"><button class="btn primary" id="tryag">' + t('tryAg') + '</button><a class="btn" href="' + (i ? href(i.id) : '#/') + '">' + t('home') + '</a></div></div>'); if (my === token) $('#tryag').onclick = function () { route(); }; }).then(function () { if (my === token) scrollTo(0, keep === true ? y : back1 ? spots[here] || 0 : 0); left0 = scrollY;
+    return p.catch(function (e) { console.error(e); if (my === token) frame(i, i ? { lessons: 'learn', week: 'learn', plan: 'learn', pieces: 'pieces', play: 'pieces', tools: 'tools', progress: 'progress', events: 'events' }[a[1]] || 'daily' : '', '<div class="card"><p>' + t('failed') + '</p><div class="row nomt"><button class="btn primary" id="tryag">' + t('tryAg') + '</button><a class="btn" href="' + (i ? href(i.id) : '#/') + '">' + t('home') + '</a></div></div>'); if (my === token) { $('#tryag').onclick = function () { route(); }; var back2 = function () { route(); }; addEventListener('online', back2); cleanup.push(function () { removeEventListener('online', back2); }); } }).then(function () { if (my === token) { scrollTo(0, keep === true ? y : back1 ? spots[here] || 0 : 0); if (keep !== true && moved1) toTop(); moved1 = true; } left0 = scrollY;
       // Safari can finish a movement of the last page after this, and a sheet must begin at its first line
       if (my === token && keep !== true && /\/play\//.test(here)) { var t0 = Date.now(); setTimeout(function () { if (my === token && scrollY && moved < t0) scrollTo(0, 0); }, 350); } });
   }
   // what the other page files use
-  window.App = { pages: {}, load: load, pieces: pieces, openEx: openEx, frame: frame, indexOf: indexOf, sheets: sheets, nextOf: nextOf, sessions: sessions, key: key, href: href, mount: mount, cleanup: cleanup, shown: SHOWN, get: get, version: V, route: route,
+  window.App = { pages: {}, top: toTop, load: load, pieces: pieces, openEx: openEx, frame: frame, indexOf: indexOf, sheets: sheets, nextOf: nextOf, sessions: sessions, key: key, href: href, mount: mount, cleanup: cleanup, shown: SHOWN, get: get, version: V, route: route,
     dotKey: function () { return '<p class="legend small"><span class="c-full">' + t('st_full') + '</span><span class="c-half">' + t('st_part') + '</span><span class="c-off">' + t('offDay') + '</span><span class="c-now">' + t('today') + '</span></p>'; },
     last14: function (p) {
       var ds = [], mx = 10; for (var k = 13; k >= 0; k--) { var d = Store.addDays(-k), m = mins(Day.secs(d, p)); mx = Math.max(mx, m); ds.push([d, m]); }

@@ -1,7 +1,14 @@
 {
+ "id": "/music-self-study/",
  "name": "Music Self-Study",
  "short_name": "Music",
- "description": "Guitar and piano self-study in English, Chinese, Spanish and Vietnamese",
+ "description": "Learn guitar and piano step by step, with video, sheet music, sound and a grade for your playing. In English, Chinese, Spanish and Vietnamese.",
+ "lang": "en",
+ "dir": "ltr",
+ "categories": [
+  "education",
+  "music"
+ ],
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
@@ -24,6 +31,51 @@
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
+  }
+ ],
+ "screenshots": [
+  {
+   "src": "screens/phone-2.jpg",
+   "sizes": "786x1704",
+   "type": "image/jpeg",
+   "form_factor": "narrow",
+   "label": "Sheet music that plays and shows the keys"
+  },
+  {
+   "src": "screens/phone-3.jpg",
+   "sizes": "786x1704",
+   "type": "image/jpeg",
+   "form_factor": "narrow",
+   "label": "Lessons in short blocks"
+  },
+  {
+   "src": "screens/wide-1.jpg",
+   "sizes": "1440x900",
+   "type": "image/jpeg",
+   "form_factor": "wide",
+   "label": "Sheet music that plays and shows the keys"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Tuner",
+   "url": "./#/guitar/tools/tuner",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Metronome",
+   "url": "./#/guitar/tools/metronome",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
   }
  ]
 }

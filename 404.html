@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Page not found · Music Self-Study</title>
+  <link rel="icon" href="/music-self-study/icon-192.png">
+  <style>
+    :root { color-scheme:light dark; --bg:#f4f5f7; --ink:#1b1f24; --muted:#57606a; --btn:#9a4a17; }
+    @media (prefers-color-scheme:dark) { :root { --bg:#14171b; --ink:#eceff2; --muted:#a9b2bc; } }
+    body { margin:0; min-height:100vh; display:grid; place-content:center; justify-items:center; gap:14px; padding:24px; box-sizing:border-box; background:var(--bg); color:var(--ink); font:17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; text-align:center; }
+    img { width:88px; height:88px; border-radius:20px; } h1 { font-size:26px; line-height:1.25; margin:6px 0 0; } p { margin:0; color:var(--muted); }
+    a { margin-top:8px; padding:12px 22px; border-radius:10px; background:var(--btn); color:#fff; font-weight:600; text-decoration:none; } a:focus-visible { outline:3px solid var(--btn); outline-offset:3px; }
+  </style>
+</head>
+<body>
+  <img src="/music-self-study/icon-192.png" alt="">
+  <h1>This page does not exist</h1>
+  <p>The address may have changed. Your progress is safe.</p>
+  <a href="/music-self-study/">Open Music Self-Study</a>
+  <script>
+    // the language chosen in the app, or the one of the device
+    var W = {
+      vi: ['Trang này không tồn tại', 'Địa chỉ có thể đã thay đổi. Tiến độ của bạn vẫn còn nguyên.', 'Mở Music Self-Study'],
+      zh: ['这个页面不存在', '地址可能已经更改。你的进度没有丢失。', '打开 Music Self-Study'],
+      es: ['Esta página no existe', 'Es posible que la dirección haya cambiado. Tu progreso está a salvo.', 'Abrir Music Self-Study']
+    }, l;
+    try { l = JSON.parse(localStorage.getItem('study.settings') || '{}').lang; } catch (e) { /* private window */ }
+    l = (l || navigator.language || 'en').slice(0, 2).toLowerCase();
+    if (W[l]) { document.documentElement.lang = l === 'zh' ? 'zh-Hans' : l; document.title = W[l][0] + ' · Music Self-Study'; ['h1', 'p', 'a'].forEach(function (q, k) { document.querySelector(q).textContent = W[l][k]; }); }
+  </script>
+</body>
+</html>

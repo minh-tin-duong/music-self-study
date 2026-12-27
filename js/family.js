@@ -96,7 +96,7 @@
       $('#inv').onclick = function () {
         loadScript('vendor/qr/qrcode.js').then(function () {
           var u = Sync.invite(), q = window.qrcode(0, 'L'); q.addData(u); q.make();
-          $('#qr').innerHTML = '<div class="qr">' + q.createSvgTag({ cellSize: 4, margin: 12, scalable: true }) + '</div><p>' + t('invT') + '</p><p>' + t('invApp') + '</p><p class="small"><b>' + t('invWarn') + '</b></p><button class="btn" id="cl">' + t('invCopy') + '</button> <span role="status" id="clm"></span>';
+          $('#qr').innerHTML = '<div class="qr">' + q.createSvgTag({ cellSize: 4, margin: 12, scalable: true }) + '</div><p>' + t('invT') + '</p><p>' + md(t('invApp')) + '</p><p class="small"><b>' + t('invWarn') + '</b></p><button class="btn" id="cl">' + t('invCopy') + '</button> <span role="status" id="clm"></span>';
           $('#cl').onclick = function () { navigator.clipboard.writeText(u).then(function () { $('#clm').textContent = t('copiedOk'); }, function () { $('#clm').textContent = t('copyBad'); }); };
         });
       };
@@ -117,10 +117,13 @@
   function joinHelp() {
     // in our iPad and iPhone app the camera is no help, because it opens the link in the browser
     var app = !!window.MusicNative, clip = !!(navigator.clipboard && navigator.clipboard.readText), m = document.getElementById('modal');
-    dialog('<h2>' + t('joinT') + '</h2><ol class="todo">' + t(app ? 'jnApp' : 'jnSteps').split('|').map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ol>' + (clip ? '<div class="row"><button class="btn' + (app ? ' primary lg' : '') + '" data-paste>' + t('jnPaste') + '</button></div>' : '') + '<div class="row"><input type="text" class="grow" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="…#/join/…" aria-label="' + t('jnPaste') + '"><button class="btn' + (app && clip ? '' : ' primary') + '" data-ok>' + t('joinB') + '</button></div><p class="bad-ink small" role="status"></p><div class="row center"><button class="btn ghost" data-x>' + t('close') + '</button></div>'); m.querySelector('[data-x]').onclick = function () { m.innerHTML = ''; };
+    // app 1.3 and later can read the code by itself; the link stays as the second way
+    var cam = app && !!window.MusicNative.scanCode; function steps(k) { return '<ol class="todo">' + t(k).split('|').map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ol>'; }
+    dialog('<h2>' + t('joinT') + '</h2>' + (cam ? steps('jnScanS') + '<div class="row center"><button class="btn primary lg" data-scan>' + t('jnScan') + '</button></div><details class="more"><summary>' + t('jnLink') + '</summary>' : '') + steps(app ? 'jnApp' : 'jnSteps') + (clip ? '<div class="row"><button class="btn' + (app && !cam ? ' primary lg' : '') + '" data-paste>' + t('jnPaste') + '</button></div>' : '') + '<div class="row"><input type="text" class="grow" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="…#/join/…" aria-label="' + t('jnPaste') + '"><button class="btn' + (app && clip ? '' : ' primary') + '" data-ok>' + t('joinB') + '</button></div>' + (cam ? '</details>' : '') + '<p class="bad-ink small" role="status"></p><div class="row center"><button class="btn ghost" data-x>' + t('close') + '</button></div>'); m.querySelector('[data-x]').onclick = function () { m.innerHTML = ''; };
     var f = m.querySelector('input'), say = m.querySelector('[role=status]'), pb = m.querySelector('[data-paste]');
     function join(v) { v = (v || '').trim(); if (!v) say.textContent = t('jnEmpty'); else if (Sync.readInvite(v)) { m.innerHTML = ''; A.joinNow = true; location.hash = '#/join/' + v.replace(/^.*#\/join\//, ''); } else say.textContent = t(/#\/join\//.test(v) ? 'joinBad' : 'jnOther'); }
     m.querySelector('[data-ok]').onclick = function () { join(f.value); };
+    if (cam) m.querySelector('[data-scan]').onclick = function () { var b = this; b.disabled = true; say.textContent = ''; window.MusicNative.scanCode().then(function (v) { b.disabled = false; if (v) join(v); }, function () { b.disabled = false; }); };
     if (pb) pb.onclick = function () { navigator.clipboard.readText().then(join, function () { say.textContent = t('jnHand'); f.focus(); }); };
   }
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-join]')) joinHelp(); });
@@ -181,7 +184,7 @@
   // every row of recordings, wherever it is shown
   app.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-rd]'), x = b && b.closest('[data-take]').dataset.take.split('/'); if (b) askDel(x[0], x[1], function () { if (/\/(play|week)\//.test(location.hash)) dispatchEvent(new Event('progressnews')); else A.route(true); }); });
   // recordings made on the learner's other devices, for the progress page and (key) for a sheet
-  A.others = function (have, key) { var l = shared(P).filter(function (k) { return have.indexOf(k) < 0 && (!key || P.takes[k].key === key); }); return !l.length ? Promise.resolve('') : A.names().then(function (nm) { return '<h4>' + t('recsElse') + '</h4>' + A.more(l.map(function (k) { return recRow(S.who, P, k, nm); }), key ? 5 : 15); }); };
+  A.others = function (have, key) { var l = shared(P).filter(function (k) { return have.indexOf(k) < 0 && (!key || P.takes[k].key === key); }); return !l.length ? Promise.resolve('') : A.names().then(function (nm) { return '<h4 class="els">' + t('recsElse') + '</h4>' + A.more(l.map(function (k) { return recRow(S.who, P, k, nm); }), key ? 5 : 15); }); };
   function todayTag(p) { var d = Store.day(), st = Day.state(d, p); return st === 'full' ? '<span class="tag ok">' + Ic('check') + ' ' + t('tdDone') + '</span>' : st === 'part' ? '<span class="tag warn">' + t(aimed(p) ? 'tdPart' : 'tdPart0', { a: mins(Day.secs(d, p)), b: Day.goal(p).min }) + (Day.recs(d, p) ? '' : Lang.mark(', ') + t('recNone').toLowerCase()) + '</span>' : '<span class="tag">' + t(aimed(p) && !Day.on(d, p) ? 'offDay' : 'tdNone') + '</span>'; }
 
   A.pages.family = function (a) {
@@ -237,6 +240,6 @@
     if (own) { if (/^free-/.test(ex)) $('#sheet').remove(); else $('#sheet').innerHTML = '<p class="muted">' + t('ownSheetHere') + '</p>'; return; }
     function put(x) { if (x && $('#sheet')) return A.mount($('#sheet'), x, i, { view: true }).then(function (q) { pr = q; go(); }); $('#au').hidden = false; if ($('#sheet')) $('#sheet').innerHTML = '<p class="muted">' + t('ownSheetHere') + '</p>'; }
     if (mine) return Sheets.get(ex).then(function (x) { return put(x && x.type === 'xml' ? { id: ex, title: x.title, xmlText: x.data, own: true } : null); });
-    return Promise.all([A.pieces(i).catch(function () { return {}; }), A.sheets(i)]).then(function (r) { var x = r[0][ex] || r[1].filter(function (z) { return z.id === ex; })[0]; return put(x); });
+    return Promise.all([A.pieces(i).catch(function () { return {}; }), A.sheets(i)]).then(function (r) { var x = r[0][ex] || r[1].filter(function (z) { return z.id === ex; })[0]; if (!x && r[1].lost && $('#sheet')) { $('#au').hidden = false; $('#sheet').innerHTML = '<p class="muted">' + t('exOff') + '</p>'; return; } return put(x); });
   }
 })();
