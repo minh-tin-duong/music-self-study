@@ -901,7 +901,7 @@
         document.documentElement.style.setProperty('--deck', (host.getBoundingClientRect().top + scrollY) + 'px');
       };
       if (window.ResizeObserver) { eye = new ResizeObserver(function () { fit(); clearTimeout(sizeT); sizeT = setTimeout(function () { if (!sheet.clientWidth) return; if ((instEl.clientWidth !== lastK || inst.view === 'keyboard' && tallK() !== lastTall) && !player.playing) showInst([]); if (Math.abs(sheet.clientWidth - lastW) > 4 || Math.abs(sheet.clientHeight - lastH) > 40 && !self.busy()) anew(); else { rows(); if (Math.abs(sheet.clientHeight - lastH) > 40) { clearInterval(lateT); lateT = setInterval(function () { if (self.busy()) return; clearInterval(lateT); if (host.isConnected && Math.abs(sheet.clientHeight - lastH) > 40) anew(); }, 1000); } } }, 120); }); eye.observe(sheet); if (bar) eye.observe(bar); } fit();
-      var pr = host.querySelector('[data-print]'); Print.now(ex, o.by); if (pr) pr.onclick = function () { pr.disabled = true; Print.sheet(ex.raw, inst, o.by).catch(function (e) { console.warn(e); Note(t('failed')); }).then(function () { pr.disabled = false; }); };
+      var pr = host.querySelector('[data-print]'); Print.now(ex, o.by, inst); if (pr) pr.onclick = function () { pr.disabled = true; Print.sheet(ex.raw, inst, o.by).catch(function (e) { console.warn(e); Note(t('failed')); }).then(function () { pr.disabled = false; }); };
       host.querySelector('[data-down]').onclick = function () { $('.takes').scrollIntoView({ block: 'start', behavior: Glide() }); };
       document.addEventListener('click', shut);
     }

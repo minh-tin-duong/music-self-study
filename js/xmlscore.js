@@ -88,6 +88,8 @@
   window.XmlScore = {
     open: function (xml, meta, inst) {
       return load().then(function () {
+        // the notation library takes any other text for an address and would ask the server for it
+        if (typeof xml === 'string' && xml.slice(0, 2) !== 'PK' && !/<score-(part|time)wise\b/.test(xml)) throw new Error('not MusicXML');
         var box = document.createElement('div'); box.className = 'osmd';
         var o = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawCredits: false, drawingParameters: 'compacttight', followCursor: false, drawMeasureNumbersOnlyAtSystemStart: true }); o.EngravingRules.TabTupletsBracketed = o.EngravingRules.TupletNumbersInTabs = false;
         var tabbed = inst.view === 'fretboard' && typeof xml === 'string' && xml.slice(0, 2) !== 'PK' ? withTab(xml) : xml, tabs = [];

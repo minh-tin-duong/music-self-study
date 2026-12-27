@@ -32,6 +32,7 @@ window.Ic = (function () {
     left: '<path d="M20 12H4.5M11 5.5L4.5 12l6.5 6.5"/>',
     right: '<path d="M4 12h15.5M13 5.5l6.5 6.5-6.5 6.5"/>',
     ext: '<path d="M14 3.5h6.5V10M20 4L11.5 12.5M18 14v4.5a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
     check: '<path d="M4.5 12.8l5 5L19.5 7" stroke-width="2.6"/>',
     redo: '<path d="M20.5 3.5V9H15M20 9a8.6 8.6 0 1 0 0.6 4.5"/>',
     pages: '<path d="M8 2.8h7.5L20 7.3V16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2z" transform="translate(1 0)"/><path d="M15.5 3v4.8h5M3.5 7.5V19a2.5 2.5 0 0 0 2.5 2.5h10"/>',
