@@ -287,6 +287,10 @@
     };
   }
   window.Takes = store('takes'); window.Sheets = store('sheets'); window.Plays = store('plays');
+  // the grade of a recording is the one in the learner's account, which all devices share: the copy on this device can be from before a correction
+  var kept = Takes.all; Takes.all = function () {
+    return kept().then(function (l) { l.forEach(function (x) { var D = (F.profiles[x.who || S.who] || {}).data, m = D && D.takes[x.rid]; if (m && !m.gone && m.score != null) { x.score = m.score; x.v = m.v; } }); return l; });
+  };
   // a new recording, also when the first try is broken off
   Takes.keep = function (x) { var n = 0; return again(function () { return n++ ? Takes.put(x) : Takes.add(x); }, 3).then(function () { return x.id; }); };
   Takes.mine = function () { return Takes.all().then(function (l) { return l.filter(function (x) { return !x.who || x.who === S.who; }); }); };

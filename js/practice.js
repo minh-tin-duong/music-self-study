@@ -877,7 +877,7 @@
       wire(result); result.querySelector('.clr').onclick = function () { if (marks) return bare(); var z = seenA; if (!z || rec || busy) return; player.stop(); endWait(); mark(z[0].state); review.apply(null, z); this.textContent = t('clear'); };
       if (P.set.ask !== false) result.querySelector('.askb').onclick = function () { askAI(question(ex, inst, r, a, b, o.view)); };
       // in a lesson the colored sheet, the grade and the first advice are seen together
-      if (!auto && !o.big) setTimeout(function () { (bar1.hidden ? result : bar1).scrollIntoView({ block: bar1.hidden ? 'nearest' : 'center', behavior: Glide() }); }, 60); else if (!auto && !r.play) result.scrollIntoView({ block: 'nearest', behavior: Glide() });
+      if (!auto && !o.big && !o.view) setTimeout(function () { (bar1.hidden ? result : bar1).scrollIntoView({ block: bar1.hidden ? 'nearest' : 'center', behavior: Glide() }); }, 60); else if (!auto && !r.play) result.scrollIntoView({ block: 'nearest', behavior: Glide() });
     }
     // this piece was played on a connected piano without the record button: its grade appears after a short pause. Only what was set to be played counts here,
     // the whole piece or the chosen bars: a few bars tried in between never take the place of a grade. And nothing older than the grade on the page, such as a
