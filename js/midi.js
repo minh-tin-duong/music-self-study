@@ -109,7 +109,7 @@
       // the left end of the keyboard, with the key that starts pairing for sound
       function pairKey() {
         var o = ''; for (var i = 0; i < 8; i++) o += '<rect x="' + (i * 40 + 1) + '" y="1" width="40" height="130" rx="4" fill="#fff" stroke="#8b919c"/><text x="' + (i * 40 + 21) + '" y="120" text-anchor="middle" font-size="16" fill="#4a5160">' + (i + 1) + '</text>';
-        [1, 3, 4, 6, 7].forEach(function (x, k) { o += '<rect x="' + (x * 40 - 11) + '" y="1" width="24" height="82" rx="3" fill="' + (k === 1 ? '#f0874c' : '#22272e') + '" stroke="#22272e"/>'; });
+        [1, 3, 4, 6, 7].forEach(function (x, k) { o += '<rect x="' + (x * 40 - 11) + '" y="1" width="24" height="82" rx="3" fill="' + (k === 1 ? '#f8552f' : '#22272e') + '" stroke="#22272e"/>'; });
         return '<figure class="pairkey"><svg viewBox="0 0 322 132" role="img" aria-label="' + esc(t('mgSpkKey')) + '">' + o + '</svg><figcaption class="small">' + t('mgSpkKey') + '</figcaption></figure>';
       }
       function help() {

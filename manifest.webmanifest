@@ -12,8 +12,8 @@
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#f4f5f7",
- "theme_color": "#7a3b17",
+ "background_color": "#f8f5f3",
+ "theme_color": "#4a1231",
  "icons": [
   {
    "src": "icon-192.png",

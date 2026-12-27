@@ -120,7 +120,7 @@
   window.Store = {
     // light or dark as the device is set, until the learner chooses
     dark: function () { return S.theme ? S.theme === 'dark' : !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches; },
-    settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', Store.dark() ? 'dark' : 'light'); var bar = document.querySelector('meta[name=theme-color]'); if (bar) bar.content = Store.dark() ? '#3d2010' : '#7a3b17'; document.documentElement.lang = S.lang === 'zh' ? 'zh-Hans' : S.lang; },
+    settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', Store.dark() ? 'dark' : 'light'); var bar = document.querySelector('meta[name=theme-color]'); if (bar) bar.content = Store.dark() ? '#3a0f27' : '#4a1231'; document.documentElement.lang = S.lang === 'zh' ? 'zh-Hans' : S.lang; },
     // save soon, and tell sync; true: only save, 'clock': the minutes can wait a little
     progress: function (quiet) { clearTimeout(saveT); saveT = setTimeout(saveF, 200); if (quiet !== true && window.Sync) Sync.changed(quiet !== 'clock'); },
     now: function () { clearTimeout(saveT); saveF(); save('study.settings', S); },
@@ -177,7 +177,10 @@
   function knit(s) { return S.lang !== 'zh' ? s : s.replace(/第 (?=\d)/g, '第\u00a0').replace(/(\d) ([分小乐年美])([钟节章级时元])/g, '$1\u00a0$2\u2060$3').replace(/(\d) (?=[分周天月日年级首品弦指拍次秒个号](?![\u4e00-\u9fff]))/g, '$1\u00a0'); }
   // the App Store version of our own app: everything is inside the app, sync goes through iCloud (js/shop.js). A text that would be untrue there has a twin with _s
   window.SHOP = !!window.MUSIC_STORE;
-  window.t = function (k, v) { if (SHOP && TX[k + '_s']) k += '_s'; var w = own(), x = TX[k] || [k, k], s = w && w.ui[k] || x[S.lang === 'vi' ? 1 : 0]; if (v) for (var z in v) s = s.split('{' + z + '}').join(v[z]); return knit(s).replace(/ × /g, '\u00a0×\u00a0'); };
+  // some words differ in our own app: _m on a Mac, _v on Apple Vision Pro, _s in the App Store version, _a in every own app
+  var host = window.MusicNative && MusicNative.host, ENDS = [host === 'mac' && '_m', host === 'vision' && '_v', SHOP && '_s', window.MusicNative && '_a'].filter(Boolean);
+  function twin(k) { for (var i = 0; i < ENDS.length; i++) if (TX[k + ENDS[i]]) return k + ENDS[i]; return k; }
+  window.t = function (k, v) { k = twin(k); var w = own(), x = TX[k] || [k, k], s = w && w.ui[k] || x[S.lang === 'vi' ? 1 : 0]; if (v) for (var z in v) s = s.split('{' + z + '}').join(v[z]); return knit(s).replace(/ × /g, '\u00a0×\u00a0'); };
   window.L = function (o) { var w; return o == null ? '' : typeof o !== 'object' ? String(o) : o[S.lang] || (w = own()) && knit(w.text[o.en + '|' + o.vi] || w.text[o.en] || '') || o.en || ''; };
   window.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   window.md = function (o) { return esc(L(o)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
