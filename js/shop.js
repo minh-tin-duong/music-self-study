@@ -5,7 +5,7 @@
   'use strict';
   if (!window.SHOP) return;
   var A = window.App, SITE = 'https://minh-tin-duong.github.io/music-self-study/', modal = document.getElementById('modal');
-  function out(url, name) { return '<a target="_blank" rel="noopener" href="' + url + '">' + name + ' ' + Ic('ext') + '</a>'; }
+  function out(url, name) { return '<a target="_blank" rel="noopener" href="' + url + '">' + name.replace(/([^ \u00a0]+)$/, '<span class="nobr">$1 ' + Ic('ext') + '</span>') + '</a>'; }
 
   // ------------------------------------------------------------------ Settings: sync through iCloud
   var said = '';                                         // stays in view when the page is drawn again
@@ -97,7 +97,7 @@
       var seen = {}, l = []; r[0].concat.apply(r[0], r.slice(1).map(function (m) { return Object.keys(m).map(function (k) { return m[k]; }); })).forEach(function (x) { var k = x.credit && (x.credit.en || x.credit); if (!k || seen[k]) return; seen[k] = 1; l.push(x); });
       A.frame(null, '', '<a class="back" href="#/settings">' + Ic('left') + ' ' + t('settings') + '</a><div class="hero"><h1>' + t('lcT') + '</h1><p class="muted">' + t('lcI') + '</p></div><h2>' + t('lcS') + '</h2>' + USED.map(function (x) {
         return '<div class="card lcc"><b>' + x[0] + '</b><br><span class="small muted">' + x[1] + '\u00a0· ' + x[2] + '</span><details class="more" data-lic="' + x[3] + '"><summary>' + t('lcL') + '</summary><pre class="small">' + t('loading') + '</pre></details></div>';
-      }).join('') + '<h2>' + t('lcM') + '</h2><ul class="lcl small">' + l.map(function (x) { return '<li>' + esc(L(x.credit)) + (x.licenseUrl ? ' ' + out(esc(x.licenseUrl), esc(String(x.license).replace(/^CC-/, 'CC ').replace(/^CC0-/, 'CC0 ').replace(/-(\d\.\d)$/, ' $1'))) : '') + '</li>'; }).join('') + '</ul>');
+      }).join('') + '<h2>' + t('lcM') + '</h2><ul class="lcl small">' + l.map(function (x) { return '<li>' + esc(L(x.credit)) + (x.licenseUrl ? ' ' + out(esc(x.licenseUrl), esc(String(x.license).replace(/^(CC0?)-/, '$1\u00a0').replace(/-(\d\.\d)$/, '\u00a0$1'))) : '') + '</li>'; }).join('') + '</ul>');
       document.querySelectorAll('[data-lic]').forEach(function (d) { d.ontoggle = function () { if (d.dataset.lic) { var p = d.querySelector('pre'); fetch('vendor/licenses/' + d.dataset.lic + '.txt').then(function (x) { if (!x.ok) throw 0; return x.text(); }).then(function (x) { p.textContent = x; }, function () { p.textContent = t('failed'); }); d.dataset.lic = ''; } }; });
     });
   };
