@@ -568,13 +568,16 @@
     if (ex.sight) { lock(!P.grades[inst.id + '/' + ex.id]); $('.unl').onclick = function () { lock(false); }; }
 
     // ---- recording, and the grade worked out from it on this device
-    var key = inst.id + '/' + ex.id, busy = false, why1 = null;
-    function takes() {
+    var key = inst.id + '/' + ex.id, busy = false, why1 = null, listed = null;
+    function takes(soft) {
       Takes.mine().then(function (all) {
         var box = $('.takes'); if (!box || o.view) return; all = all.filter(function (x) { return x.key === key; }); if (locked && all.length) lock(false);
-        takeList(box, all.reverse().slice(0, 5), takes, grade);
+        // (soft: news from another device, the list stays as it is when nothing in it has changed)
+        var mine = all.map(function (x) { return x.rid; }), now = Object.keys(P.takes).filter(function (k) { var m = P.takes[k]; return m.key === key && !m.del; }).map(function (k) { return k + P.takes[k].score + !!P.takes[k].up; }).join() + mine.join(); if (soft === true && now === listed) return; listed = now;
+        takeList(box, all.reverse().slice(0, 5), takes, grade); App.others(mine, key).then(function (h) { if (h && listed === now && box.isConnected) box.insertAdjacentHTML('beforeend', h); });
       });
     }
+    function news() { takes(true); } addEventListener('progressnews', news); App.cleanup.push(function () { removeEventListener('progressnews', news); });
     // grades from before a change in js/grade.js: worked out again from the saved keys, on the device that has them
     function renew() {
       if (o.view) return; Takes.mine().then(function (l) {
@@ -909,7 +912,7 @@
     box.classList.add('sbar'); box.innerHTML = '<button class="btn sm" aria-label="' + t('playBtn') + '">' + Ic('play') + '</button><input type="range" min="0" max="' + len + '" step="1" value="0" aria-label="' + t('rlSeek') + '"><span class="small muted"></span>';
     var b = box.querySelector('button'), sl = box.querySelector('input'), tx = box.querySelector('span');
     function show() { tx.textContent = mm(+sl.value) + ' / ' + mm(len); } show();
-    function face() { var on = au && !au.paused; b.innerHTML = Ic(on ? 'stop' : 'play'); b.setAttribute('aria-label', t(on ? 'stop' : 'playBtn')); }
+    function face() { var on = au && !au.paused; b.innerHTML = Ic(on ? 'stop' : 'play'); b.setAttribute('aria-label', t(on ? 'stop' : 'playBtn')); if (on) box.dataset.on = 1; else delete box.dataset.on; }
     function make() {
       url = URL.createObjectURL(blob); au = new Audio(url); au.onplay = au.onpause = face; au.onended = function () { sl.value = 0; show(); face(); };
       au.ontimeupdate = function () { if (!au) return; if (!box.isConnected) return end(); if (!au.paused) { sl.value = au.currentTime - from; show(); } }; au.onerror = function () { if (url) tx.textContent = t('soundErr'); };

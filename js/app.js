@@ -303,7 +303,7 @@
       lib.forEach(function (p) { (lv[p.level] = lv[p.level] || []).push(p); });
       function best(id) { var g = P.grades[i.id + '/' + id]; return g ? '<span class="tag' + (g.best >= 75 ? ' ok' : '') + '">' + g.best + '/100</span>' : ''; }
       function libHtml() {
-        var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(Whole(L(p.title))) + '</b><span class="muted small">' + esc(Lang.name(p.composer)) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
+        var a = i.sheets[0], b = i.sheets[1], one = function (n) { return '<h3 class="phase">' + t('lv' + n) + '</h3><div class="plist">' + lv[n].map(function (p) { return '<a class="card" href="' + href(i.id, 'play', p.id) + '"><b>' + esc(Whole(L(p.title))) + '</b><span class="muted small">' + esc(Whole(Lang.name(p.composer))) + '</span>' + best(p.id) + '</a>'; }).join('') + '</div>'; };
         var ks = Object.keys(lv).map(Number), mine = ks.filter(function (n) { return n >= a && n <= b; }), rest = ks.filter(function (n) { return n < a || n > b; });
         return mine.map(one).join('') + (rest.length ? '<details class="more"' + (openMore[i.id] ? ' open' : '') + '><summary>' + t(rest.every(function (n) { return n > b; }) ? 'hardSheets' : rest.every(function (n) { return n < a; }) ? 'easySheets' : 'otherSheets') + '</summary>' + rest.map(one).join('') + '</details>' : '');
       }
@@ -442,7 +442,7 @@
     download: function (blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); },
     // [[course, index, library]] -> function(progress key) -> title
     names: function () { return Promise.all(INSTRUMENTS.map(function (i) { return Promise.all([indexOf(i).catch(function () { return { pieces: [], weeks: [] }; }), sheets(i)]).then(function (r) { return [i, r[0], r[1]]; }); })).then(App.namer); },
-    namer: function (l) { var m = {}; l.forEach(function (x) { x[1].pieces.concat(x[2]).forEach(function (p) { m[x[0].id + '/' + p.id] = L(p.title); }); }); return function (k) { return m[k] || (P.grades[k] || {}).name || k.split('/').pop(); }; }
+    namer: function (l) { var m = {}; l.forEach(function (x) { x[1].pieces.concat(x[2]).forEach(function (p) { m[x[0].id + '/' + p.id] = L(p.title); }); }); return function (k) { return Whole(m[k] || (P.grades[k] || {}).name || k.split('/').pop()); }; }
   };
   // when the learner last moved the page by hand
   App.moved = 0; ['wheel', 'touchmove'].forEach(function (n) { addEventListener(n, function () { App.moved = Date.now(); }, { passive: true }); }); addEventListener('keydown', function (e) { if (/^(Page|Arrow)(Up|Down)$|^(Home|End)$/.test(e.key)) App.moved = Date.now(); });

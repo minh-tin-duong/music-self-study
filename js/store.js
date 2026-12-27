@@ -93,7 +93,11 @@
   }
   Object.keys(F.profiles).forEach(function (id) { var x = F.profiles[id]; x.data = undo(since(fill(x.data), zero(x.data))); });
   // in the order they were added (c), so that "Learner 1" stays Learner 1; learners from before c existed come first
-  function live() { return Object.keys(F.profiles).filter(function (k) { return !F.profiles[k].del; }).sort(function (a, b) { return (F.profiles[a].c || 0) - (F.profiles[b].c || 0) || (a < b ? -1 : 1); }); }
+  // hardly a minute on the clock and nothing else
+  function idle(d) { d = fill(d); return !['done', 'grades', 'takes', 'plays', 'notes'].some(function (k) { return Object.keys(d[k]).length; }) && Object.keys(d.log).reduce(function (n, k) { var s = d.log[k].s || {}; return Object.keys(s).reduce(function (m, x) { return m + s[x]; }, n); }, 0) < 60; }
+  // a first learner that a joined browser of an early version (without c) brought along, never named and never used, is not shown beside the others
+  function stray(k) { var x = F.profiles[k]; return k !== S.who && !x.c && !x.name && !x.t && idle(x.data); }
+  function live() { var l = Object.keys(F.profiles).filter(function (k) { return !F.profiles[k].del; }), real = l.filter(function (k) { return !stray(k); }); return (real.length ? real : l).sort(function (a, b) { return (F.profiles[a].c || 0) - (F.profiles[b].c || 0) || (a < b ? -1 : 1); }); }
   function pick(id) {
     var l = live(); if (!F.profiles[id] || F.profiles[id].del) id = l[0];
     if (!id) { id = rid(); F.profiles[id] = { name: '', t: Date.now(), c: Date.now(), data: blank() }; }
@@ -117,10 +121,10 @@
     // light or dark as the device is set, until the learner chooses
     dark: function () { return S.theme ? S.theme === 'dark' : !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches; },
     settings: function () { save('study.settings', S); document.documentElement.setAttribute('data-theme', Store.dark() ? 'dark' : 'light'); var bar = document.querySelector('meta[name=theme-color]'); if (bar) bar.content = Store.dark() ? '#3d2010' : '#7a3b17'; document.documentElement.lang = S.lang === 'zh' ? 'zh-Hans' : S.lang; },
-    // save soon; tell sync unless only the clock moved
-    progress: function (quiet) { clearTimeout(saveT); saveT = setTimeout(saveF, 200); if (!quiet && window.Sync) Sync.changed(); },
+    // save soon, and tell sync; true: only save, 'clock': the minutes can wait a little
+    progress: function (quiet) { clearTimeout(saveT); saveT = setTimeout(saveF, 200); if (quiet !== true && window.Sync) Sync.changed(quiet !== 'clock'); },
     now: function () { clearTimeout(saveT); saveF(); save('study.settings', S); },
-    live: live, pick: function (id) { pick(id); Store.settings(); }, idle: function (d) { d = fill(d); return !['done', 'log', 'grades', 'takes', 'plays', 'notes'].some(function (k) { return Object.keys(d[k]).length; }); }, fill: fill, rid: rid, canon: canon, merge: mergeF,
+    live: live, pick: function (id) { pick(id); Store.settings(); }, idle: idle, fill: fill, rid: rid, canon: canon, merge: mergeF,
     name: function (id) { return F.profiles[id].name || t('learner') + ' ' + (live().indexOf(id) + 1); },
     add: function (name) { var id = rid(); F.profiles[id] = { name: name || '', t: Date.now(), c: Date.now(), data: blank() }; pick(id); Store.now(); Store.progress(); return id; },
     remove: function (id) { F.profiles[id] = { name: '', t: Date.now(), del: true, data: blank() }; if (S.who === id) pick(); Store.now(); Store.progress(); },
@@ -134,7 +138,7 @@
     past: function (who, at) { var z = F.profiles[who] && zero(F.profiles[who].data); return !!z && !(at > z.t); }, stale: stale,
     // recordings and piano playing on this device that are older than the new beginning, and recordings that were deleted on another device
     sweep: function (begun) {
-      var n = 0; return Promise.all([Takes, Plays].map(function (db) { return db.all().then(function (l) { return Promise.all(l.map(function (x) { if (Store.past(x.who || S.who, x.at) || db === Takes && ((((F.profiles[x.who || S.who] || {}).data || {}).takes || {})[x.rid] || {}).gone) { n++; return db.del(x.id); } })); }); })).then(function () { if ((n || begun === true) && Sync.onnews) Sync.onnews(true); return n; }).catch(function (e) { console.warn(e); });
+      var n = 0; return Promise.all([Takes, Plays].map(function (db) { return db.all().then(function (l) { return Promise.all(l.map(function (x) { if (Store.past(x.who || S.who, x.at) || db === Takes && ((((F.profiles[x.who || S.who] || {}).data || {}).takes || {})[x.rid] || {}).gone) { n++; return db.del(x.id); } })); }); })).then(function () { if ((n || begun === true) && Sync.onnews) Sync.onnews(begun === true); return n; }).catch(function (e) { console.warn(e); });
     },
     day: function (d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); },
     addDays: function (n, from) { var d = from ? new Date(from + 'T12:00') : new Date(); d.setDate(d.getDate() + n); return Store.day(d); }
@@ -176,7 +180,7 @@
   window.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   window.md = function (o) { return esc(L(o)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
   // a work's number stays in one line with its letters: K. 545, Op. 100, No. 1
-  window.Whole = function (x) { return x.replace(/(^|[\s(》）])(K\.|Op\.|No\.|WoO|BWV|Anh\.|số|n\.º) (?=\d)/g, '$1$2\u00a0').replace('BWV Anh', 'BWV\u00a0Anh').replace(/(Op\.\u00a0\d+) (?=(No\.|số|n\.º))/g, '$1\u00a0').replace(/》(?=[A-Z])/g, '》\u200b'); };
+  window.Whole = function (x) { return x.replace(/(^|[\s(》）])(K\.|Op\.|No\.|WoO|BWV|Anh\.|số|n\.º) (?=\d)/g, '$1$2\u00a0').replace('BWV Anh', 'BWV\u00a0Anh').replace(/(Op\.\u00a0\d+) (?=(No\.|số|n\.º))/g, '$1\u00a0').replace(/\b([A-Z]\.) (?=[A-Z])/g, '$1\u00a0').replace(/(\d) (to|a|đến|到) (?=\d)/g, '$1\u00a0$2\u00a0').replace(/》(?=[A-Z])/g, '》\u200b'); };
   // "G" in English and Chinese, "G (Sol)" in Vietnamese, "Sol (G)" in Spanish
   var DO = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
   window.noteLabel = function (name) { return S.lang === 'vi' && Music.SOLFA[name[0]] ? name + ' (' + Music.SOLFA[name[0]] + name.slice(1) + ')' : S.lang === 'es' && DO[name[0]] ? DO[name[0]] + name.slice(1) + ' (' + name + ')' : name; };
@@ -234,7 +238,7 @@
       Object.keys(p.log).forEach(function (k) { if (k < d && !p.log[k].g) p.log[k].g = [Date.now(), n]; });
       // nothing was practiced yet today: the plan is made anew for the new goal
       if (Day.secs(d, p) < 60 && !Day.recs(d, p)) Object.keys(p.plan[d] || {}).forEach(function (k) { p.plan[d][k] = { items: [], t: Date.now() }; }); },
-    tick: function (n) { var l = entry(Store.day()), was = l.s[S.device] || 0; l.s[S.device] = was + n; if (Math.floor(was / 60) !== Math.floor((was + n) / 60)) Store.progress(); else if ((was + n) % 10 === 0) Store.progress(true); },
+    tick: function (n) { var l = entry(Store.day()), was = l.s[S.device] || 0; l.s[S.device] = was + n; if (Math.floor(was / 60) !== Math.floor((was + n) / 60)) Store.progress('clock'); else if ((was + n) % 10 === 0) Store.progress(true); },
     real: function (n) { var l = entry(Store.day()); l.p = l.p || {}; l.p[S.device] = (l.p[S.device] || 0) + n; Store.progress(true); },
     reals: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).p); },
     mark: function (item) { entry(Store.day()).i[item] = 1; Store.progress(); },

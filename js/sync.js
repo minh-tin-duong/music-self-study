@@ -4,7 +4,7 @@
    plays/<learner>/<id>.json (keys pressed on a connected piano), and the family's own sheets: sheets/index.json and sheets/<id>/<file>. */
 (function () {
   'use strict';
-  var API = 'https://api.github.com', FILE = 'progress.json', busy = null, timer = null, due = 0, dirty = false, etag = '', lastPush = 0, KEEP = 180;
+  var API = 'https://api.github.com', FILE = 'progress.json', busy = null, timer = null, due = 0, dirty = false, again = false, etag = '', seen = '', lastPush = 0, KEEP = 180;
   function load() { try { return JSON.parse(localStorage.getItem('study.sync')) || {}; } catch (e) { return {}; } }
   var cfg = load();
   function saveCfg() { try { localStorage.setItem('study.sync', JSON.stringify(cfg)); } catch (e) { console.warn(e); } if (Sync.onstate) Sync.onstate(); }
@@ -29,17 +29,19 @@
       return (f.content ? Promise.resolve(f.content) : call(at('/git/blobs/' + f.sha)).then(function (b) { return b.content; })).then(function (c) { var o = JSON.parse(un64(c)); return { profiles: o && o.profiles || {} }; });
     }, function (e) { if (!e.gone) throw e; cfg.sha = ''; return { profiles: {} }; });
   }
+  // (seen: what the storage held when it was last read or written, so that nothing is sent twice)
+  function held() { return Store.canon({ profiles: Family.profiles }); }
   function write() {
-    var body = { message: 'progress', content: b64(new TextEncoder().encode(JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles }))) }; if (cfg.sha) body.sha = cfg.sha;
-    lastPush = Date.now(); return call(at('/contents/' + FILE), { method: 'PUT', body: body }).then(function (r) { cfg.sha = r.content.sha; cfg.n = (cfg.n || 0) + 1; etag = ''; });
+    var c = held(), body = { message: 'progress', content: b64(new TextEncoder().encode(JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles }))) }; if (cfg.sha) body.sha = cfg.sha;
+    lastPush = Date.now(); return call(at('/contents/' + FILE), { method: 'PUT', body: body }).then(function (r) { cfg.sha = r.content.sha; cfg.n = (cfg.n || 0) + 1; etag = ''; seen = c; });
   }
   function progress(tries) {
     return read().then(function (r) {
-      if (!r) return dirty ? push() : null;
+      if (!r) { if (dirty && held() !== seen) return push(); dirty = false; return null; }
       // a first, untouched learner on a new device should not appear beside the family's real ones
       if (!cfg.last && Object.keys(r.profiles).some(function (k) { return !r.profiles[k].del; })) Store.live().forEach(function (k) { var p = Family.profiles[k]; if (!p.name && !r.profiles[k] && Store.idle(p.data)) delete Family.profiles[k]; });
-      if (Store.absorb(r) && Sync.onnews) Sync.onnews();
-      return Store.canon({ profiles: Family.profiles }) === Store.canon(r) ? null : push();
+      if (Store.absorb(r)) { fresh = Date.now(); if (Sync.onnews) Sync.onnews(); }
+      seen = Store.canon(r); if (held() !== seen) return push(); dirty = false; return null;
     });
     function push() { dirty = false; return write().catch(function (e) { dirty = true; if (e.clash && tries < 4) { etag = ''; return progress(tries + 1); } throw e; }); }
   }
@@ -104,22 +106,26 @@
         if (!e) return jobs.push(function () { return send(x).then(function (files) { ix[x.id] = { title: x.title, by: x.by, course: x.course, who: x.who, type: x.type, files: files, at: x.at, t: t }; changed = true; }); });
         if (e.del) return jobs.push(function () { fresh = true; return Sheets.del(x.id); });
 // `v` in the index: the files themselves are newer than the copy on this device
-        if ((e.v || 0) > (x.v || 0)) return jobs.push(function () { return fetchSheet(x.id, e).then(function (n) { if (t > e.t) { n.title = e.title = x.title; n.t = e.t = t; changed = true; } fresh = true; return Sheets.put(n); }); });
+        if ((e.v || 0) > (x.v || 0)) return jobs.push(function () { return fetchSheet(x.id, e).then(function (n) { if (t > e.t) { n.title = e.title = x.title; n.t = e.t = t; changed = true; } fresh = true; return Sheets.put(n); }, missing); });
         if (t > e.t) { e.title = x.title; e.t = t; changed = true; } else if (e.t > t) jobs.push(function () { x.title = e.title; x.by = e.by; x.who = e.who; x.conv = e.conv; x.t = e.t; fresh = true; return Sheets.put(x); });
       });
-      Object.keys(ix).forEach(function (id) { var e = ix[id]; if (e.del || have[id] || gone().indexOf(id) >= 0) return; jobs.push(function () { return fetchSheet(id, e).then(function (x) { fresh = true; return Sheets.put(x); }); }); });
+      Object.keys(ix).forEach(function (id) { var e = ix[id]; if (e.del || have[id] || gone().indexOf(id) >= 0) return; jobs.push(function () { return fetchSheet(id, e).then(function (x) { fresh = true; return Sheets.put(x); }, missing); }); });
       return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve());
     }).then(function () {
       if (!changed) return; var body = { message: 'sheets', content: b64(new TextEncoder().encode(JSON.stringify(shIx))) }; if (shSha) body.sha = shSha;
       return call(at('/contents/' + SH), { method: 'PUT', body: body }).then(function (r) { shSha = r.content.sha; shTag = ''; });
     }).then(function () { gone([]); if (fresh) dispatchEvent(new Event('sheetsnew')); }, function (e) { shTag = ''; if (fresh) dispatchEvent(new Event('sheetsnew')); if (e && e.clash && (tries || 0) < 3) return sheets((tries || 0) + 1); throw e; });
   }
+  // has another device added, renamed or removed a sheet?
+  function newSheets() { return call(at('/contents/' + SH), { etag: shTag }).then(function (f) { return !!f; }, function (e) { if (!e.gone) throw e; return false; }); }
   function send(x) {
     var parts = []; [[x.type, x.data]].concat(x.more ? [[x.more.type, x.more.data]] : []).forEach(function (p) { [].concat(p[1]).forEach(function (d) { parts.push({ f: parts.length + '.' + EXT[p[0]], k: p[0], type: d.type || (p[0] === 'pdf' ? 'application/pdf' : undefined), d: typeof d === 'string' ? new Blob([d]) : d }); }); });
     return parts.reduce(function (p, z) { return p.then(function () { return z.d.arrayBuffer(); }).then(function (b) { return call(at('/contents/sheets/' + x.id + '/' + z.f), { method: 'PUT', slow: 1, body: { message: 'sheet', content: b64(b) } }); }).catch(function (e) { if (!e.clash) throw e; }); }, Promise.resolve()).then(function () { return parts.map(function (z) { return { f: z.f, k: z.k, type: z.type }; }); });
   }
   // the parts of the app that draw sheets, asked for once so that sw.js keeps them for a day without internet
   function readers(k) { (k === 'xml' ? ['osmd/osmd.js'] : k === 'pdf' ? ['pdfjs/pdf.min.js', 'pdfjs/pdf.worker.min.js'] : []).forEach(function (f) { if (navigator.serviceWorker && navigator.serviceWorker.controller) fetch('vendor/' + f + '?v=' + App.version).catch(function () {}); }); }
+  // (a file that isn't there, perhaps taken away a moment ago, must not stop everything else)
+  function missing(e) { if (!e.gone) throw e; }
   function fetchSheet(id, e) {
     var by = {}; return e.files.reduce(function (p, z) { return p.then(function () { return call(at('/contents/sheets/' + id + '/' + z.f), { raw: 1, slow: 1 }); }).then(function (b) { return z.k === 'xml' ? b.text() : new Blob([b], { type: z.type || (z.k === 'pdf' ? 'application/pdf' : 'image/jpeg') }); }).then(function (d) { (by[z.k] = by[z.k] || []).push(d); }); }, Promise.resolve()).then(function () {
       Object.keys(by).forEach(readers); var x = { id: id, who: e.who, course: e.course, title: e.title, by: e.by, conv: e.conv, type: e.type, data: e.type === 'img' ? by.img : by[e.type][0], at: e.at, t: e.t, v: e.v }, o = Object.keys(by).filter(function (k) { return k !== e.type; })[0]; if (o) x.more = { type: o, data: o === 'img' ? by.img : by[o][0] }; return x;
@@ -131,17 +137,24 @@
     return call(at('/git/ref/heads/' + cfg.branch)).then(function (r) { return call(at('/git/commits/' + r.object.sha)); }).then(function (c) { return call(at('/git/commits'), { method: 'POST', body: { message: 'Music Self-Study data', tree: c.tree.sha, parents: [] } }); }).then(function (c) { return call(at(ref), { method: 'PATCH', body: { sha: c.sha, force: true } }); }).then(function () { cfg.n = 0; });
   }
 
-  function once() {
-    var was = dirty;
-    return progress(0).then(reviews).then(takes).then(function () { return sheets(); }).then(function () { return dirty ? progress(0) : null; }).then(function () { cfg.last = Date.now(); cfg.err = ''; }).catch(function (e) {
+  // light: only look whether another device has changed something, and do the rest when it has
+  function once(light) {
+    var was = dirty, tag = etag;
+    return progress(0).then(function () {
+      if (light && !was && tag && etag === tag) return newSheets().then(function (x) { if (x) return sheets(); });
+      return Promise.resolve(reviews()).then(takes).then(function () { return sheets(); }).then(function () { return dirty ? progress(0) : null; });
+    }).then(function () { cfg.last = Date.now(); cfg.err = ''; }).catch(function (e) {
       dirty = dirty || was; etag = ''; cfg.err = e && e.limit ? 'wait' : e && (e.auth || e.gone) ? 'auth' : navigator.onLine ? 'net' : 'off'; if (!(e && (e.net || e.limit || e.auth || e.gone))) console.warn('sync', e);
     }).then(saveCfg);
   }
   window.Sync = {
     on: function () { return !!cfg.token; }, info: function () { return cfg; }, keep: KEEP,
-    run: function () { if (!cfg.token) return Promise.resolve(); return busy || (busy = once().then(function () { busy = null; if (dirty && !cfg.err) Sync.changed(); })); },
-    // progress is gathered and sent every couple of minutes; recordings and notes go at once
-    changed: function (now) { dirty = true; if (!cfg.token) return; var at = Date.now() + (now ? 1500 : Math.max(4000, 120000 - (Date.now() - lastPush))); if (timer && due <= at) return; clearTimeout(timer); due = at; timer = setTimeout(function () { timer = null; Sync.run(); }, at - Date.now()); },
+    run: function (light) {
+      if (!cfg.token) return Promise.resolve(); if (busy) { if (!light) again = true; return busy; }
+      return busy = once(light).then(function () { busy = null; var more = again && !cfg.err; again = false; if (more) return Sync.run(); if (dirty && !cfg.err) Sync.changed(); });
+    },
+    // everything a person does goes at once; the minutes of the practice clock are gathered for a minute
+    changed: function (now) { dirty = true; if (!cfg.token) return; var at = Date.now() + (now ? 1500 : Math.max(4000, 60000 - (Date.now() - lastPush))); if (timer && due <= at) return; clearTimeout(timer); due = at; timer = setTimeout(function () { timer = null; Sync.run(); }, at - Date.now()); },
     connect: function (tok, name) {
       if (/^gh[pousr]_/.test(tok)) return Promise.reject({ classic: 1 }); if (!/^github_pat_\w{30,}$/.test(tok)) return Promise.reject({ bad: 1 });
       name = (name || 'music-practice-data').trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, '');
@@ -161,7 +174,10 @@
     invite: function () { return location.origin + location.pathname + '#/join/' + btoa(JSON.stringify([cfg.token, cfg.repo])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
     readInvite: function (s) { try { var x = JSON.parse(atob(s.replace(/^.*#\/join\//, '').trim().replace(/-/g, '+').replace(/_/g, '/'))); return x.length === 2 ? x : null; } catch (e) { return null; } }
   };
-  function look() { if (cfg.token && !document.hidden && navigator.onLine) Sync.run(); }
-  addEventListener('online', look); document.addEventListener('visibilitychange', function () { if (document.hidden) { if (dirty && cfg.token) Sync.run(); } else look(); });
-  setInterval(look, 60000); setTimeout(look, 800);
+  // an open page asks every ten seconds, so that it shows soon what was done on another device
+  // (once a minute when nobody has touched it for half an hour and nothing came)
+  var turn = 0, asked = 0, fresh = Date.now();
+  function look(light) { if (!cfg.token || document.hidden || !navigator.onLine || light && cfg.err === 'wait' && Date.now() - asked < 120000) return; asked = Date.now(); Sync.run(light === true); }
+  addEventListener('online', look); addEventListener('focus', function () { if (Date.now() - asked > 5000) look(true); }); document.addEventListener('visibilitychange', function () { if (document.hidden) { if (dirty && cfg.token) Sync.run(); } else look(); });
+  setInterval(function () { turn = (turn + 1) % 6; if (!turn || Date.now() - Math.max(fresh, Clock.last()) < 30 * 60000) look(turn > 0); }, 10000); setTimeout(look, 800);
 })();

@@ -26,9 +26,25 @@
   function state() { var i = document.getElementById('sy'), c = Sync.info(); if (!i) return; i.className = !Sync.on() ? '' : c.err ? 'bad' : 'ok'; i.title = !Sync.on() ? '' : t(c.err ? 'syErr_' + c.err : 'syOk'); var s = document.getElementById('systate'); if (s) s.innerHTML = syncLine(); }
   function syncLine() { var c = Sync.info(); return c.err ? '<span class="bad-ink">' + t('syErr_' + c.err) + '</span>' : c.last ? '<span class="ok-ink">' + Ic('check') + ' ' + t('syLast', { t: esc(when(c.last)) }) + '</span>' : t('loading'); }
   Sync.onstate = state;
-  // redraw when news arrives, but never under someone who is typing or playing
-  // all: the learner began again from zero, so no page may go on showing the old numbers
-  Sync.onnews = function (all) { if (!isPractising() && !Clock.on && !modal.innerHTML && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) && (all === true || /^#\/(family(\/\w+)?)?$|^#\/[\w-]+$/.test(location.hash || '#/') && !/^#\/settings/.test(location.hash)) && !/^#\/join/.test(location.hash)) A.route(true); };
+  // News from another device: a page that lists progress is drawn again as soon as nobody plays, types or listens there; a sheet only renews its
+  // recordings. all: the learner began again from zero, so no page may go on showing the old numbers
+  var news = 0;
+  function busyHere() {
+    var a = document.activeElement || {}, quiet = Date.now() - Clock.last(), text = /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|range|button|file)$/.test(a.type);
+    return isPractising() || !!modal.innerHTML || quiet < 1200 || a.tagName === 'SELECT' && quiet < 8000 || text && (quiet < 60000 || a.value !== a.defaultValue) || !!document.querySelector('.sbar[data-on], #qr > *, #app progress:not([hidden])') || [].some.call(document.querySelectorAll('input[type=search]'), function (x) { return x.value; });
+  }
+  function renew() {
+    if (!news || busyHere()) return; var h = location.hash || '#/', all = news === 2;
+    if (/^#\/join/.test(h)) return;
+    if (!(all && !Clock.on) && !/^#\/$|^#\/settings$|^#\/family(\/\w+)?$|^#\/[\w-]+(\/(progress|lessons|pieces|plan|events))?$/.test(h)) { news = 0; dispatchEvent(new Event('progressnews')); return; }
+    news = 0; function parts(s) { return [].slice.call(app.querySelectorAll(s)); } var was = parts('details').map(function (d) { return d.open; }), can = 'a[href],button,input,select,summary', f = document.activeElement, s = parts(can).indexOf(f) < 0 ? '' : f.outerHTML;
+    // what was open stays open, the chosen month stays, and so does the place of the keyboard
+    A.renewing = true; A.route(true).then(function () {
+      A.renewing = false; if ((location.hash || '#/') !== h) return; var l = parts('details'), g = s && parts(can).filter(function (x) { return x.outerHTML === s; })[0]; if (l.length === was.length) l.forEach(function (d, k) { if (d.open !== was[k]) d.open = was[k]; });
+      if (g && document.activeElement === document.body) g.focus({ preventScroll: true });
+    });
+  }
+  Sync.onnews = function (all) { news = all === true ? 2 : Math.max(news, 1); renew(); }; setInterval(renew, 1500); addEventListener('hashchange', function () { if (news === 1) news = 0; });
 
   // ------------------------------------------------------------------ settings
   // one group of settings: its title and how things stand are always in view, the rest unfolds. What was opened stays open while Settings is on screen
@@ -147,7 +163,7 @@
   }
 
   // ------------------------------------------------------------------ family progress
-  function title(p, nm, k, m) { return (m && m.name) || (p.grades[k] || {}).name || nm(k); }
+  function title(p, nm, k, m) { return Whole((m && m.name) || (p.grades[k] || {}).name || nm(k)); }
   function shared(p) { return Object.keys(p.takes).filter(function (k) { return !p.takes[k].del; }).sort(function (a, b) { return p.takes[b].at - p.takes[a].at; }); }
   // (of two tries of a piece on one day only the newer recording is kept, but the better grade counts: then there is a grade without anything to hear)
   function recRow(who, p, id, nm) { var m = p.takes[id], to = ' href="#/family/' + who + '/take/' + id + '"'; return '<div class="recrow rr" data-take="' + who + '/' + id + '"><' + (m.del ? 'span class="grow"' : 'a class="grow"' + to) + '><b>' + esc(title(p, nm, m.key, m)) + '</b><small class="muted">' + esc(when(m.at)) + ' · ' + mins(m.secs) + ':' + ('0' + m.secs % 60).slice(-2) + (m.score != null && Coach.part(m.sum) ? ' · ' + Coach.part(m.sum) : '') + '</small>' + (m.del ? '<small class="muted">' + Lang.big(t('rdKept')) + '</small>' : '') + '</' + (m.del ? 'span' : 'a') + '>' + (m.score != null ? '<b>' + m.score + '</b>' : '') + '<span class="rb">' + (m.del ? '' : '<a class="btn sm"' + to + '>' + Ic('play') + ' ' + t('hearIt') + '</a>') + '<button class="btn sm" data-rd aria-label="' + esc(t('del') + Lang.mark(': ') + title(p, nm, m.key, m)) + '">' + t('del') + '</button></span></div>'; }
@@ -160,9 +176,9 @@
     });
   }
   // every row of recordings, wherever it is shown
-  app.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-rd]'), x = b && b.closest('[data-take]').dataset.take.split('/'); if (b) askDel(x[0], x[1], function () { A.route(true); }); });
-  // recordings made on the learner's other devices, for the progress page
-  A.others = function (have) { var l = shared(P).filter(function (k) { return have.indexOf(k) < 0; }).slice(0, 20); return !l.length ? Promise.resolve('') : A.names().then(function (nm) { return '<h4>' + t('recsElse') + '</h4>' + l.map(function (k) { return recRow(S.who, P, k, nm); }).join(''); }); };
+  app.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-rd]'), x = b && b.closest('[data-take]').dataset.take.split('/'); if (b) askDel(x[0], x[1], function () { if (/\/(play|week)\//.test(location.hash)) dispatchEvent(new Event('progressnews')); else A.route(true); }); });
+  // recordings made on the learner's other devices, for the progress page and (key) for a sheet
+  A.others = function (have, key) { var l = shared(P).filter(function (k) { return have.indexOf(k) < 0 && (!key || P.takes[k].key === key); }).slice(0, key ? 5 : 20); return !l.length ? Promise.resolve('') : A.names().then(function (nm) { return '<h4>' + t('recsElse') + '</h4>' + l.map(function (k) { return recRow(S.who, P, k, nm); }).join(''); }); };
   function todayTag(p) { var d = Store.day(), st = Day.state(d, p); return st === 'full' ? '<span class="tag ok">' + Ic('check') + ' ' + t('tdDone') + '</span>' : st === 'part' ? '<span class="tag warn">' + t(aimed(p) ? 'tdPart' : 'tdPart0', { a: mins(Day.secs(d, p)), b: Day.goal(p).min }) + (Day.recs(d, p) ? '' : Lang.mark(', ') + t('recNone').toLowerCase()) + '</span>' : '<span class="tag">' + t(aimed(p) && !Day.on(d, p) ? 'offDay' : 'tdNone') + '</span>'; }
 
   A.pages.family = function (a) {

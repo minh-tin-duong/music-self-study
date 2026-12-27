@@ -110,15 +110,16 @@
     var st = Day.state(d, p), l = (p.log[d] || {}).i || {}, g = dayGrades(p, d);
     return '<b>' + esc(Lang.big(nice(d))) + '</b>' + Lang.mark(': ') + t(offOn(d, p, st) ? 'offDay' : 'st_' + st) + Lang.mark('. ') + t('minOf', { a: mm(Day.secs(d, p)), b: Day.goalOn(d, p) }) + Lang.mark('. ') + (Day.recs(d, p) ? t('recMade') : l.norec ? t('noRecNeeded') : t('recNone')) + (g.length ? '<br>' + g.reduce(function (o, x) { var y = o.filter(function (z) { return z.k === x.k; })[0]; if (y) y.n.push(x.n); else o.push({ k: x.k, n: [x.n] }); return o; }, []).map(function (x) { return esc(names(x.k)) + ' <b>' + x.n.join(Lang.mark(', ')) + '</b>'; }).join(' · ') : '');
   }
+  var calAt = null; // the month and the day that somebody chose, kept when news from another device draws the page again
   window.Calendar = {
     text: dayText, grades: dayGrades,
     mount: function (box, p, names, onpick, day0) {
-      var pickd = day0 || Store.day(), y = +pickd.slice(0, 4), m = +pickd.slice(5, 7) - 1;
+      var pickd = day0 || Store.day(), y = +pickd.slice(0, 4), m = +pickd.slice(5, 7) - 1; if (!A.renewing) calAt = null; if (calAt) { pickd = calAt.d; y = calAt.y; m = calAt.m; } function chosen() { calAt = { d: pickd, y: y, m: m }; }
       function draw() {
         var full = 0; for (var k = 1; k <= 31; k++) { var d = new Date(y, m, k); if (d.getMonth() === m && Day.state(Store.day(d), p) === 'full') full++; }
         box.innerHTML = '<div class="row between calh"><button class="btn icon" data-mv="-1" aria-label="' + t('prev') + '">‹</button><b>' + Lang.big(new Date(y, m, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' })) + '</b><button class="btn icon" data-mv="1" aria-label="' + t('nextM') + '">›</button></div><div class="cal">' + month(p, y, m, pickd) + '</div><p class="legend small"><span class="c-full">' + t('st_full') + '</span><span class="c-part">' + t('st_part') + '</span><span class="c-now">' + t('today') + '</span></p><p class="small muted">' + t('fullDays', { n: full }) + '</p><p class="small dayinfo" role="status">' + dayText(p, pickd, names) + '</p>';
-        box.querySelectorAll('[data-mv]').forEach(function (b) { b.onclick = function () { m += +b.dataset.mv; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } draw(); }; });
-        box.querySelectorAll('[data-day]').forEach(function (b) { b.onclick = function () { pickd = b.dataset.day; box.querySelectorAll('.dsel').forEach(function (z) { z.classList.remove('dsel'); }); b.classList.add('dsel'); box.querySelector('.dayinfo').innerHTML = dayText(p, pickd, names); if (onpick) onpick(pickd); }; });
+        box.querySelectorAll('[data-mv]').forEach(function (b) { b.onclick = function () { m += +b.dataset.mv; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } chosen(); draw(); }; });
+        box.querySelectorAll('[data-day]').forEach(function (b) { b.onclick = function () { pickd = b.dataset.day; chosen(); box.querySelectorAll('.dsel').forEach(function (z) { z.classList.remove('dsel'); }); b.classList.add('dsel'); box.querySelector('.dayinfo').innerHTML = dayText(p, pickd, names); if (onpick) onpick(pickd); }; });
       } draw(); return draw;
     }
   };
