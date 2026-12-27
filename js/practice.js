@@ -54,6 +54,11 @@
     me.onclick = function () { off(); go(); }; noteT = setTimeout(off, href ? 9000 : Math.max(1600, Math.min(3500, 55 * me.textContent.length))); // a short word goes again soon
   };
 
+  // the title above a sheet: when it is too long for its place, first three lines, then four, then smaller letters in as many lines as it needs, so that its end (which bars) is never cut off
+  window.FitTitle = function (b) {
+    if (!b) return; var L = ['long', 'four', 'least'], over = function () { return b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 1; }; b.classList.remove('long', 'four', 'least');
+    for (var k = 0; k < L.length && over(); k++) b.classList.add(L[k]);
+  };
   window.Practice = function (host, ex, inst, o) {
     o = o || {};
     var opts = { speed: 1, from: 0, to: ex.bars - 1, loop: false, click: false, trainer: false, feel: S.feel !== false, sound: ex.chords ? 'backing' : 'all' }, draw, self = this;
@@ -441,7 +446,7 @@
     this.busy = function () { return player.playing || !!wait || !!rec || !!back; };
     this.taking = function () { return !!rec; }; this.grading = function () { return busy; };
     this.stopAll = function () { player.stop(); endWait(); if (back) back.stop(); if (rec) rec.stop(); };
-    this.destroy = function () { self.stopAll(); unKeys(); removeEventListener('realrun', heard); if (current === self) current = null; removeEventListener('resize', brief); removeEventListener('resize', onSize); document.removeEventListener('click', shut); if (eye) eye.disconnect(); clearTimeout(restT); clearTimeout(sizeT); clearInterval(lateT); };
+    this.destroy = function () { self.stopAll(); unKeys(); removeEventListener('realrun', heard); if (current === self) current = null; removeEventListener('resize', brief); removeEventListener('resize', onSize); document.removeEventListener('click', shut); if (eye) eye.disconnect(); if (eye2) eye2.disconnect(); clearTimeout(restT); clearTimeout(sizeT); clearInterval(lateT); };
     this.play = play;
     // in a lesson the first line to be played is in view before the count begins
     function seeStart() { var g = els[evAt(opts.start != null ? opts.start : ex.barAt[opts.from])], y = g && host.isConnected && rowOf(g), t0 = sheet.getBoundingClientRect().top - sheet.scrollTop; if (y) view1({ top: y[0] + t0, bottom: y[1] + t0, height: y[1] - y[0] }); }
@@ -888,7 +893,7 @@
     if (inst.view === 'keyboard') { Real.meet(key, ex, host); addEventListener('realrun', heard); }
     // show the keys of a connected piano on the drawn keyboard
     var unKeys = inst.view === 'keyboard' ? Midi.listen(function (e) { if (e.on) hue[e.midi] = handNow(e); press(e.midi, e.on); }) : function () {};
-    var wide0 = innerWidth, onSize = function () { if (!o.big && innerWidth !== wide0) { wide0 = innerWidth; engrave(); } }, eye = null, sizeT = null, lateT = null;
+    var wide0 = innerWidth, onSize = function () { if (!o.big && innerWidth !== wide0) { wide0 = innerWidth; engrave(); } }, eye = null, eye2 = null, sizeT = null, lateT = null;
     addEventListener('resize', onSize); addEventListener('resize', brief);
     // inside a lesson the keyboard is drawn before the page has a width: draw it to size once it does
     if (!o.big && inst.view === 'keyboard' && window.ResizeObserver) { eye = new ResizeObserver(function () { if (instEl.clientWidth && instEl.clientWidth !== lastK && !player.playing) showInst([]); }); eye.observe(instEl); }
@@ -896,11 +901,10 @@
       host.classList.toggle('nokbd', S.kbd === false); var dt = document.getElementById('dt'); if (dt) dt.classList.toggle('long', L(ex.title).length > 24); if (dt) dt.innerHTML = '<b>' + esc(Whole(L(ex.title))) + '</b>' + (o.by ? '<small>' + esc(o.by) + '</small>' : '');
       // the deck fills the screen below the bar; turning the device or opening a panel sets the music again
       var bar = document.querySelector('.deckbar'), fit = function () {
-        // a long title: smaller letters in three lines, so that its end (which bars) is not cut off
-        var ttl = bar && bar.querySelector('.dt b'); if (ttl) { ttl.classList.remove('long'); ttl.classList.toggle('long', ttl.scrollHeight > ttl.clientHeight + 2); }
+        FitTitle(bar && bar.querySelector('.dt b'));
         document.documentElement.style.setProperty('--deck', (host.getBoundingClientRect().top + scrollY) + 'px');
       };
-      if (window.ResizeObserver) { eye = new ResizeObserver(function () { fit(); clearTimeout(sizeT); sizeT = setTimeout(function () { if (!sheet.clientWidth) return; if ((instEl.clientWidth !== lastK || inst.view === 'keyboard' && tallK() !== lastTall) && !player.playing) showInst([]); if (Math.abs(sheet.clientWidth - lastW) > 4 || Math.abs(sheet.clientHeight - lastH) > 40 && !self.busy()) anew(); else { rows(); if (Math.abs(sheet.clientHeight - lastH) > 40) { clearInterval(lateT); lateT = setInterval(function () { if (self.busy()) return; clearInterval(lateT); if (host.isConnected && Math.abs(sheet.clientHeight - lastH) > 40) anew(); }, 1000); } } }, 120); }); eye.observe(sheet); if (bar) eye.observe(bar); } fit();
+      if (window.ResizeObserver) { eye = new ResizeObserver(function () { fit(); clearTimeout(sizeT); sizeT = setTimeout(function () { if (!sheet.clientWidth) return; if ((instEl.clientWidth !== lastK || inst.view === 'keyboard' && tallK() !== lastTall) && !player.playing) showInst([]); if (Math.abs(sheet.clientWidth - lastW) > 4 || Math.abs(sheet.clientHeight - lastH) > 40 && !self.busy()) anew(); else { rows(); if (Math.abs(sheet.clientHeight - lastH) > 40) { clearInterval(lateT); lateT = setInterval(function () { if (self.busy()) return; clearInterval(lateT); if (host.isConnected && Math.abs(sheet.clientHeight - lastH) > 40) anew(); }, 1000); } } }, 120); }); eye.observe(sheet); if (bar) { eye.observe(bar); eye2 = new ResizeObserver(fit); eye2.observe(bar.querySelector('.dt')); } } fit();
       var pr = host.querySelector('[data-print]'); Print.now(ex, o.by, inst); if (pr) pr.onclick = function () { pr.disabled = true; Print.sheet(ex.raw, inst, o.by).catch(function (e) { console.warn(e); Note(t('failed')); }).then(function () { pr.disabled = false; }); };
       host.querySelector('[data-down]').onclick = function () { $('.takes').scrollIntoView({ block: 'start', behavior: Glide() }); };
       document.addEventListener('click', shut);
