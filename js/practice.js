@@ -568,7 +568,7 @@
         if (want.some(same) && (wait.armed || !prev.some(same))) { if (++wait.hits >= 2) { wait.armed = false; wait.floor = rms; next(); } } else wait.hits = 0;
       });
       status.textContent = t('waitText');
-      mic.start().then(function () { if (wait) show(); }).catch(function (e) { endWait(); status.textContent = t('micErr'); MicPick.open(e); });
+      mic.start().then(function () { if (wait) show(); }).catch(function (e) { endWait(); flash(t('micErr'), 6000); MicPick.open(e); });
     };
 
     // sight-reading: the sound stays off until the first try
@@ -645,7 +645,12 @@
           clearTimeout(limit); clearTimeout(quiet1); clearInterval(me.iv); clearInterval(idle); if (ear) ear.stop(); if (un) un(); [keys, feet].forEach(function (l) { l.forEach(function (n) { n[0] = Math.round(n[0] - me.t0) / 1000; }); }); if (cable && keys.length) me.from = Math.max(0, keys[0][0] - .25); var secs = ((me.end || performance.now()) - me.t0) / 1000;
           rec = null; light(null); Real.recording(false); player.stop(); restore(); if (st.end) st.end(); st.getTracks().forEach(function (x) { x.stop(); }); Music.setMic(false);
           face(recB, 'rec', 'recGrade', 'recS'); recB.classList.remove('danger'); playB.disabled = ownB.disabled = locked; if (pianoB) pianoB.disabled = locked; status.textContent = ''; keepAwake(false);
-                    if (me.from == null || secs - me.from < 1 || !chunks.length && !cable) { Draft.end(); status.textContent = lost || t('recShort'); host.addEventListener('pointerdown', function seen1() { host.removeEventListener('pointerdown', seen1); if (lost && status.textContent === lost) { status.textContent = ''; swipe = Date.now(); } }); return; }
+          // nothing to keep: the reason is said for a moment, or until the next tap. Why a recording ended by itself (lost) stays until a tap
+          var none = me.from == null ? 'recShort' : cable && !keys.length ? 'recNoKey' : secs - me.from < 1 ? 'recTiny' : !chunks.length && !cable ? 'recNoSnd' : '';
+          if (none) {
+            Draft.end(); if (lost) status.textContent = none = lost; else flash(none = t(none), 4000);
+            host.addEventListener('pointerdown', function seen1() { host.removeEventListener('pointerdown', seen1); if (status.textContent === none) { status.textContent = ''; if (lost) swipe = Date.now(); } }); return;
+          }
           var take = { rid: meta.rid, who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), len: Math.round(secs * 100) / 100, from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) }; if (hands) take.hand = hands; if (cable) { take.keys = keys; if (feet.length) take.p = feet; }
           // said for a moment on the sheet, and it stays beside the grade
           if (lost) { if (!soft) flash('<span class="lost1">' + lost + '</span>', 3000); why1 = { rid: take.rid, text: lost, soft: soft }; }
@@ -654,7 +659,7 @@
         };
         if (!cable) ear = follow1(st, range, function () { return rec === me && me; }, cut); else idle = setInterval(function () { var k = keys[keys.length - 1]; if (rec === me && k && !Object.keys(down).length && performance.now() - Math.max(k[0], me.t0) > 12000) cut('recIdle', 12, k[0] - keys[0][0] + 5000 > span1(range, false)); }, 1000);
         mr.start(1000); limit = setTimeout(me.stop, 12 * 60000); face(recB, 'stop', 'recStop', 'stop'); recB.classList.add('danger'); playB.disabled = ownB.disabled = true; if (pianoB) pianoB.disabled = true;
-      }).catch(function (e) { busy = false; rec = null; if (un) un(); restore(); Music.setMic(false); keepAwake(false); status.textContent = t('micErr'); MicPick.open(e); });
+      }).catch(function (e) { busy = false; rec = null; if (un) un(); restore(); Music.setMic(false); keepAwake(false); flash(t('micErr'), 6000); MicPick.open(e); });
     };
     // the time of some bars at the chosen speed, with or without repeats, and five seconds
     function span1(range, reps) { return Music.path(ex, range[0], range[1], reps).len * 54000 / (ex.bpm * opts.speed) + 5000; }

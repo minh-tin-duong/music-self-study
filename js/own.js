@@ -116,7 +116,7 @@
         mr.ondataavailable = function (e) { if (e.data.size) ch.push(e.data); };
         mr.onstop = function () {
           clearTimeout(lim); ear.stop(); var end = rec && rec.end; rec = null; s.getTracks().forEach(function (z) { z.stop(); }); Music.setMic(false); keepAwake(false); Clock.set(false); b.innerHTML = Ic('rec') + ' ' + t('ownRec'); b.classList.remove('danger'); var secs = Math.round(((end || Date.now()) - t0) / 1000);
-          if (secs < 2 || !ch.length) { msg.textContent = t('recShort'); return; }
+          if (secs < 2 || !ch.length) { var no = msg.textContent = t(secs < 2 ? 'ownShort' : 'recNoSnd'); setTimeout(function () { if (msg.textContent === no) msg.textContent = ''; }, 5000); return; }
           var take = { rid: Store.rid(), who: S.who, name: name, key: key, title: name, at: Date.now(), secs: secs, from: 0, blob: new Blob(ch, { type: mr.mimeType }) }; msg.textContent = end ? t('recLeft') : '✓ ' + t('ownKept'); Day.recorded(key); Takes.share(take); Takes.add(take).catch(function () {}).then(takes);
         };
         mr.start(1000);
