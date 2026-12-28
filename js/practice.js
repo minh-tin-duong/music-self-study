@@ -41,7 +41,7 @@
   // No boxes over the page. What the page shows by itself, such as a choice that is marked now, is only read out to somebody who uses a screen reader
   window.Told = function (x) {
     var e = document.getElementById('told'); if (!e) { document.body.insertAdjacentHTML('beforeend', '<p class="sr" id="told" role="status"></p>'); e = document.getElementById('told'); }
-    e.textContent = ''; setTimeout(function () { e.textContent = x; }, 80);
+    e.textContent = ''; setTimeout(function () { e.innerHTML = x; }, 80);
   };
   // What the page can't show by itself (something failed, a recording was rescued) is a quiet line in the page, under the menu, until it is closed or another page is opened.
   // stay: also on the next pages; to: the page it leads to, with an Open button; then: what to do once it is closed (false) or opened (true).
