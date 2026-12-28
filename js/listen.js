@@ -27,50 +27,54 @@
 
   // the page belongs to an instrument that no cable can hear
   function strings() { return !!Clock.course && Clock.course.view !== 'keyboard'; }
-  var ear = null;
+  // the ear (js/music.js) tells playing from talking and noise, also when it is quiet or slow. It runs the clock, live; earMs: playing in the present stretch
+  var ear = null, earMs = 0, top = 0, log = [];
 
   // ------------------------------------------------------------------ sound in, a block of 4096 samples at a time
   function block(b, at, sr) {
     var ms = b.length / sr * 1000, r = 0, i, deaf = Date.now() < deafTo || noisy(); if (deaf && Date.now() >= deafTo - 200) deafTo = Date.now() + 500;
     if (lastEnd && at - lastEnd > 250) { flush(true); lim = at; q = []; } else if (!lastEnd) lim = at; lastEnd = at + ms; seen = Date.now();
-    if (strings()) {
-      if (lim < at && (hadLoud || q.length)) flush(); q = []; hadLoud = false; lim = lastEnd; ear = ear || new Music.Ear(); var heard = ear.push(deaf ? new Float32Array(b.length) : b, sr, lastEnd);
-      if (heard) { loudAt = heard; musicAt = Date.now(); Real.touch(heard, true); } return;
-    }
+    ear = ear || new Music.Ear(); var heard = ear.push(deaf ? new Float32Array(b.length) : b, sr, lastEnd);
+    if (heard) { loudAt = heard; musicAt = Date.now(); earMs += ms; Real.touch(heard, strings()); }
+    if (strings()) { if (lim < at && (hadLoud || q.length)) flush(); q = []; hadLoud = false; lim = lastEnd; earMs = 0; return; }
+    if (heard) hadLoud = true;
     if (deaf) b = new Float32Array(b.length); else { for (i = 0; i < b.length; i += 2) r += b[i] * b[i]; r = Math.sqrt(r / (b.length / 2)); }
-    if (!deaf) { floor = Math.min(.008, r < floor ? Math.max(r, .0004) : floor * 1.002); if (r > Math.max(.0025, floor * 3)) { hadLoud = true; loudAt = lastEnd; } }
+    if (!deaf) { top = Math.max(top, r); floor = Math.min(.008, r < floor ? Math.max(r, .0004) : floor * 1.002); if (r > Math.max(.001, floor * 3)) { hadLoud = true; loudAt = lastEnd; } }
     q.push({ b: b, at: at, sr: sr }); var len = lastEnd - lim;
     if (busy) return;
     if (!hadLoud) { if (len > 3000) { lim = lastEnd - 300; trim(); Real.heard([], lim); } return; }
-    if (len >= 4000 && lastEnd - loudAt >= 700) hear(lastEnd); else if (len >= 15000) hear(lastEnd - 600);
+    if (len >= 4000 && lastEnd - loudAt >= 700) hear(lastEnd); else if (len >= (earMs > .4 * len ? 15000 : 5000)) hear(lastEnd - 600); // the clock waits for the notes where the ear could not tell (very short or fast notes)
   }
   function trim() { while (q.length && q[0].at + q[0].b.length / q[0].sr * 1000 < lim - 1000) q.shift(); }
   // the notes that begin between "lim" and "end"; one second before is heard again for context
   function hear(end) {
-    var l = q.filter(function (x) { return x.at < end; }); if (!l.length) return Promise.resolve(); var sr = l[0].sr, a0 = l[0].at, n = l.reduce(function (s, x) { return s + x.b.length; }, 0), buf = Music.audio().createBuffer(1, n, sr), d = buf.getChannelData(0), k = 0, from = lim;
-    l.forEach(function (x) { d.set(x.b, k); k += x.b.length; }); hadLoud = false; lim = end; trim(); if (loudAt > end) hadLoud = true;
+    var l = q.filter(function (x) { return x.at < end; }); if (!l.length) return Promise.resolve(); var sr = l[0].sr, a0 = l[0].at, n = l.reduce(function (s, x) { return s + x.b.length; }, 0), buf = Music.audio().createBuffer(1, n, sr), d = buf.getChannelData(0), k = 0, from = lim, em = earMs, note = { at: Math.round(from), len: Math.round(end - from), top: top, ear: Math.round(em) };
+    l.forEach(function (x) { d.set(x.b, k); k += x.b.length; }); hadLoud = false; earMs = top = 0; lim = end; trim(); if (loudAt > end) hadLoud = true;
     return busy = Promise.all([Grade.hear(buf, 0), save(buf, a0, from, end)]).then(function (r) {
       var notes = r[0].map(function (n) { return { at: a0 + n.at * 1000, dur: n.dur * 1000, midi: n.midi, amp: n.amp }; }).filter(function (n) { return n.at >= from && n.at < end && n.midi >= 21 && n.midi <= 108; });
-      if (!music(notes)) notes = []; if (notes.length) musicAt = Date.now(); Real.heard(notes, end);
+      note.notes = notes.length; if (!music(notes, em)) notes = []; note.kept = notes.length; log.push(note); if (log.length > 40) log.shift(); if (notes.length) musicAt = Date.now(); Real.heard(notes, end);
     }).catch(function (e) { console.warn(e); }).then(function () { busy = null; });
   }
   // speech and noise also give a few "notes": short, weak and scattered. Playing gives clear ones. Measured without the overtones:
-  // half of the notes or fewer are clear in speech, 60 to 100 % in playing
-  function music(l) {
+  // half of the notes or fewer are clear in speech, 60 to 100 % in playing. Where the ear heard an instrument too, a few slow notes are enough
+  function music(l, em) {
     var c = Real.clear(l.map(function (n) { return [n.at, n.dur, n.midi, n.amp * 100]; })); function n(a, d) { return c.filter(function (x) { return x[3] >= a && x[1] >= d; }).length; }
-    return n(50, 90) >= .53 * c.length && n(55, 120) >= (c.length < 10 ? 4 : 3);
+    return em >= 400 && n(45, 90) >= Math.max(1, .4 * c.length) || n(50, 90) >= .53 * c.length && n(55, 120) >= Math.max(em >= 180 ? 1 : c.length < 10 ? 4 : 3, .5 * c.length);
   }
   function flush(all) { return (busy || Promise.resolve()).then(function () { return hadLoud && q.length ? hear(lastEnd) : null; }).then(function () { return busy; }); }
 
   // ------------------------------------------------------------------ the tape, and a recording cut from it
   function mu(x) { var s = x < 0 ? 0 : 0x80, v = Math.min(32635, Math.abs(x) * 32767) + 132, e = 7, m = 0x4000; while (e > 0 && !(v & m)) { e--; m >>= 1; } return ~(~s & 0x80 | e << 4 | v >> e + 3 & 15) & 255; }
+  function un(v) { v = ~v & 255; var x = ((v & 15) << 3) + 132 << (v >> 4 & 7); return (v & 0x80 ? 132 - x : x - 132) / 32768; }
+  // a far or quiet microphone: the recording is made louder, so that it can be heard well
+  function louder(u) { var m = 0, i; for (i = 0; i < u.length; i++) m = Math.max(m, Math.abs(un(u[i]))); if (m < .0005 || m > .35) return; var g = Math.min(24, .6 / m); for (i = 0; i < u.length; i++) u[i] = mu(un(u[i]) * g); }
   function save(buf, a0, from, end) {
     var off0 = Math.max(0, from - a0) / 1000, len = Math.min(buf.duration - off0, (end - from) / 1000); if (len <= 0) return Promise.resolve();
     var o = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, Math.ceil(len * RATE), RATE), s = o.createBufferSource(); s.buffer = buf; s.connect(o.destination); s.start(0, off0);
     return o.startRendering().then(function (r) { var d = r.getChannelData(0), u = new Uint8Array(d.length); for (var i = 0; i < d.length; i++) u[i] = mu(d[i]); tape.push({ at: from, u: u }); var n = 0; for (i = tape.length - 1; i >= 0; i--) { n += tape[i].u.length / RATE; if (n > KEEP) { tape.splice(0, i); break; } } });
   }
   function cut(from, to) {
-    var n = Math.round((to - from) / 1000 * RATE), u = new Uint8Array(n).fill(255), any = false, top = 1; tape.forEach(function (x) { var k = Math.round((x.at - from) / 1000 * RATE), a = Math.max(0, -k), b = Math.min(x.u.length, n - k); if (b > a) { u.set(x.u.subarray(a, b), k + a); any = true; } }); if (!any) return null;
+    var n = Math.round((to - from) / 1000 * RATE), u = new Uint8Array(n).fill(255), any = false, top = 1; tape.forEach(function (x) { var k = Math.round((x.at - from) / 1000 * RATE), a = Math.max(0, -k), b = Math.min(x.u.length, n - k); if (b > a) { u.set(x.u.subarray(a, b), k + a); any = true; } }); if (!any) return null; louder(u);
     var h = new DataView(new ArrayBuffer(58)), w = function (o, s) { for (var i = 0; i < 4; i++) h.setUint8(o + i, s.charCodeAt(i)); }; w(0, 'RIFF'); h.setUint32(4, 50 + n, true); w(8, 'WAVE'); w(12, 'fmt '); h.setUint32(16, 18, true); h.setUint16(20, 7, true); h.setUint16(22, 1, true); h.setUint32(24, RATE, true); h.setUint32(28, RATE, true); h.setUint16(32, 1, true); h.setUint16(34, 8, true); h.setUint16(36, 0, true); w(38, 'fact'); h.setUint32(42, 4, true); h.setUint32(46, n, true); w(50, 'data'); h.setUint32(54, n, true);
     return new Blob([h, u], { type: 'audio/wav' });
   }
@@ -121,7 +125,7 @@
 
   window.Listen = {
     can: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.AudioWorkletNode),
-    on: function () { return state === 'on'; }, hears: function () { return state === 'on' || state === 'end'; }, video: videoOn, noisy: noisy, strings: strings, busy: function () { return !!state; }, start: start, stop: stop, clip: clip, block: block, flush: flush, cut: cut, wait: function () { return busy || Promise.resolve(); },
+    on: function () { return state === 'on'; }, hears: function () { return state === 'on' || state === 'end'; }, video: videoOn, noisy: noisy, strings: strings, busy: function () { return !!state; }, start: start, stop: stop, clip: clip, block: block, log: log, music: music, flush: flush, cut: cut, wait: function () { return busy || Promise.resolve(); },
     // playing right now, for the practice clock
     active: function () { return state === 'on' && performance.now() - loudAt < 4000 && Date.now() - musicAt < 25000; },
     // another part of the app wants the microphone too: a second request would end the first one on iPhone and iPad

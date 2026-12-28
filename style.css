@@ -466,3 +466,4 @@ h3.phase { display:flex; align-items:center; gap:9px; } h3.phase::before { conte
 .steps > .step { border-left:6px solid var(--c); } .steps > .step.now { box-shadow:0 0 0 1px var(--c),var(--lift); }
 .weeks:not(.phs *) > .wkc:nth-child(4n+2) .wk { color:var(--c6); } .weeks:not(.phs *) > .wkc:nth-child(4n+3) .wk { color:var(--c5); } .weeks:not(.phs *) > .wkc:nth-child(4n) .wk { color:var(--c4); }
 .plb.ph { border-left:6px solid var(--c); } .plb.ph .wk { color:var(--c); } .plb.ph:nth-of-type(6n+2) { --c:var(--c6); } .plb.ph:nth-of-type(6n+3) { --c:var(--c5); } .plb.ph:nth-of-type(6n+4) { --c:var(--c4); } .plb.ph:nth-of-type(6n+5) { --c:var(--c3); } .plb.ph:nth-of-type(6n) { --c:var(--c2); }
+.micline { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }

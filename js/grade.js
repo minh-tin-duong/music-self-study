@@ -20,12 +20,12 @@
   function mono(buf, from) {
     var secs = Math.max(.1, buf.duration - from), o = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, Math.ceil(secs * 22050), 22050), s = o.createBufferSource();
     s.buffer = buf; s.connect(o.destination); s.start(0, from);
-    return o.startRendering().then(function (r) { var d = r.getChannelData(0), m = 0, i; for (i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); if (m > .003) for (i = 0; i < d.length; i++) d[i] *= .8 / m; return { data: d, peak: m }; });
+    return o.startRendering().then(function (r) { var d = r.getChannelData(0), m = 0, i; for (i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); if (m > .0004) for (i = 0; i < d.length; i++) d[i] *= .8 / m; return { data: d, peak: m }; });
   }
   // span: the lowest and the highest note of the music. The model listens from B1 to F6, and further only for a piece that goes further
   function hear(buf, from, progress, span) {
     return Promise.all([model(), mono(buf, from || 0)]).then(function (r) {
-      if (r[1].peak < .003) return [];
+      if (r[1].peak < .0004) return [];
       var F = [], O = [];
       return r[0].evaluateModel(r[1].data, function (f, o) { F.push.apply(F, f); O.push.apply(O, o); }, progress || function () {}).then(function () {
         var B = window.BasicPitchLib;

@@ -26,10 +26,13 @@
   Clock.paint = paint;
   function keys() { return !Clock.course || Clock.course.view === 'keyboard'; }
   function measured() { return Listen.hears() || Real.keys() || Midi.ready() && keys(); }
-  // a block of a lesson began and nothing can hear the learner: say so once a day, with a button for the microphone
-  Clock.hint = function () {
-    if (measured() || Listen.busy() || S.clockTold === Store.day()) return; S.clockTold = Store.day(); Store.settings();
-    Note(t(keys() ? 'clkHow' : 'clkHowG') + (Listen.can ? ' <span class="row"><button class="btn sm" data-listen="start">' + Ic('mic') + ' ' + t('micOn') + '</button></span>' : ''));
+  // The microphone button of a guitar page is at its top. When a block begins further down (el: its text) and nothing can hear the guitar, the block itself has a quiet line with it
+  Clock.hint = function (el) {
+    document.querySelectorAll('.micline').forEach(function (x) { if (x.parentNode !== el) x.remove(); });
+    setTimeout(function () {
+      var top = document.getElementById('ps'); if (keys() || measured() || !Listen.can || !el.isConnected || el.querySelector('.micline') || top && !top.hidden && top.getBoundingClientRect().bottom > 100) return;
+      el.insertAdjacentHTML('afterbegin', '<p class="micline small muted">' + t('clkHowG') + ' <button class="btn sm" data-listen="start">' + Ic('mic') + ' ' + t('micOn') + '</button></p>');
+    }, 900);
   };
   ['pointerdown', 'keydown', 'scroll', 'midikey'].forEach(function (n) { addEventListener(n, function () { last = Date.now(); }, { passive: true, capture: true }); });
   var rest = 0; setInterval(function () {

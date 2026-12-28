@@ -51,7 +51,7 @@
       kept = me; me.insertAdjacentHTML('beforeend', '<span class="row"><a class="btn sm primary" href="' + href + '">' + t('open') + '</a><button class="btn sm">' + t('close') + '</button></span>');
       me.querySelector('a').onclick = function () { kept = null; off(); if (stay.call) stay(true); go(); }; me.querySelector('button').onclick = function () { kept = null; off(); if (stay.call) stay(false); }; return;
     }
-    me.onclick = function () { off(); go(); }; noteT = setTimeout(off, href || /<button/.test(html) ? 9000 : Math.max(1600, Math.min(3500, 55 * me.textContent.length))); // a short word goes again soon
+    me.onclick = function () { off(); go(); }; noteT = setTimeout(off, href ? 9000 : Math.max(1600, Math.min(3500, 55 * me.textContent.length))); // a short word goes again soon
   };
 
   // the title above a sheet: when it is too long for its place, first three lines, then four, then smaller letters in as many lines as it needs, so that its end (which bars) is never cut off
@@ -368,7 +368,7 @@
           var d = document.createElement('div'); d.className = 'trail ' + (left || inst.view !== 'keyboard' ? 'L' : 'R'); d.style.cssText = 'left:' + (b.right + dx + 1) + 'px;top:' + (z - y / 2) + 'px;width:' + (end - b.right) + 'px;height:' + y + 'px'; sheet.appendChild(d); trails.push(d);
         });
       });
-      if (!trails.length || keepSaid || rec || wait || back || (S.keepSaid || 0) >= 3) return; keepSaid = true; S.keepSaid = (S.keepSaid || 0) + 1; Store.settings(); setTimeout(function () { if (litAt != null && !rec) flash(t(inst.view === 'keyboard' ? 'keepOn' : 'keepOnG'), 3200); }, 60);
+      if (!trails.length || keepSaid || rec || wait || back || (S.keepSaid || 0) >= 3) return; keepSaid = true; S.keepSaid = (S.keepSaid || 0) + 1; Store.settings(); setTimeout(function () { if (litAt != null && !rec) flash(t(inst.view === 'keyboard' ? 'keepOn' : 'keepOnG'), 2000); }, 60);
     }
     // full scores: a coloured band over the notes that are sounding, and the page follows line by line
     // in a lesson the page follows the music, but not any more once the learner has scrolled away from it
@@ -565,7 +565,7 @@
         var m = Math.round(69 + 12 * Math.log2(hz / 440)), h = $('.heard'); if (h) h.textContent = t('heard', { n: noteLabel(Music.nameOf(m).replace('#', '♯')) });
         var want = wait.list[wait.k].need, prev = wait.k ? wait.list[wait.k - 1].need : [];
         var same = function (n) { return n.midi % 12 === m % 12 && Math.abs(n.midi - m) <= 12; };
-        if (want.some(same) && (wait.armed || !prev.some(same))) { if (++wait.hits >= 2) { wait.armed = false; wait.floor = rms; next(); } } else wait.hits = 0;
+        if (want.some(same) && (wait.armed || !prev.some(same))) { if (++wait.hits >= 2) { Real.touch(performance.now(), inst.strings); wait.armed = false; wait.floor = rms; next(); } } else wait.hits = 0;
       });
       status.textContent = t('waitText');
       mic.start().then(function () { if (wait) show(); }).catch(function (e) { endWait(); flash(t('micErr'), 6000); MicPick.open(e); });
@@ -577,7 +577,7 @@
     if (ex.sight) { lock(!P.grades[inst.id + '/' + ex.id]); $('.unl').onclick = function () { lock(false); }; }
 
     // ---- recording, and the grade worked out from it on this device
-    var key = inst.id + '/' + ex.id, busy = false, why1 = null, listed = null;
+    var t0of = {}, got1 = [], key = inst.id + '/' + ex.id, busy = false, why1 = null, listed = null;
     function takes(soft) {
       Takes.mine().then(function (all) {
         var box = $('.takes'); if (!box || o.view) return; all = all.filter(function (x) { return x.key === key; }); if (locked && all.length) lock(false);
@@ -648,10 +648,10 @@
           // nothing to keep: the reason is said for a moment, or until the next tap. Why a recording ended by itself (lost) stays until a tap
           var none = me.from == null ? 'recShort' : cable && !keys.length ? 'recNoKey' : secs - me.from < 1 ? 'recTiny' : !chunks.length && !cable ? 'recNoSnd' : '';
           if (none) {
-            Draft.end(); if (lost) status.textContent = none = lost; else flash(none = t(none), 4000);
+            Draft.end(); if (lost) status.textContent = none = lost; else flash(none = t(none), 3000);
             host.addEventListener('pointerdown', function seen1() { host.removeEventListener('pointerdown', seen1); if (status.textContent === none) { status.textContent = ''; if (lost) swipe = Date.now(); } }); return;
           }
-          var take = { rid: meta.rid, who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), len: Math.round(secs * 100) / 100, from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) }; if (hands) take.hand = hands; if (cable) { take.keys = keys; if (feet.length) take.p = feet; }
+          var take = { rid: meta.rid, who: S.who, name: ex.own ? L(ex.title) : undefined, key: key, title: ex.title, at: Date.now(), secs: Math.round(secs - me.from), len: Math.round(secs * 100) / 100, from: Math.max(0, me.from - .25), a: range[0], b: range[1], blob: new Blob(chunks, { type: mr.mimeType }) }; t0of = { rid: take.rid, at: me.t0 + take.from * 1000 }; if (hands) take.hand = hands; if (cable) { take.keys = keys; if (feet.length) take.p = feet; }
           // said for a moment on the sheet, and it stays beside the grade
           if (lost) { if (!soft) flash('<span class="lost1">' + lost + '</span>', 3000); why1 = { rid: take.rid, text: lost, soft: soft }; }
           Day.recorded(key); Takes.share(take);
@@ -671,7 +671,7 @@
       function near(m, set) { return set[m] ? m : set[m + 12] ? m + 12 : set[m - 12] ? m - 12 : 0; }
       var ear = new Music.Mic(function (hz, rms) {
         var me = now1(), at = performance.now(); if (!me) return;
-        if (k++ > 5 && rms > 5e-5) base = Math.min(base, rms); if (rms > .004 && rms > base * 3) loud = at; // some devices begin with a moment of digital silence: that is not the noise of the room
+        if (k++ > 5 && rms > 5e-5) base = Math.min(base, rms); if (rms > .004 && rms > base * 3 || Music.Ear.last && Music.Ear.last.playing) loud = at; // some devices begin with a moment of digital silence: that is not the noise of the room
         // quiet for five seconds after the time of the music, repeats included, or for nine seconds anywhere
         var been = me.from == null ? 0 : at - me.t0 - me.from * 1000, still = been > span[0] ? 5 : 9;
         if (me.from != null && loud > me.t0 + me.from * 1000 && at - Math.max(loud, note) > still * 1000) return atEnd ? me.stop() : cut('recIdle', still, been > span[1]);
@@ -685,6 +685,8 @@
       ear.start(st).catch(function () {}); return ear;
     }
     function grade(take, hear1) {
+      // the notes of a new microphone recording also tell the clock what it could not hear live, such as very short notes
+      function late() { if (t0of.rid === take.rid) Real.late(got1.map(function (n) { return t0of.at + n.at * 1000; }), inst.strings); }
       if (busy || rec) return; busy = true; held1 = null; upTo = Date.now(); mark(null);
       var a = take.a || 0, b = take.b == null ? ex.bars - 1 : take.b, tick = function (x) { host.querySelectorAll('.grading').forEach(function (p) { p.value = x; }); }, meter = '<progress class="grading" max="1" value="0"></progress>', said = why1 && why1.rid === take.rid && !why1.soft ? why1.text + ' ' : '', why = why1 && why1.rid === take.rid ? '<p class="small gwhy">' + why1.text + '</p>' : '';
       result.innerHTML = '<div class="grade"><p>' + t('grading') + '</p>' + meter + '</div>';
@@ -695,6 +697,7 @@
           // a busy device can lose the first moments of the sound: then the music begins earlier in the recording than the clock says
           var gap = take.len && !take.keys ? take.len - buf.duration : 0; delete take.len; if (gap > .15) take.from = Math.max(0, (take.from || 0) - gap);
           var w = Grade.wanted(ex, a, b, '').map(function (n) { return n.midi; }); return Grade.hear(buf, take.from || 0, tick, w.length ? [Math.min.apply(null, w), Math.max.apply(null, w)] : null); }).then(function (got) {
+          got1 = got; if (Listen.music(got.map(function (n) { return { at: n.at * 1000, dur: n.dur * 1000, midi: n.midi, amp: n.amp }; }), 0)) late();
           return Grade.tries(got, function (from, until, lo, hi) {
             var some = function (end) { return got.filter(function (n) { return n.at >= from && n.at < end; }); };
             var a1 = lo == null ? a : lo, b1 = hi == null ? b : hi; return Grade.settle(Grade.fit(some(until), ex, a1, b1, take.hand), function (end, x, y) { return Grade.fit(some(Math.min(end, until)), ex, x, y, take.hand); }, ex, a1, b1, take.hand);
@@ -709,6 +712,7 @@
           // the microphone recognized too little of the sheet to be fair: nothing is saved as a grade
           if (!take.keys && r.right < .35 * r.total) { take.none = 1; if (take.id && !take.view) Takes.put(take).then(takes).catch(function () {}); if (!here) return; fix = { a: a, b: Math.min(a + 1, b), kind: 'notes', speed: .6, h: r.hand || undefined }; showFix(why + '<p><b>' + t('gUnsure', { a: r.right, b: r.total }) + '</b></p><p>' + t('gUnsureT') + '</p>'); result.scrollIntoView({ block: 'nearest', behavior: Glide() }); return; }
           var fresh = take.score == null && !take.view; if (fresh) {
+            if (!take.keys) late();
             take.score = r.score; take.v = Grade.V; take.e = Grade.E; r.exact = !!take.keys; var mt = P.takes[take.rid]; if (mt) { mt.score = r.score; mt.a = a; mt.b = b; mt.sum = Coach.facts(r, ex, a, b, whole); mt.v = Grade.V; mt.t = Date.now(); Store.progress(true); Sync.changed(true); } if (take.id) Takes.put(take).then(takes).catch(function () {});
             if (whole) { var g = Grade.book(P.grades[key]); r.up = g.best && r.score > g.best ? r.score - g.best : 0; g.best = Math.max(g.best, r.score); g.last = r.score; g.n[S.device] = (g.n[S.device] || 0) + 1; g.t = take.at; if (ex.own) g.name = L(ex.title); g.h = (g.h || []).concat([[take.at, r.score]]).slice(-30); P.grades[key] = g; Store.progress(); }
           }

@@ -261,7 +261,7 @@
       // the clock of a block starts with its button, or by itself when something in the block is played or recorded; then the page stays where it is
       // the clock of a block that was left half done; one from before a new beginning is gone
       function clock0(q) { var x = S.guide; return x && x.key === ck(q) && !Store.past(S.who, x.at || 1) ? x.t : 0; }
-      function begin(q, more) { g = { q: q, t: clock0(q) + (more || 0), on: true }; g.rang = g.t >= s.steps[q].minutes * 60; Clock.set(true); Clock.hint(); draw(); paint(); }
+      function begin(q, more) { g = { q: q, t: clock0(q) + (more || 0), on: true }; g.rang = g.t >= s.steps[q].minutes * 60; Clock.set(true); Clock.hint(li[q].querySelector('.body')); draw(); paint(); }
       function go(q) {
         stopSound(); Music.audio(); var was = !li[q].querySelector('.body').hidden, y = li[q].getBoundingClientRect().top; begin(q); li.forEach(function (e, z) { open(z, z === q); });
         if (was) { scrollBy(0, li[q].getBoundingClientRect().top - y); var it = li[q].querySelector('.body .px, .body .tnb') || li[q], at = it.getBoundingClientRect().top; if (y > innerHeight * .6) li[q].scrollIntoView({ block: 'start', behavior: Glide() }); else if (y < 40 && (at < 40 || at > innerHeight * .6)) it.scrollIntoView({ block: 'start', behavior: Glide() }); } else li[q].scrollIntoView({ block: 'start', behavior: Glide() });

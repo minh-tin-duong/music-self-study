@@ -7,7 +7,7 @@
   'use strict';
   var align = Grade.align, clear = Grade.clear;
   var REST = 6000, END = 45000, LONG = 15 * 60000, LEAST = 8, HOLE = 14, RULE = 2; // RULE: how pieces are recognized (match). Playing that was looked at by an older rule is looked at once more (redo)
-  var cur = null, down = {}, lastAt = -1e9, lastKey = 0, touched = 0, part = 0, busy = false, mine = !navigator.locks, asked = 0, pend = [], awake = false, heardTo = 0, playing = false, rec = [], lib = {}, loading = null, planned = '';
+  var cur = null, down = {}, evs = [], skipTo = 0, lastKey = 0, touched = 0, part = 0, busy = false, mine = !navigator.locks, asked = 0, pend = [], awake = false, heardTo = 0, playing = false, rec = [], lib = {}, loading = null, planned = '';
   // the learner's own course, or the piano course on the screen when the own course is another instrument: what is played on the piano always counts
   function course() { var o = Clock.course, c = P.set.course && App.course(P.set.course); if (!c || c.view !== 'keyboard') c = o; return c && c.view === 'keyboard' ? c : null; }
   function on() { return P.set.real !== false && Midi.ready() && !!course(); }
@@ -26,10 +26,14 @@
     cur.ms += time(e.at);
   }
   // screen: a key tapped on the screen. It is practice time like any other key, but not playing on the piano
+  // evs: the moments of playing of the last quarter of an hour, in order. A moment may be told late (notes that are recognized after they were heard): it adds only
+  // what was not counted yet
   function time(at, screen) {
-    var gap = at - lastAt; lastAt = Math.max(lastAt, at); gap = gap > 5000 ? 500 : Math.max(0, gap); part += gap;
+    if (at < skipTo) return 0; var k = evs.length, a, b, gap; while (k && evs[k - 1] > at) k--; a = k ? evs[k - 1] : -1e9; b = evs[k]; gap = pause(at - a) + (b == null ? 0 : pause(b - at) - pause(b - a));
+    if (b == null && k > 1 && at - evs[k - 2] < 1000) evs[k - 1] = at; else evs.splice(k, 0, at); while (evs[1] < at - 9e5) evs.shift(); part += gap;
     if (part >= 1000) { var s = Math.floor(part / 1000); part %= 1000; if (!screen && P.set.real !== false) Day.real(s); Clock.count(s); } return gap;
   }
+  function pause(ms) { return ms > 5000 ? 500 : Math.max(0, ms); }
   function foot(down, at) { if (!cur || cur.mic || !on()) return; (cur.p = cur.p || []).push(Math.max(0, Math.round(at - cur.p0)), down ? 1 : 0); }
   // how long each note really sounds, with the pedal held after the key is let go. p: [ms, 1 or 0, ms, 1 or 0, ...]
   function sustain(n, p) { if (!p || !p.length) return n; return n.map(function (x) { var e = x[0] + x[1], d = false, u = e; for (var k = 0; k + 1 < p.length; k += 2) { if (p[k] <= e) d = !!p[k + 1]; else if (d && !p[k + 1]) { u = p[k]; break; } } return [x[0], d ? Math.max(x[1], Math.min(u === e ? 4000 : u - x[0], 8000)) : x[1], x[2], x[3]]; }); }
@@ -39,7 +43,7 @@
     if (cur && (!cur.mic || cur.who !== S.who || Store.day(new Date(cur.at)) !== Store.day(new Date(heardTo)) && heardTo - lastKey > 2500 || l.length && wall + l[0].at - lastKey > END + 5000)) close();
     l.forEach(function (e) {
       if (!cur) { cur = { rid: Store.rid(), who: S.who, at: Math.round(wall + e.at), p0: e.at, n: [], ms: 0, seen: 0, runs: [], saved: 0, mic: 1 }; down = {}; }
-      cur.n.push([Math.max(0, Math.round(e.at - cur.p0)), Math.max(30, Math.round(e.dur)), e.midi, Math.max(1, Math.round(e.amp * 100))]); lastKey = wall + e.at; cur.ms += time(e.at);
+      cur.n.push([Math.max(0, Math.round(e.at - cur.p0)), Math.max(30, Math.round(e.dur)), e.midi, Math.max(1, Math.round(e.amp * 100))]); var k = cur.n.length, was = k > 1 ? cur.p0 + cur.n[k - 2][0] : -1e9; lastKey = wall + e.at; cur.ms += pause(e.at - was); time(e.at);
     });
   }
   function flat(n) { var o = [], z = 0; n.forEach(function (x) { o.push(x[0] - z, x[1], x[2], x[3]); z = x[0]; }); return o; }
@@ -393,7 +397,9 @@
     // while the record button is used, the recording is what gets graded
     recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close, mend: mend, // may the page load a new release by itself? Not with a Bluetooth piano, connected or expected back: after a reload it needs a press again
     // the app was playing the piano until then: that time is not the learner's
-    skip: function (at) { lastAt = Math.max(lastAt, at); },
+    skip: function (at) { if (evs.length && at <= evs[evs.length - 1]) return; evs.push(at); skipTo = at; },
+    // notes recognized in a recording, at these page times: what the clock did not count while they were played
+    late: function (l, strings) { l.forEach(function (at) { time(at, strings); }); },
     idle: function () { return !cur && !busy && !Out.busy() && !Listen.busy() && Date.now() - lastKey > 60000 && !Ble.on() && !(Ble.waiting() && Date.now() - Ble.since() < 3 * 3600000); }
   };
   addEventListener('sheetsnew', function () { planned = ''; }); Midi.listen(key); Midi.onpedal = foot; setInterval(function () { tick(); strip(); }, 1000);
