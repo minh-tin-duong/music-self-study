@@ -306,13 +306,15 @@
   var ctx, off, out, seen = null, micOn = false, bufs = {}, have = {}, RANGE = { guitar: [38, 84], piano: [33, 96] };
   function audio() {
     // iPhone and iPad: play even when the side switch is on silent
-    try { if (navigator.audioSession) navigator.audioSession.type = micOn || window.Listen && Listen.busy() ? 'play-and-record' : 'playback'; } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = micOn || window.Listen && Listen.on() ? 'play-and-record' : 'playback'; } catch (e) {}
     // an iPhone or iPad can leave the sound engine standing still after a call, another app or a locked screen: then it is made anew
     var w = performance.now(), dead = ctx && (ctx.state === 'closed' || ctx.state === 'running' && seen && w - seen[0] > 400 && ctx.currentTime === seen[1]);
     if (!ctx || dead) {
       if (ctx) try { ctx.close(); } catch (e) { /* closed already */ }
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      out = ctx.createDynamicsCompressor(); out.threshold.value = -8; out.connect(ctx.destination);
+      // about as loud as other music apps (-15 LUFS, measured on whole sheets); the limiter only holds back the strongest chords
+      out = ctx.createGain(); out.gain.value = 1.5; var top = ctx.createDynamicsCompressor(), end = ctx.createGain();
+      top.threshold.value = -6; top.knee.value = 6; top.ratio.value = 20; top.attack.value = .002; top.release.value = .2; end.gain.value = .9; out.connect(top); top.connect(end); end.connect(ctx.destination);
     }
     if (ctx.state !== 'running') ctx.resume().catch(function () {});
     seen = [w, ctx.currentTime]; return ctx;
@@ -332,7 +334,7 @@
     if (near !== midi) return sample(set, near).then(function (s) { return Object.assign({}, s, { r: Math.pow(2, (midi - near) / 12) }); });    // beyond the recorded keys: the nearest one, tuned
     if (!bufs[m]) bufs[m] = fetch('samples/' + m + '.mp3').then(function (r) { if (!r.ok) throw new Error('sample ' + m); return r.arrayBuffer(); })
       .then(function (a) { return new Promise(function (ok, no) { (ctx || (off = off || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100))).decodeAudioData(a, ok, no); }); })
-      .then(function (b) { var d = b.getChannelData(0), i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; return { b: b, r: 1, at: Math.max(0, i / b.sampleRate - .002), g: set === 'piano' ? even(d, i, b.sampleRate, near) : 1 }; })
+      .then(function (b) { var d = b.getChannelData(0), i = 0; while (i < d.length && Math.abs(d[i]) < .004) i++; return { b: b, r: 1, at: Math.max(0, i / b.sampleRate - .002), g: set === 'piano' ? even(d, i, b.sampleRate, near) : 1, up: set === 'piano' ? 1.75 : 1 }; })
       .then(function (s) { have[m] = s; return s; }).catch(function (e) { delete bufs[m]; throw e; });
     return bufs[m];
   }
@@ -350,13 +352,13 @@
   function pluck(s, when, dur, vol, soft) {
     if (!s || !s.b) return;                              // still on its way (only when this run began silent)
     var src = source(ctx, s), g = ctx.createGain(); if (soft && soft < 80 && ctx.createBiquadFilter) { var low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 2200 * Math.pow(2, (Math.max(36, soft) - 36) / 44 * 2.9); src.connect(low); low.connect(g); } else src.connect(g); g.connect(out);
-    var v = 2 * s.g * (vol || 1), end = when + Math.min(dur, 2.8);
+    var v = 2 * s.g * s.up * (vol || 1), end = when + Math.min(dur, 2.8);
     g.gain.setValueAtTime(v, when); g.gain.setValueAtTime(v, end); g.gain.exponentialRampToValueAtTime(.001, end + .15);
     src.start(when, s.at); src.stop(end + .2); live.push(src); src.onended = function () { live = live.filter(function (x) { return x !== src; }); };
   }
   function click(when, strong) {
     var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = strong ? 1500 : 1000; o.connect(g); g.connect(out);
-    g.gain.setValueAtTime(strong ? .35 : .22, when); g.gain.exponentialRampToValueAtTime(.001, when + .05); o.start(when); o.stop(when + .06); live.push(o);
+    g.gain.setValueAtTime(strong ? .5 : .32, when); g.gain.exponentialRampToValueAtTime(.001, when + .05); o.start(when); o.stop(when + .06); live.push(o);
   }
   function hush() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; }
   function playNote(set, m, d) { audio(); return sample(set, m).then(function (s) { pluck(s, ctx.currentTime + .02, d || 2.5); }); }
@@ -527,5 +529,5 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
     this.stop = function () { self.want = false; self.on = false; if (node) node.disconnect(); node = null; if (!lent) micOn = false; clearTimeout(raf); if (stream && !lent) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
   }
 
-  window.Music = { no: no, between: between, warm: warm, pluck: pluck, soundAt: soundAt, passOf: passOf, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, piano: piano, lamps: lamps, late: function () { return ctx ? Math.round((ctx.outputLatency || 0) * 1000) : 0; }, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, awake: awake, Player: Player, Metronome: Metronome, Mic: Mic };
+  window.Music = { no: no, out: function () { audio(); return out; }, between: between, warm: warm, pluck: pluck, soundAt: soundAt, passOf: passOf, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, piano: piano, lamps: lamps, late: function () { return ctx ? Math.round((ctx.outputLatency || 0) * 1000) : 0; }, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, awake: awake, Player: Player, Metronome: Metronome, Mic: Mic };
 })();

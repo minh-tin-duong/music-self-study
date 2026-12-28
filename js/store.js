@@ -246,7 +246,7 @@
       Object.keys(p.log).forEach(function (k) { if (k < d && !p.log[k].g) p.log[k].g = [Date.now(), n]; });
       // nothing was practiced yet today: the plan is made anew for the new goal
       if (Day.secs(d, p) < 60 && !Day.recs(d, p)) Object.keys(p.plan[d] || {}).forEach(function (k) { p.plan[d][k] = { items: [], t: Date.now() }; }); },
-    tick: function (n) { var l = entry(Store.day()), was = l.s[S.device] || 0; l.s[S.device] = was + n; if (Math.floor(was / 60) !== Math.floor((was + n) / 60)) Store.progress('clock'); else if ((was + n) % 10 === 0) Store.progress(true); },
+    tick: function (n) { var l = entry(Store.day()), was = l.s[S.device] || 0; l.s[S.device] = was + n; if (Math.floor(was / 60) !== Math.floor((was + n) / 60)) Store.progress('clock'); else if (Math.floor(was / 10) !== Math.floor((was + n) / 10)) Store.progress(true); },
     real: function (n) { var l = entry(Store.day()); l.p = l.p || {}; l.p[S.device] = (l.p[S.device] || 0) + n; Store.progress(true); },
     reals: function (d, p) { return sum(((p || P).log[d || Store.day()] || {}).p); },
     mark: function (item) { entry(Store.day()).i[item] = 1; Store.progress(); },

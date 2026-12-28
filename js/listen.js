@@ -11,7 +11,7 @@
 
   // ------------------------------------------------------------------ is the app itself making sound? Then nothing is listened to
   function noisy() {
-    if (App.video || Out.deaf() || Music.sounding() || Real.sounding() || Object.keys(video).some(function (k) { return video[k].el.isConnected && video[k].on; })) return true;
+    if (App.video || Out.deaf() || Music.sounding() || Real.sounding() || isPractising('app') || videoOn()) return true;
     return [].some.call(document.querySelectorAll('audio,video'), function (a) { return !a.paused && !a.muted; });
   }
   // YouTube's player tells the page whether it is playing, once it is asked
@@ -20,6 +20,8 @@
     var s = d.event === 'onStateChange' ? d.info : d.info && d.info.playerState; if (typeof s !== 'number') return;
     [].forEach.call(document.querySelectorAll('.yt iframe'), function (f) { if (f.contentWindow === e.source) video[f.src] = { el: f, on: s === 1 || s === 3 }; });
   });
+  // a video on the page that has not answered yet begins by itself, so it counts as playing
+  function videoOn() { var l = document.querySelectorAll('.yt iframe'); if (l.length) askVideos(); return [].some.call(l, function (f) { var v = video[f.src]; return !v || v.el !== f || v.on; }); }
   function askVideos() { [].forEach.call(document.querySelectorAll('.yt iframe'), function (f) { if (!video[f.src] || video[f.src].el !== f) try { f.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}', 'https://www.youtube-nocookie.com'); } catch (e) { /* not loaded yet */ } }); }
 
   // ------------------------------------------------------------------ sound in, a block of 4096 samples at a time
@@ -110,7 +112,7 @@
 
   window.Listen = {
     can: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.AudioWorkletNode),
-    on: function () { return state === 'on'; }, busy: function () { return !!state; }, start: start, stop: stop, clip: clip, block: block, flush: flush, cut: cut, wait: function () { return busy || Promise.resolve(); },
+    on: function () { return state === 'on'; }, hears: function () { return state === 'on' || state === 'end'; }, video: videoOn, busy: function () { return !!state; }, start: start, stop: stop, clip: clip, block: block, flush: flush, cut: cut, wait: function () { return busy || Promise.resolve(); },
     // playing right now, for the practice clock
     active: function () { return state === 'on' && performance.now() - loudAt < 4000 && Date.now() - musicAt < 25000; },
     // another part of the app wants the microphone too: a second request would end the first one on iPhone and iPad

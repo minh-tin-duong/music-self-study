@@ -7,24 +7,28 @@
   'use strict';
   var align = Grade.align, clear = Grade.clear;
   var REST = 6000, END = 45000, LONG = 15 * 60000, LEAST = 8, HOLE = 14, RULE = 2; // RULE: how pieces are recognized (match). Playing that was looked at by an older rule is looked at once more (redo)
-  var cur = null, down = {}, lastAt = 0, lastKey = 0, part = 0, busy = false, mine = !navigator.locks, asked = 0, pend = [], awake = false, heardTo = 0, playing = false, rec = [], lib = {}, loading = null, planned = '';
+  var cur = null, down = {}, lastAt = -1e9, lastKey = 0, touched = 0, part = 0, busy = false, mine = !navigator.locks, asked = 0, pend = [], awake = false, heardTo = 0, playing = false, rec = [], lib = {}, loading = null, planned = '';
   // the learner's own course, or the piano course on the screen when the own course is another instrument: what is played on the piano always counts
   function course() { var o = Clock.course, c = P.set.course && App.course(P.set.course); if (!c || c.view !== 'keyboard') c = o; return c && c.view === 'keyboard' ? c : null; }
   function on() { return P.set.real !== false && Midi.ready() && !!course(); }
 
   // ------------------------------------------------------------------ saving the keys
   function key(e) {
-    if (!on()) { if (cur && !cur.mic) close(); return; } if (cur && cur.mic) close();
+    if (!on()) { if (cur && !cur.mic) close(); if (!document.hidden) { touched = Date.now(); time(e.at); } return; } if (cur && cur.mic) close();
     if (!mine) { if (document.hidden && !Ble.on()) return; pend.push(e); claim(); return; }
     // another learner, another day, or the computer slept: a new part starts
     if (cur && (cur.who !== S.who || Store.day(new Date(cur.at)) !== Store.day() && Date.now() - lastKey > 2500 || Date.now() - lastKey > END + 5000)) close();
     if (e.on) {
-      if (!cur) { cur = { rid: Store.rid(), who: S.who, at: Math.round(Date.now() - (performance.now() - e.at)), p0: e.at, n: [], ms: 0, seen: 0, runs: [], saved: 0 }; lastAt = e.at - 500; down = {}; }
+      if (!cur) { cur = { rid: Store.rid(), who: S.who, at: Math.round(Date.now() - (performance.now() - e.at)), p0: e.at, n: [], ms: 0, seen: 0, runs: [], saved: 0 }; down = {}; }
       down[e.midi] = [Math.max(0, Math.round(e.at - cur.p0)), 60, e.midi, Math.max(1, Math.round(e.vel * 100))]; cur.n.push(down[e.midi]); lastKey = Date.now(); if (!awake) { awake = true; keepAwake(true); }
     } else { if (!cur || !down[e.midi]) return; down[e.midi][1] = Math.max(30, Math.round(e.at - cur.p0 - down[e.midi][0])); delete down[e.midi]; lastKey = Date.now(); }
     // only time with keys going down or up counts; a silence longer than five seconds does not
-    var gap = e.at - lastAt; lastAt = Math.max(lastAt, e.at); gap = gap > 5000 ? 500 : Math.max(0, gap); cur.ms += gap; part += gap;
-    if (part >= 1000) { Day.real(Math.floor(part / 1000)); part %= 1000; }
+    cur.ms += time(e.at);
+  }
+  // screen: a key tapped on the screen. It is practice time like any other key, but not playing on the piano
+  function time(at, screen) {
+    var gap = at - lastAt; lastAt = Math.max(lastAt, at); gap = gap > 5000 ? 500 : Math.max(0, gap); part += gap;
+    if (part >= 1000) { var s = Math.floor(part / 1000); part %= 1000; if (!screen && P.set.real !== false) Day.real(s); Clock.count(s); } return gap;
   }
   function foot(down, at) { if (!cur || cur.mic || !on()) return; (cur.p = cur.p || []).push(Math.max(0, Math.round(at - cur.p0)), down ? 1 : 0); }
   // how long each note really sounds, with the pedal held after the key is let go. p: [ms, 1 or 0, ms, 1 or 0, ...]
@@ -34,11 +38,9 @@
     var wall = Date.now() - performance.now(); heardTo = wall + upto;
     if (cur && (!cur.mic || cur.who !== S.who || Store.day(new Date(cur.at)) !== Store.day(new Date(heardTo)) && heardTo - lastKey > 2500 || l.length && wall + l[0].at - lastKey > END + 5000)) close();
     l.forEach(function (e) {
-      if (!cur) { cur = { rid: Store.rid(), who: S.who, at: Math.round(wall + e.at), p0: e.at, n: [], ms: 0, seen: 0, runs: [], saved: 0, mic: 1 }; lastAt = e.at - 500; down = {}; }
-      cur.n.push([Math.max(0, Math.round(e.at - cur.p0)), Math.max(30, Math.round(e.dur)), e.midi, Math.max(1, Math.round(e.amp * 100))]); lastKey = wall + e.at;
-      var gap = e.at - lastAt; lastAt = Math.max(lastAt, e.at); gap = gap > 5000 ? 500 : Math.max(0, gap); cur.ms += gap; part += gap;
+      if (!cur) { cur = { rid: Store.rid(), who: S.who, at: Math.round(wall + e.at), p0: e.at, n: [], ms: 0, seen: 0, runs: [], saved: 0, mic: 1 }; down = {}; }
+      cur.n.push([Math.max(0, Math.round(e.at - cur.p0)), Math.max(30, Math.round(e.dur)), e.midi, Math.max(1, Math.round(e.amp * 100))]); lastKey = wall + e.at; cur.ms += time(e.at);
     });
-    if (part >= 1000) { var sec = Math.floor(part / 1000), was = Day.state(Store.day()); Day.real(sec); if (!Clock.on && !isPractising()) { Day.tick(sec); Clock.paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); } part %= 1000; }
   }
   function flat(n) { var o = [], z = 0; n.forEach(function (x) { o.push(x[0] - z, x[1], x[2], x[3]); z = x[0]; }); return o; }
   function unflat(f) { var o = [], z = 0; for (var k = 0; k + 3 < f.length; k += 4) o.push([z += f[k], f[k + 1], f[k + 2], f[k + 3]]); return o; }
@@ -287,7 +289,7 @@
   }
   // plays saved keys with the app's own piano; long silences are shortened
   function player(box, parts) {
-    var ev = [], press = [], feet = [], at = 0, start = {}, ctx = Music.audio(), out = ctx.createGain(), pos = 0, t0 = 0, k = 0, iv = null, live = [], buf = {}; out.gain.value = .9; out.connect(ctx.destination);
+    var ev = [], press = [], feet = [], at = 0, start = {}, ctx = Music.audio(), out = ctx.createGain(), pos = 0, t0 = 0, k = 0, iv = null, live = [], buf = {}; out.gain.value = 1.6; out.connect(Music.out());
     parts.forEach(function (c) { var z = null, map = start[c.id] = []; at += ev.length ? 1.5 : 0; sustain(c.n, c.p).forEach(function (n, q) { if (z) at += Math.min(2500, Math.max(0, n[0] - z)) / 1000; z = n[0]; map.push([n[0] / 1000, at]); ev.push([at, Math.min(n[1] / 1000, 8), n[2], n[3] / 100]); press.push([at, c.n[q][1] / 1000, n[2]]); });
       for (var y = 0; c.p && map.length && y + 1 < c.p.length; y += 2) { var s0 = c.p[y] / 1000, g = 0; while (g + 1 < map.length && map[g + 1][0] <= s0) g++; feet.push([map[g][1] + Math.max(-.5, Math.min(2.5, s0 - map[g][0])), c.p[y + 1]]); } });
     var len = ev.length ? ev[ev.length - 1][0] + 2 : 0; function mm(x) { return Math.floor(x / 60) + ':' + ('0' + Math.floor(x % 60)).slice(-2); }
@@ -383,7 +385,9 @@
     }).catch(function (e) { console.warn(e); });
   }
   window.Real = {
-    on: on, keys: function () { return on() && !!cur && Date.now() - lastKey < 5000; }, active: function () { return Listen.active() || Real.keys(); }, heard: heard, mins: mins, sounding: function () { return playing; }, meet: meet, match: match, clear: clear, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib, find: find, beat: beat, sustain: sustain,
+    on: on, keys: function () { return Date.now() - Math.max(Midi.ready() && cur && !cur.mic ? lastKey : 0, touched) < 5000; },
+    // a key that the learner pressed while the app plays the piano, or tapped on the screen: it counts as time, and it is not saved or graded
+    touch: function (at, screen) { touched = Date.now(); time(at, screen); }, active: function () { return Listen.active() || Real.keys(); }, heard: heard, mins: mins, sounding: function () { return playing; }, meet: meet, match: match, clear: clear, plan: plan, html: html, page: page, strip: strip, sittings: sittings, flat: flat, unflat: unflat, lib: lib, find: find, beat: beat, sustain: sustain,
     // while the record button is used, the recording is what gets graded
     recording: function (v) { if (v) rec.push([Date.now(), 0]); else if (rec.length) rec[rec.length - 1][1] = Date.now(); }, flush: close, mend: mend, // may the page load a new release by itself? Not with a Bluetooth piano, connected or expected back: after a reload it needs a press again
     // the app was playing the piano until then: that time is not the learner's

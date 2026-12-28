@@ -43,7 +43,7 @@
         var l = hist.slice().sort(function (a, b) { return a - b; }); if (l[3] - l[0] < .5) note(l[1], i.strings ? 2.4 : .6); // the same pitch four times running
       });
       function keys() { if (i.view !== 'keyboard' || end) return; var r = Midi.ready(); if (r && !un) { mic.stop(); un = Midi.listen(function (e) { if (e.on) note(e.midi, 0); }); say(t('fsCable')); buttons(); } else if (!r && un) { un(); un = null; say(''); buttons(); } }
-      pic.onclick = function (e) { var k = e.target.closest && e.target.closest('.key'); if (k) { Music.audio(); Music.playNote(i.samples, +k.dataset.m, 1.2); } };
+      pic.onclick = function (e) { var k = e.target.closest && e.target.closest('.key'); if (k) { Music.audio(); Music.playNote(i.samples, +k.dataset.m, 1.2); Real.touch(performance.now(), true); } };
       var off = i.view === 'keyboard' && Midi.change ? Midi.change(keys) : null; draw(); buttons(); keys(); addEventListener('resize', draw);
       return function () { mic.stop(); if (un) un(); if (off) off(); removeEventListener('resize', draw); };
     }

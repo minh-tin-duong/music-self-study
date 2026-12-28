@@ -17,7 +17,7 @@
   document.addEventListener('visibilitychange', function () { if (awake) hold(); });
   window.stopSound = function () { if (current) current.stopAll(); };
   // what: true, only while recording; 'grade', while a recording is being graded
-  window.isPractising = function (what) { return !!(current && (what === 'grade' ? current.grading() : what ? current.taking() : current.busy())); };
+  window.isPractising = function (what) { return !!(current && (what === 'app' ? current.sounds() : what === 'grade' ? current.grading() : what ? current.taking() : current.busy())); };
   // larger letters set on an iPhone or iPad (17 is Apple's normal size): the text of the app follows, up to a quarter larger
   function letters() {
     if (!window.CSS || !CSS.supports('font', '-apple-system-body') || !CSS.supports('-webkit-touch-callout', 'none')) return; var e = document.createElement('span'); e.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden'; document.body.appendChild(e);
@@ -444,6 +444,8 @@
     if (o.big) { [status, chip].forEach(function (x) { new MutationObserver(dodge).observe(x, { childList: true }); }); sheet.addEventListener('scroll', function () { clearTimeout(dodgeT); dodgeT = setTimeout(dodge, 90); }, { passive: true }); }
     this.review = function (take) { take.view = true; grade(take); };
     this.busy = function () { return player.playing || !!wait || !!rec || !!back; };
+    // the app itself makes the music now, or plays a recording back
+    this.sounds = function () { return !rec && player.playing && !/none|backing/.test(opts.sound) || !!back; };
     this.taking = function () { return !!rec; }; this.grading = function () { return busy; };
     this.stopAll = function () { player.stop(); endWait(); if (back) back.stop(); if (rec) rec.stop(); };
     this.destroy = function () { self.stopAll(); unKeys(); removeEventListener('realrun', heard); if (current === self) current = null; removeEventListener('resize', brief); removeEventListener('resize', onSize); document.removeEventListener('click', shut); if (eye) eye.disconnect(); if (eye2) eye2.disconnect(); clearTimeout(restT); clearTimeout(sizeT); clearInterval(lateT); };
@@ -519,7 +521,7 @@
         var mv = function (m) { if (from == null) return; if (!on) { if (Math.hypot(m.clientX - x0, m.clientY - y0) < 10) return; begin(); if (from == null) return; } m.preventDefault(); to(m.clientX, m.clientY); }, up = function () { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); end(); };
         addEventListener('mousemove', mv); addEventListener('mouseup', up); });
     })();
-    instEl.onclick = function (e) { var k = e.target.closest && e.target.closest('.key'); if (k && !wait) Music.playNote(ex.sound, +k.dataset.m, 2); };
+    instEl.onclick = function (e) { var k = e.target.closest && e.target.closest('.key'); if (k && !wait) { Music.playNote(ex.sound, +k.dataset.m, 2); Real.touch(performance.now(), true); } };
 
     // ---- my pace: wait until the right note is heard
     function endWait() { if (mic) mic.stop(); mic = null; if (!wait) return; wait = null; face(ownB, 'wait', 'ownPace', 'paceS'); status.textContent = ''; light(null); showInst([]); if (!rec) keepAwake(false); }
@@ -559,7 +561,7 @@
         // a new pluck is a clear rise in loudness over the recent quietest level
         if (rms > .012 && rms > wait.floor * 1.7) wait.armed = true;
         wait.floor = Math.min(rms, wait.floor * 1.06 + 1e-5);
-        if (!hz) { wait.hits = 0; return; }
+        if (!hz) { wait.hits = 0; return; } if (rms > .012) Clock.heard = Date.now();
         var m = Math.round(69 + 12 * Math.log2(hz / 440)), h = $('.heard'); if (h) h.textContent = t('heard', { n: noteLabel(Music.nameOf(m).replace('#', '♯')) });
         var want = wait.list[wait.k].need, prev = wait.k ? wait.list[wait.k - 1].need : [];
         var same = function (n) { return n.midi % 12 === m % 12 && Math.abs(n.midi - m) <= 12; };
@@ -664,7 +666,7 @@
       function near(m, set) { return set[m] ? m : set[m + 12] ? m + 12 : set[m - 12] ? m - 12 : 0; }
       var ear = new Music.Mic(function (hz, rms) {
         var me = now1(), at = performance.now(); if (!me) return;
-        if (k++ > 5 && rms > 5e-5) base = Math.min(base, rms); if (rms > .004 && rms > base * 3) loud = at; // some devices begin with a moment of digital silence: that is not the noise of the room
+        if (k++ > 5 && rms > 5e-5) base = Math.min(base, rms); if (rms > .004 && rms > base * 3) { loud = at; if (me.from != null) Clock.heard = Date.now(); } // some devices begin with a moment of digital silence: that is not the noise of the room
         // quiet for five seconds after the time of the music, repeats included, or for nine seconds anywhere
         var been = me.from == null ? 0 : at - me.t0 - me.from * 1000, still = been > span[0] ? 5 : 9;
         if (me.from != null && loud > me.t0 + me.from * 1000 && at - Math.max(loud, note) > still * 1000) return atEnd ? me.stop() : cut('recIdle', still, been > span[1]);

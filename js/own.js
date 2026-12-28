@@ -112,10 +112,10 @@
       if (rec) return rec.mr.stop(); if (!window.MediaRecorder || !navigator.mediaDevices) return MicPick.open(new Error('unsupported'));
       stopSound(); b.disabled = true; Music.setMic(true);
       MicPick.stream().then(function (s) {
-        var ch = [], mr = new MediaRecorder(s, { audioBitsPerSecond: 64000 }), t0 = Date.now(), lim = setTimeout(function () { if (mr.state !== 'inactive') mr.stop(); }, 12 * 60000); rec = { mr: mr, t0: t0 }; b.disabled = false; b.innerHTML = Ic('stop') + ' ' + t('recStop'); b.classList.add('danger'); msg.textContent = ''; keepAwake(true); if (!Clock.on) Clock.set(true);
+        var ch = [], mr = new MediaRecorder(s, { audioBitsPerSecond: 64000 }), t0 = Date.now(), lim = setTimeout(function () { if (mr.state !== 'inactive') mr.stop(); }, 12 * 60000); rec = { mr: mr, t0: t0 }; var ear = new Music.Mic(function (hz, rms) { Clock.ear(ear, rms); }); ear.start(s).catch(function () {}); b.disabled = false; b.innerHTML = Ic('stop') + ' ' + t('recStop'); b.classList.add('danger'); msg.textContent = ''; keepAwake(true); if (!Clock.on) Clock.set(true);
         mr.ondataavailable = function (e) { if (e.data.size) ch.push(e.data); };
         mr.onstop = function () {
-          clearTimeout(lim); var end = rec && rec.end; rec = null; s.getTracks().forEach(function (z) { z.stop(); }); Music.setMic(false); keepAwake(false); Clock.set(false); b.innerHTML = Ic('rec') + ' ' + t('ownRec'); b.classList.remove('danger'); var secs = Math.round(((end || Date.now()) - t0) / 1000);
+          clearTimeout(lim); ear.stop(); var end = rec && rec.end; rec = null; s.getTracks().forEach(function (z) { z.stop(); }); Music.setMic(false); keepAwake(false); Clock.set(false); b.innerHTML = Ic('rec') + ' ' + t('ownRec'); b.classList.remove('danger'); var secs = Math.round(((end || Date.now()) - t0) / 1000);
           if (secs < 2 || !ch.length) { msg.textContent = t('recShort'); return; }
           var take = { rid: Store.rid(), who: S.who, name: name, key: key, title: name, at: Date.now(), secs: secs, from: 0, blob: new Blob(ch, { type: mr.mimeType }) }; msg.textContent = end ? t('recLeft') : '✓ ' + t('ownKept'); Day.recorded(key); Takes.share(take); Takes.add(take).catch(function () {}).then(takes);
         };

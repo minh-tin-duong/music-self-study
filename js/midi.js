@@ -24,7 +24,8 @@
     requestAnimationFrame(function () { var c = new MessageChannel(); c.port1.onmessage = function () { x[1] = performance.now() - now; c.port1.close(); }; c.port2.postMessage(0); });
   }
   function take(d, at) {
-    if (window.Out && Out.deaf() && !((d[0] & 0xe0) === 0x80 && (held[d[1]] || Out.duet(d[1])))) return;                        // the app itself is playing the piano
+    // the app itself is playing the piano: a key pressed by the learner counts as playing time, nothing else is taken from it
+    if (window.Out && Out.deaf() && !((d[0] & 0xe0) === 0x80 && (held[d[1]] || Out.duet(d[1])))) { if ((d[0] & 0xf0) === 0x90 && (d[0] & 15) !== 9 && d[2] > 0 && Out.other(d[1], d[2], at)) Real.touch(at); return; }
     if ((d[0] & 0xef) === 0x89) return;                          // channel 10 is the rhythm box, not the keys
     var c = d[0] & 0xf0, on = c === 0x90 && d[2] > 0, off = c === 0x80 || c === 0x90 && !d[2];
     if (on) { held[d[1]] = 1; lagged(at); sound(d[1], d[2]); dispatchEvent(new Event('midikey')); tell({ on: true, midi: d[1], vel: d[2] / 127, at: at }); }

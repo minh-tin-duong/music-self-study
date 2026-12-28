@@ -8,23 +8,37 @@
   function loc() { return Lang.loc; }
   function nice(d, o) { return new Date(d + 'T12:00').toLocaleDateString(loc(), o || { weekday: 'long', day: 'numeric', month: 'long' }); }
 
-  // ------------------------------------------------------------------ practice clock: runs by hand, or by itself while something plays
+  // ------------------------------------------------------------------ practice clock: only the learner's own playing counts.
+  // Keys of a connected piano and notes heard by the microphone are counted where they arrive (js/real.js); here are the seconds in which a recording
+  // or "Wait for me" hears playing, and, where nothing can hear the learner, the clock itself. The app's own playing and videos never count
   var last = Date.now(), Clock = window.Clock = {
-    on: false, last: function () { return last; },
-    set: function (v) { Clock.on = v; last = Date.now(); keepAwake(v || isPractising()); paint(); },
+    on: false, hand: false, heard: 0, last: function () { return last; },
+    // seconds of playing
+    count: function (n) { var was = Day.state(Store.day()); Day.tick(n); settle(); paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); },
+    // a microphone that is open for something else hears this loudness: is it more than the room?
+    ear: function (o, rms) { if ((o.k = (o.k || 0) + 1) > 5 && rms > 5e-5) o.low = Math.min(o.low || 1, rms); if (rms > .004 && rms > (o.low || 1) * 3) Clock.heard = Date.now(); },
+    set: function (v, hand) { Clock.on = v; Clock.hand = !!(v && hand); last = Date.now(); keepAwake(v || isPractising()); paint(); },
     pill: function () { return '<button class="clock" id="clock" title="' + t('clock') + '"></button>'; }
   };
   function paint() {
-    var b = document.getElementById('clock'); if (!b) return; var s = Day.secs(), g = Day.goal().min, run = Clock.on || isPractising() || Real.active();
+    var b = document.getElementById('clock'); if (!b) return; var s = Day.secs(), g = Day.goal().min, run = runs() || Real.active();
     b.className = 'clock' + (run ? ' run' : '') + (s >= g * 60 ? ' full' : ''); b.setAttribute('aria-label', mm(s) + ':' + ('0' + s % 60).slice(-2) + ' / ' + t('min', { n: g }) + '. ' + t(Clock.on ? 'clockStop' : 'clockStart'));
     b.innerHTML = '<i>' + Ic('clock') + '</i> <b>' + mm(s) + ':' + ('0' + s % 60).slice(-2) + '</b><span> / ' + t('min', { n: g }) + '</span>';
   }
   Clock.paint = paint;
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#clock')) Clock.set(!Clock.on); });
+  function keys() { return !Clock.course || Clock.course.view === 'keyboard'; }
+  function measured() { return Listen.hears() || Real.keys() || Midi.ready() && keys(); }
+  function runs() {
+    if (document.hidden || measured() || App.video || Listen.video() || Out.busy() || Real.sounding() || isPractising('app') || [].some.call(document.querySelectorAll('audio,video'), function (a) { return !a.paused && !a.muted; })) return false;
+    return Date.now() - Clock.heard < 2500 || Clock.on && (Clock.hand || !keys());
+  }
+  // a block of a piano lesson began and nothing can hear the learner: say once a day how the time is counted
+  Clock.hint = function () { if (!keys() || measured() || Listen.busy() || S.clockTold === Store.day()) return; S.clockTold = Store.day(); Store.settings(); Note(t('clkHow')); };
+  document.addEventListener('click', function (e) { if (!(e.target.closest && e.target.closest('#clock'))) return; Clock.set(!Clock.on, true); if (Clock.on && measured()) Note(t('clkKeys')); });
   ['pointerdown', 'keydown', 'scroll', 'midikey'].forEach(function (n) { addEventListener(n, function () { last = Date.now(); }, { passive: true, capture: true }); });
   var rest = 0; setInterval(function () {
-    if (Clock.off) return; var real = Real.keys(); if (isPractising() || Real.active()) last = Date.now(); else if (Clock.on && Date.now() - last > 20 * 60000) Clock.set(false);
-    if (real || (Clock.on || isPractising()) && !document.hidden && !Out.busy()) { var was = Day.state(Store.day()); Day.tick(1); settle(); paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); }
+    if (Clock.off) return; if (isPractising() || Real.active()) last = Date.now(); else if (Clock.on && Date.now() - last > 20 * 60000) Clock.set(false);
+    if (runs()) Clock.count(1); else paint();
     if (!isPractising() && !Real.active() && ++rest > 4) { rest = 0; Cheer.week(); }
   }, 1000);
 
