@@ -79,14 +79,14 @@
       var id = d.dataset.l, pr = Family.profiles[id]; pr.data = data(id);
       [].forEach.call(d.querySelectorAll('[data-f]'), function (f) {
         f.onchange = function () {
-          var k = f.dataset.f; if (k === 'min' && f.value) { Day.setMin(+f.value, pr.data); if (id === S.who) Store.pick(id); Store.progress(); return A.route(true).then(function () { Note('✓ ' + t('saved')); }); }
+          var k = f.dataset.f; if (k === 'min' && f.value) { Day.setMin(+f.value, pr.data); if (id === S.who) Store.pick(id); Store.progress(); return A.route(true).then(function () { Told(t('saved')); }); }
           if (k === 'course') Day.keepGoal(pr.data); var set = Object.assign({}, pr.data.set, { t: Date.now() });
           if (k === 'name') { pr.name = f.value.trim(); pr.t = Date.now(); }
           else if (k === 'ask' || k === 'game' || k === 'real') { set[k] = f.checked; if (k === 'ask') delete set.aiOk; } else if (k === 'course') { set.course = f.value || undefined; /* minutes and days that the learner chose go along to the next level or instrument */ if (f.value && !set.wd) { set.min = (A.course(f.value).goal || Day.start).min; set.days = Day.suggest(set.min); } }
-          if (k !== 'name') pr.data.set = set; if (id === S.who) Store.pick(id); Store.progress(); if (k !== 'ask' && k !== 'game' && k !== 'real') A.route(true); else Clock.paint(); Note('✓ ' + t('saved'));
+          if (k !== 'name') pr.data.set = set; if (id === S.who) Store.pick(id); Store.progress(); if (k !== 'ask' && k !== 'game' && k !== 'real') A.route(true); else Clock.paint(); Told(t('saved'));
         };
       });
-      [].forEach.call(d.querySelectorAll('[data-wd]'), function (b) { b.onclick = function () { if (!Day.setDays(Week.mark(b), pr.data)) return; if (id === S.who) Store.pick(id); Store.progress(); d.querySelector('[data-wst]').innerHTML = lrnState(pr.data); Clock.paint(); Note('✓ ' + t('saved')); }; });
+      [].forEach.call(d.querySelectorAll('[data-wd]'), function (b) { b.onclick = function () { if (!Day.setDays(Week.mark(b), pr.data)) return; if (id === S.who) Store.pick(id); Store.progress(); d.querySelector('[data-wst]').innerHTML = lrnState(pr.data); Clock.paint(); Told(t('saved')); }; });
       var u = d.querySelector('[data-use]'), r = d.querySelector('[data-rm]'); if (u) u.onclick = function () { Store.now(); Store.pick(id); A.route(true); };
       if (r) r.onclick = function () { if (!sure(r)) { r.textContent = t('removeSure'); r.classList.add('danger'); return; } Store.remove(id); Sync.changed(true); A.route(true); };
     });
@@ -104,11 +104,11 @@
     } else {
       $('#syf').onsubmit = function (e) { e.preventDefault(); var m = $('#sym'), b = this.querySelector('button'); m.textContent = t('loading'); b.disabled = true; Sync.connect($('#tk').value.trim(), $('#rp').value).then(function () { A.route(true); }, function (x) { b.disabled = false; m.innerHTML = '<span class="bad-ink">' + why(x) + '</span>'; }); };
     }
-    $('#sv').onclick = function () { A.download(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' }), 'music-self-study-progress.json'); Note(picks ? t('savePick') : '✓ ' + t('savedFile')); };
+    $('#sv').onclick = function () { A.download(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' }), 'music-self-study-progress.json'); $('#lm').textContent = picks ? '' : '✓ ' + t('savedFile'); };
     $('#ld').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (x) { var o = JSON.parse(x); if (o.app !== 'music-self-study' || !o.profiles) throw 0; 
       // on a new device the loaded learner takes the place of the empty one
       Store.absorb({ profiles: o.profiles }); var me = S.who, from = Store.live().filter(function (id) { return id !== me && o.profiles[id] && !o.profiles[id].del; })[0], pr = Family.profiles[me]; if (from && !o.profiles[me] && !pr.name && Store.idle(pr.data)) { Store.pick(from); Store.remove(me); }
-      Store.progress(); return A.route(true); }).then(function () { Note('✓ ' + t('loaded')); }).catch(function () { $('#lm').textContent = t('loadBad'); }); };
+      Store.progress(); return A.route(true); }).then(function () { $('#lm').textContent = '✓ ' + t('loaded'); }).catch(function () { $('#lm').textContent = t('loadBad'); }); };
     if (A.goto) { var g = document.getElementById(A.goto); A.goto = ''; if (g) { g.open = true; setTimeout(function () { g.scrollIntoView(); }, 60); } }
   };
   function why(x) { return t(!x ? 'syErr_net' : x.classic ? 'syClassic' : x.bad ? 'syBad' : x.open ? 'syOpen' : x.perm ? 'syPerm' : x.gone ? 'syNoRepo' : x.auth ? 'syErr_auth' : x.limit ? 'syErr_wait' : 'syErr_net'); }
@@ -158,7 +158,7 @@
       d.querySelector('button').onclick = function () { l.forEach(function (k) { P.notes[k].seen = P.notes[k].t = Date.now(); }); Store.progress(true); Sync.changed(true); again(); }; box.insertBefore(d, box.firstChild);
     }
   };
-  function sentOk() { Note('✓ ' + t('sentNote')); }
+  function sentOk() { Told(t('sentNote')); }
   function compose(who, extra, after) {
     var p = data(who), near = Day.secs(Store.day(), p) >= Day.goal(p).min * 57 && !Day.recs(Store.day(), p);
     dialog('<h2>' + t('sendTo', { n: esc(Store.name(who)) }) + '</h2><div class="wholist">' + Object.keys(QUICK).filter(function (q) { return q !== 'r2' || near; }).map(function (q) { return '<button class="btn" data-q="' + q + '">' + Ic(QUICK[q] === 'cheer' ? 'star' : 'clock') + ' ' + t('q' + q) + '</button>'; }).join('') + '</div><textarea rows="3" maxlength="500" placeholder="' + t('ownWords') + '" aria-label="' + t('ownWords') + '"></textarea><div class="row center"><button class="btn ghost" data-x>' + t('close') + '</button><button class="btn primary" data-s disabled>' + t('sendB') + '</button></div>');
@@ -180,7 +180,7 @@
     var p = data(who), m = p.takes[id]; if (!m || m.gone) return after(); A.load([A.names()]).then(function (r) {
       dialog('<h2>' + t('rdT') + '</h2><p><b>' + esc(title(p, r[0], m.key, m)) + '</b><br><small class="muted">' + esc(when(m.at)) + (m.score != null ? '\u00a0· ' + m.score + '/100' : '') + '</small></p><p>' + t(m.score == null ? 'rdOnly' : 'rdAll') + '</p>' + (Sync.on() ? '<p class="small muted">' + t('rdDev') + '</p>' : '') + '<div class="row center"><button class="btn" data-x>' + t('keepIt') + '</button><button class="btn danger" data-y>' + t('delSure') + '</button></div>');
       modal.querySelector('[data-x]').onclick = function () { modal.innerHTML = ''; };
-      modal.querySelector('[data-y]').onclick = function () { this.disabled = true; Takes.drop(who, id).then(function () { modal.innerHTML = ''; after(); Note('✓ ' + t('rdDone')); }); };
+      modal.querySelector('[data-y]').onclick = function () { this.disabled = true; Takes.drop(who, id).then(function () { modal.innerHTML = ''; after(); Told(t('rdDone')); }); };
     });
   }
   // every row of recordings, wherever it is shown
@@ -202,7 +202,7 @@
       return '<div class="card"><div class="row between nomt"><h2 class="nomb">' + esc(Store.name(id)) + '</h2>' + todayTag(p) + '</div><p class="small muted">' + esc(courseName(p)) + '</p>' + Week.dots(p) + '<p>' + (aimed(p) ? Week.line(p) + '\u00a0· ' + t('weekSum', { n: w.played }) : t('weekSum0', { a: Week.time(w.secs / 60) })) + (st > 1 ? '\u00a0· ' + t('streak', { n: st }) : '') + '</p>' + dayLine(id, p, nm) + recs.map(function (r) { return recRow(id, p, r, nm); }).join('') + '<div class="row"><a class="btn primary" href="#/family/' + id + '">' + t('seeAll') + '</a><button class="btn" data-n="' + id + '">' + Ic('star') + ' ' + t('encourage') + '</button></div></div>';
     }).join(''));
     if ($('#tosync')) $('#tosync').onclick = function () { A.goto = 'sync'; };
-    all('[data-n]', function (b) { b.onclick = function () { compose(b.dataset.n); }; });
+    all('[data-n]', function (b) { b.onclick = function () { compose(b.dataset.n, null, function () { b.textContent = '✓ ' + t('sentNote'); }); }; });
   }
   function spark(h) { if (h.length < 2) return ''; var w = 90, pts = h.slice(-12).map(function (x, i, l) { return (i / (l.length - 1) * w).toFixed(0) + ',' + (26 - x[1] * .24).toFixed(0); }); return '<svg class="spark" viewBox="-2 0 94 28" width="94" height="28" aria-hidden="true"><polyline points="' + pts.join(' ') + '"/></svg>'; }
   var dayOf = {};
@@ -216,7 +216,7 @@
     var d0 = Review.score(p, Store.day()) == null && !Day.reals(Store.day(), p) && Review.last(who) || Store.day(); if (dayOf.who === who) d0 = dayOf.d; Calendar.mount($('#cal'), p, N, function (d) { dayOf = { who: who, d: d }; day(d); }, d0); day(d0);
     A.cleanup.push(function () { if (location.hash.indexOf('#/family/' + who) !== 0) dayOf = {}; }); if ($('#prt')) $('#prt').onclick = function () { print(); };
     all('[data-un]', function (b) { b.onclick = function () { if (!sure(b)) { b.textContent = t('delSure'); b.classList.add('danger'); return; } var x = p.notes[b.dataset.un]; x.del = true; x.t = Date.now(); delete x.text; if (who === S.who) Store.pick(who); Store.progress(true); Sync.changed(true); A.route(true); }; });
-    $('#en').onclick = function () { compose(who, null, function () { A.route(true).then(sentOk); }); };
+    $('#en').onclick = function () { compose(who, null, function () { A.route(true); }); };
     if ($('#ask')) $('#ask').onclick = function () {
       var since = Date.now() - 7 * 864e5, l = gs.filter(function (k) { return p.grades[k].t > since; }).concat(gs).filter(function (k, i, a) { return a.indexOf(k) === i; }).slice(0, 12);
       askAI(t('qWeek', { c: courseName(p), a: wm, b: w.total, d: w.played, e: g.days }) + '\n' + l.map(function (k) { return '- ' + N(k) + ': ' + (p.grades[k].h || []).slice(-6).map(function (x) { return x[1]; }).join(', '); }).join('\n') + '\n\n' + t('qWeekAsk'));
@@ -229,14 +229,14 @@
     A.frame(null, '', '<a class="back" href="#/family/' + who + '">' + Ic('left') + ' ' + esc(Store.name(who)) + '</a><div class="hero"><h1>' + esc(title(p, nm, m.key, m)) + '</h1><p class="muted">' + esc(when(m.at)) + (m.score != null ? '\u00a0· ' + t('aiGrade') + ' <b id="rdn">' + m.score + '/100</b>' + (Coach.part(m.sum) ? Lang.mark(' (') + Coach.part(m.sum) + Lang.mark(')') : '') : '') + '</p></div><div class="card" id="au"><p class="muted">' + t('loading') + '</p></div><div class="card"><h3>' + t('yourMark') + '</h3><div class="row nomt"><span class="marks" role="group" aria-label="' + t('yourMark') + '">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-m="' + n + '" aria-label="' + t('nStars', { n: n }) + '">' + Ic('star') + '</button>'; }).join('') + '</span><input type="text" id="nt" maxlength="500" class="grow" placeholder="' + t('ownWords') + '" aria-label="' + t('ownWords') + '"><button class="btn primary" id="sd">' + t('sendB') + '</button></div><p role="status" class="ok-ink" id="sm"></p>' + live1(p).filter(function (k) { return p.notes[k].take === id; }).map(function (k) { return '<p>' + noteHtml(p.notes[k]) + '</p>'; }).join('') + '</div><div class="card" id="sheet"></div><p id="rdp"><button class="btn ghost" id="rdl">' + t('rdB') + '</button></p>');
     $('#rdl').onclick = function () { askDel(who, id, function () { location.hash = '#/family/' + who; }); };
     all('[data-m]', function (b) { b.onclick = function () { mark = +b.dataset.m; all('[data-m]', function (z) { z.classList.toggle('on', +z.dataset.m <= mark); }); }; });
-    $('#sd').onclick = function () { var x = $('#nt').value.trim(); if (!x && !mark) return; send(who, { kind: 'note', text: x || t('listened'), mark: mark || undefined, of: mark ? 5 : undefined, take: id, title: title(p, nm, m.key, m) }); $('#nt').value = ''; $('#sm').textContent = '✓ ' + t('sentNote'); sentOk(); };
+    $('#sd').onclick = function () { var x = $('#nt').value.trim(); if (!x && !mark) return; send(who, { kind: 'note', text: x || t('listened'), mark: mark || undefined, of: mark ? 5 : undefined, take: id, title: title(p, nm, m.key, m) }); $('#nt').value = ''; $('#sm').textContent = '✓ ' + t('sentNote'); };
     var pr = null, blob = null, keys = null, own = !i || /^free-/.test(ex), mine = /^mine-/.test(ex), ready = 0;
     // recorded on a connected piano: the notes show by themselves once both the sheet and the recording are here
     function go() { if (++ready === 2 && pr && keys && blob) { pr.review(Object.assign({}, m, { blob: blob, keys: keys.keys, p: keys.p, of: [who, id], raised: function (n) { if ($('#rdn')) $('#rdn').textContent = n + '/100'; } })); var lb = $('#sheet [data-lb]'); if (lb && A.played && Date.now() - A.played < 15000) { A.played = 0; lb.click(); } } }
     // (without its sound, a recording from a connected piano is played again from its keys)
     Promise.all([Sync.sound(who, id).catch(function (e) { if (!m.k || own) throw e; return e; }), Sync.takeKeys(who, id)]).then(function (z) {
-      var b = blob = z[0]; keys = z[1]; if (!(b instanceof Blob)) { if (!keys) throw b; blob = new Blob([]); } if (!$('#au')) return; if (keys && !own) { $('#au').hidden = true; return go(); } $('#au').innerHTML = '<div class="au"></div><div class="row">' + (own ? '' : '<button class="btn" id="rg">' + t('showNotes') + '</button>') + '<button class="btn ghost" id="svr">' + t('saveRec') + '</button></div>'; soundBar($('.au'), b, m); if (A.played && Date.now() - A.played < 15000) { A.played = 0; $('.au button').click(); }
-      $('#svr').onclick = function () { var n = (title(p, nm, m.key, m) + ' ' + Store.day(new Date(m.at))).replace(/[\\/:*?"<>|]+/g, ' ') + '.' + (/mp4|aac/.test(b.type) ? 'm4a' : /ogg/.test(b.type) ? 'ogg' : 'webm'); A.download(b, n); Note(picks ? t('savePick') : '✓ ' + t('savedAs', { n: esc(n) })); };
+      var b = blob = z[0]; keys = z[1]; if (!(b instanceof Blob)) { if (!keys) throw b; blob = new Blob([]); } if (!$('#au')) return; if (keys && !own) { $('#au').hidden = true; return go(); } $('#au').innerHTML = '<div class="au"></div><div class="row">' + (own ? '' : '<button class="btn" id="rg">' + t('showNotes') + '</button>') + '<button class="btn ghost" id="svr">' + t('saveRec') + '</button><small id="svm" role="status"></small></div>'; soundBar($('.au'), b, m); if (A.played && Date.now() - A.played < 15000) { A.played = 0; $('.au button').click(); }
+      $('#svr').onclick = function () { var n = (title(p, nm, m.key, m) + ' ' + Store.day(new Date(m.at))).replace(/[\\/:*?"<>|]+/g, ' ') + '.' + (/mp4|aac/.test(b.type) ? 'm4a' : /ogg/.test(b.type) ? 'ogg' : 'webm'); A.download(b, n); $('#svm').textContent = picks ? '' : '✓ ' + t('savedAs', { n: n }); };
       if ($('#rg')) $('#rg').onclick = function () { if (pr) { pr.review(Object.assign({ blob: blob }, m)); $('#sheet').scrollIntoView({ behavior: Glide() }); } };
     }).catch(function (e) { if ($('#au')) $('#au').innerHTML = '<p>' + t(e && e.ns ? 'recOld' : e && e.gone ? (Sync.on() ? 'notYet' : 'notHere') : 'soundErr') + '</p>'; });
     if (own) { if (/^free-/.test(ex)) $('#sheet').remove(); else $('#sheet').innerHTML = '<p class="muted">' + t('ownSheetHere') + '</p>'; return; }

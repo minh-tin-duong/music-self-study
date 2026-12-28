@@ -38,20 +38,21 @@
   var unread = null;
   window.Unseen = function (rid, host) { unread = rid ? host : null; if (rid) S.unseen = rid; else if (S.unseen) delete S.unseen; else return; Store.settings(); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden && unread && unread.isConnected) Unseen(); });
-  // a short message at the bottom of any page, with a link if there is something to open. With "stay" (true, or a function that is told which) it has buttons to open and to close it,
-  // and waits for one of them; other short messages stand in for it without taking it away
-  var note = null, noteT, kept = null;
-  window.Note = function (html, href, stay) {
-    if (note) note.remove(); clearTimeout(noteT); var me = document.createElement(href && !stay ? 'a' : 'div'); note = me; me.className = 'note1' + (stay ? ' stay' : ''); me.setAttribute('role', 'status'); if (href && !stay) me.href = href; me.innerHTML = html;
-    function off() { if (note === me) note = null; me.remove(); if (!note && kept && kept !== me) document.body.appendChild(note = kept); }
-    // already on that page: the grade may be there by now, or on its way; then the way leads to it
-    function go() { if (!href || location.hash !== href) return; var g = document.querySelector('.rvbar:not([hidden]), .grading'); if (g) (g.closest('.deck') || g).scrollIntoView({ block: 'nearest', behavior: 'smooth' }); else App.route(); }
-    document.body.appendChild(me);
-    if (stay) {
-      kept = me; me.insertAdjacentHTML('beforeend', '<span class="row"><a class="btn sm primary" href="' + href + '">' + t('open') + '</a><button class="btn sm">' + t('close') + '</button></span>');
-      me.querySelector('a').onclick = function () { kept = null; off(); if (stay.call) stay(true); go(); }; me.querySelector('button').onclick = function () { kept = null; off(); if (stay.call) stay(false); }; return;
-    }
-    me.onclick = function () { off(); go(); }; noteT = setTimeout(off, href ? 9000 : Math.max(1600, Math.min(3500, 55 * me.textContent.length))); // a short word goes again soon
+  // No boxes over the page. What the page shows by itself, such as a choice that is marked now, is only read out to somebody who uses a screen reader
+  window.Told = function (x) {
+    var e = document.getElementById('told'); if (!e) { document.body.insertAdjacentHTML('beforeend', '<p class="sr" id="told" role="status"></p>'); e = document.getElementById('told'); }
+    e.textContent = ''; setTimeout(function () { e.textContent = x; }, 80);
+  };
+  // What the page can't show by itself (something failed, a recording was rescued) is a quiet line in the page, under the menu, until it is closed or another page is opened.
+  // stay: also on the next pages; to: the page it leads to, with an Open button; then: what to do once it is closed (false) or opened (true).
+  // A sheet stays free: there the line waits for the next page
+  var line = null;
+  window.Line = function (text, o) { line = text ? Object.assign({ text: text, at: location.hash, who: S.who }, o) : null; Line.draw(); };
+  Line.draw = function () {
+    var old = document.querySelector('.line1'), at = document.querySelector('#app .nonet'); if (old) old.remove();
+    if (line && (line.who !== S.who || line.to === location.hash || !line.stay && line.at !== location.hash)) line = null; if (!line || !at || document.querySelector('#app .stand')) return;
+    at.insertAdjacentHTML('afterend', '<div class="line1"><p role="status">' + line.text + '</p><span>' + (line.to ? '<button class="btn sm primary">' + t('open') + '</button>' : '') + '<button class="btn sm" data-x>' + t('close') + '</button></span></div>');
+    at.nextElementSibling.onclick = function (e) { var b = e.target.closest('button'), then = line && line.then; if (!b) return; Line(''); if (then) then(b.dataset.x == null); };
   };
 
   // the title above a sheet: when it is too long for its place, first three lines, then four, then smaller letters in as many lines as it needs, so that its end (which bars) is never cut off
@@ -719,7 +720,7 @@
           }
           if (take.of && take.keys && Takes.raise(take.of[0], take.of[1], r.score, Coach.facts(Object.assign(r, { exact: true }), ex, a, b, whole)) && take.raised) take.raised(r.score);
           if (fresh && document.hidden) Unseen(take.rid, here && host);
-          if (!here) { if (fresh) Note('✓ ' + t('recKept', { n: r.score }), '#/' + key.replace('/', '/play/')); return; } r.exact = !!take.keys; mark(r.state); lastT = take.view ? null : take; r.why = why; show(r, a, b, whole, fresh); review(r, take, a, b); if (whole && fresh) Cheer.grade(r, bar1.querySelector('.rvs')); if (hear1) listen();
+          if (!here) { if (fresh) { Told(t('recKept', { n: r.score })); Sync.onnews(); } return; } r.exact = !!take.keys; mark(r.state); lastT = take.view ? null : take; r.why = why; show(r, a, b, whole, fresh); review(r, take, a, b); if (whole && fresh) Cheer.grade(r, bar1.querySelector('.rvs')); if (hear1) listen();
         }).catch(function (e) { console.warn(e); busy = false; if (status.querySelector('.grading')) status.textContent = ''; if (!host.isConnected) return; result.innerHTML = '<div class="grade"><p>' + t(navigator.onLine ? 'gradeErr' : 'gradeOff') + '</p></div>'; if (!take.keys) result.scrollIntoView({ block: 'nearest', behavior: Glide() }); });
     }
     // ---- the sheet follows the learner: after each key, the place in the music that explains the latest keys best. Wrong notes, pauses,
@@ -917,7 +918,7 @@
         document.documentElement.style.setProperty('--deck', (host.getBoundingClientRect().top + scrollY) + 'px');
       };
       if (window.ResizeObserver) { eye = new ResizeObserver(function () { fit(); clearTimeout(sizeT); sizeT = setTimeout(function () { if (!sheet.clientWidth) return; if ((instEl.clientWidth !== lastK || inst.view === 'keyboard' && tallK() !== lastTall) && !player.playing) showInst([]); if (Math.abs(sheet.clientWidth - lastW) > 4 || Math.abs(sheet.clientHeight - lastH) > 40 && !self.busy()) anew(); else { rows(); if (Math.abs(sheet.clientHeight - lastH) > 40) { clearInterval(lateT); lateT = setInterval(function () { if (self.busy()) return; clearInterval(lateT); if (host.isConnected && Math.abs(sheet.clientHeight - lastH) > 40) anew(); }, 1000); } } }, 120); }); eye.observe(sheet); if (bar) { eye.observe(bar); eye2 = new ResizeObserver(fit); eye2.observe(bar.querySelector('.dt')); } } fit();
-      var pr = host.querySelector('[data-print]'); Print.now(ex, o.by, inst); if (pr) pr.onclick = function () { pr.disabled = true; Print.sheet(ex.raw, inst, o.by).catch(function (e) { console.warn(e); Note(t('failed')); }).then(function () { pr.disabled = false; }); };
+      var pr = host.querySelector('[data-print]'); Print.now(ex, o.by, inst); if (pr) pr.onclick = function () { pr.disabled = true; Print.sheet(ex.raw, inst, o.by).catch(function (e) { console.warn(e); flash(t('failed'), 4000); }).then(function () { pr.disabled = false; }); };
       host.querySelector('[data-down]').onclick = function () { $('.takes').scrollIntoView({ block: 'start', behavior: Glide() }); };
       document.addEventListener('click', shut);
     }

@@ -168,7 +168,7 @@
     return '<div class="goalq">' + (P.set.min ? '<p><b>' + t('wdAsk') + '</b></p>' + Week.pick(P) + '<p data-wks>' + Week.goal(P) + '</p><p class="small muted">' + t('wdTip') + '</p><button class="btn sm primary" data-wdok>' + t('wdOk') + '</button>'
       : '<p><b>' + t('goalAsk') + '</b></p>' + goalPick(true) + '<p class="small muted">' + t('goalLess') + '</p>') + '</div>';
   }
-  function kept() { Store.progress(); Promise.resolve(A.route(true)).then(function () { Note('✓ ' + t('saved') + Lang.mark(': ') + Week.goal(P)); }); }
+  function kept() { Store.progress(); Promise.resolve(A.route(true)).then(function () { Told(t('saved') + Lang.mark(': ') + Week.goal(P)); }); }
   app.addEventListener('click', function (e) {
     var b = e.target.closest('[data-goal]'), i = Clock.course, w = e.target.closest('#goal [data-wd], .goalq [data-wd]'), ok = e.target.closest('[data-wdok]'); if (!i) return;
     if (b) { Day.setMin(+b.dataset.goal, P, { course: P.set.course || i.id }); kept(); }

@@ -31,7 +31,7 @@
     }
   };
   // the numbers of people change while Apple's window for invitations is open, and sync can end from outside
-  Sync.onended = function () { if (/^#\/settings/.test(location.hash) && !modal.innerHTML) A.route(true); else Note(t('csEnded')); };
+  Sync.onended = function () { if (/^#\/settings/.test(location.hash) && !modal.innerHTML) A.route(true); else Line(t('csEnded'), { stay: true }); };
   // somebody opened an invitation on this device: the family's learners arrive first, then the page asks who practices here
   addEventListener('cloudjoined', function () { A.joining = Sync.shop.joined(); if (/^#\/join/.test(location.hash)) A.route(); else location.hash = '#/join'; });
 

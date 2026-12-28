@@ -41,7 +41,7 @@
       '<button class="btn ghost" id="theme" aria-label="' + t(Store.dark() ? 'light' : 'dark') + '">' + lookWord() + '</button><a class="btn ghost gear" href="#/settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>' + GEAR + '<span>' + t('settings') + '</span></a></header>' +
       (i ? '<nav class="tabs"><a class="who" href="#/" title="' + t('change') + '">' + i.icon + ' ' + esc(L(i.name)) + '<span class="wide">' + Lang.mark(', ') + esc(L(i.level)).toLowerCase() + '</span><i class="chev"></i></a>' + [['daily', href(i.id)], ['learn', href(i.id, 'lessons')], ['pieces', href(i.id, 'pieces')], ['tools', href(i.id, 'tools')], ['progress', href(i.id, 'progress')]].concat(i.events ? [['events', href(i.id, 'events')]] : []).map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : '') + '>' + [['tabL', t(x[0] === 'daily' ? 'dailyS' : x[0])], ['tabS', t(x[0] + 'S')]].map(function (z) { return '<span class="' + z[0] + '" data-t="' + esc(z[1]) + '">' + z[1] + '</span>'; }).join('') + '</a>'; }).join('') + '<span class="grow"></span><span class="tabr"><a class="gear2" href="#/settings" aria-label="' + t('settings') + '" title="' + t('settings') + '">' + GEAR + '</a>' + Clock.pill() + '</span></nav>' + '<div class="pstat" id="ps" role="status" hidden></div>' : '') +
       '<p class="nonet" role="status">' + t('noNet') + '</p><main class="wrap ' + (cls || '') + '">' + body + '</main>' + '<footer class="foot wrap small muted"><details><summary>' + t('footT') + '</summary><p>' + t('foot') + '</p><p>' + t('credits') + (i && i.credits ? ' ' + i.credits.map(function (c) { return esc(L(c)); }).join(' ') : '') + '</p></details>' + (i && tab !== 'settings' ? '' : '<p class="made">© 2026 Minh Tin Duong</p>') + '</footer>';
-    var l = document.getElementById('lang'); if (l) l.value = S.lang; if (l) l.onchange = function () { var to = l.value; Lang.load(to).then(function () { S.lang = to; Store.settings(); route(true); }, function (e) { console.warn(e); l.value = S.lang; Note(t('failed')); }); };
+    var l = document.getElementById('lang'); if (l) l.value = S.lang; if (l) l.onchange = function () { var to = l.value; Lang.load(to).then(function () { S.lang = to; Store.settings(); route(true); }, function (e) { console.warn(e); l.value = S.lang; Line(t('failed')); }); };
     var tb = document.getElementById('theme'); if (tb) tb.onclick = function () { S.theme = Store.dark() ? 'light' : 'dark'; Store.settings(); route(true); };
     // the Settings button stays in reach in the tab bar when the top bar is out of view
     if (barSeen) { barSeen.disconnect(); document.body.classList.remove('nobar'); if (l) barSeen.observe(app.querySelector('.appbar')); }
@@ -60,7 +60,7 @@
       var miss = to - (b.scrollWidth - b.clientWidth); if (miss > 0) gr.style.minWidth = (gr.offsetWidth + miss) + 'px'; b.scrollLeft = to;
     }
     tabsNow = tabs; tabs(); setTimeout(tabs, 0); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(tabs);
-    App.me(); Clock.paint(); if (window.Real) Real.strip(); course1 = i; tidy();
+    App.me(); Clock.paint(); if (window.Real) Real.strip(); Line.draw(); course1 = i; tidy();
   }
   // ---- for the keyboard and for screen readers: a way past the menu, headings without a gap between their levels (h2 to h4 are chosen by their look),
   // and a title for every page, which also names it in the history of the browser. Parts of a page come later, so this looks again when something changed
@@ -270,7 +270,7 @@
       // a star stands for practice: some real time in the block, or a recording of its piece today
       function earned(q) { var x = s.steps[q], sec = g && g.q === q ? g.t : clock0(q); return sec >= Math.min(60, x.minutes * 15) || !!x.exercise && Day.has(i.id + '/' + x.exercise); }
       function ok(q, self) {
-        if (!self && !earned(q)) { self = true; Note(t('noStar')); } stopSound(); P.checks[ck(q)] = self ? { on: true, self: 1, t: Date.now() } : { on: true, t: Date.now() }; if (S.guide && S.guide.key === ck(q)) delete S.guide; g = null; Clock.set(false); Store.progress(); Store.settings(); paint(); draw(); Music.chime();
+        if (!self && !earned(q)) { self = true; Told(t('noStar')); } stopSound(); P.checks[ck(q)] = self ? { on: true, self: 1, t: Date.now() } : { on: true, t: Date.now() }; if (S.guide && S.guide.key === ck(q)) delete S.guide; g = null; Clock.set(false); Store.progress(); Store.settings(); paint(); draw(); Music.chime();
         var nb = nextBlock(); if (nb < 0) return finish();
         li.forEach(function (e, z) { open(z, z === nb); }); li[nb].scrollIntoView({ block: 'start', behavior: Glide() });
       }
@@ -487,7 +487,12 @@
   // in the iPad and iPhone app the clock stands on a bar of its own above the page: no halves of buttons under it while the header leaves
   if (window.MusicNative || navigator.standalone) addEventListener('scroll', function () { document.documentElement.classList.toggle('left', scrollY > 6); }, { passive: true });
   addEventListener('hashchange', route); addEventListener('DOMContentLoaded', route);
-  addEventListener('load', function () { Draft.rescue().then(function (x) { if (x && x.who === S.who) Note(t('recBack'), '#/' + (/\/free-\d+-\d+$/.test(x.key) ? x.key.replace(/\/free-(\d+)-(\d+)$/, '/week/$1/$2') : x.key.replace('/', '/play/')), function (open) { App.wanted = open ? S.unseen : null; Unseen(); }); }).catch(function () {}); });
+  // a recording that was cut off when the app closed is there again: on its own page it is graded right away, elsewhere a line leads to it
+  addEventListener('load', function () { Draft.rescue().then(function (x) {
+    if (!x || x.who !== S.who) return; var to = '#/' + (/\/free-\d+-\d+$/.test(x.key) ? x.key.replace(/\/free-(\d+)-(\d+)$/, '/week/$1/$2') : x.key.replace('/', '/play/'));
+    function go(open) { App.wanted = open ? S.unseen : null; Unseen(); if (!open) return; if (location.hash !== to) location.hash = to; else if (!isPractising() && !document.querySelector('.rvbar:not([hidden]), .grading')) route(); }
+    if (location.hash === to) go(true); else Line(t('recBack'), { stay: true, to: to, then: go });
+  }).catch(function () {}); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hash === '#sw')) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   // a newer release is out (said by sw.js, or seen by js/offline.js): a page that stayed open loads it by itself, because an older version can show
   // things that a newer one corrected. Right away when somebody comes back to the page and has not touched it yet; else after three quiet minutes,

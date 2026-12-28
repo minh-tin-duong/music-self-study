@@ -957,7 +957,6 @@
 "vidAgain": "Volver a ver",
 "miMore": "Conectar otro piano o usar el micrófono",
 "hearN": "Toca juntas",
-"savePick": "Elige dónde guardar el archivo.",
 "rdT": "¿Eliminar esta grabación?",
 "rdAll": "La grabación y su calificación se eliminarán para siempre. Los minutos de práctica se conservan.",
 "rdOnly": "La grabación se eliminará para siempre. Los minutos de práctica se conservan.",
