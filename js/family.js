@@ -49,6 +49,9 @@
   // ------------------------------------------------------------------ settings
   // one group of settings: its title and how things stand are always in view, the rest unfolds. What was opened stays open while Settings is on screen
   var opened = {};
+  // what happened with the backup file: beside its buttons for some seconds, also when the page is drawn again meanwhile
+  var filed = '', filedT;
+  function file1(x) { filed = x; clearTimeout(filedT); filedT = setTimeout(function () { filed = ''; }, 8000); var m = $('#lm'); if (m) { m.textContent = x; if (x) m.scrollIntoView({ block: 'nearest' }); } }
   function group(id, title, state, body, open) {
     if (opened[id] != null) open = opened[id];
     return '<details class="card setg" id="' + id + '"' + (open ? ' open' : '') + '><summary><span class="grow"><b>' + title + '</b><small class="muted">' + state + '</small></span><span class="chev" aria-hidden="true"></span></summary><div class="sgb">' + body + '</div></details>';
@@ -70,7 +73,7 @@
         '<details class="more"><summary>' + t('setMore') + '</summary>' + tog('game', 'gmOn') + tog('real', 'rlSet') + tog('ask', 'askOn') + '<p class="small muted">' + t('askAge') + '</p>' + (Store.live().length > 1 ? '<button class="btn sm ghost" data-rm>' + t('removeL') + '</button>' : '') + '</details>', me) + '</div>';
     }).join('') + '<div class="row"><button class="btn" id="addl">+ ' + t('addL') + '</button><small class="muted grow">' + t('learnersNote') + '</small></div><h2>' + t('setApp') + '</h2>' + (on ? '' : sync) +
       '<div class="card setr"><b class="grow">' + t('micPiano') + '</b><div class="row nomt">' + MicPick.button('x') + Midi.button('x') + Midi.offButton('x') + '</div></div><div class="card setr"><b class="grow">' + t('looks') + '</b><div class="row nomt" role="group" aria-label="' + t('looks') + '">' + [['', 'lookAuto'], ['light', 'light'], ['dark', 'dark']].map(function (x) { var on = (S.theme || '') === x[0]; return '<button class="btn' + (on ? ' primary' : '') + '" aria-pressed="' + on + '" data-look="' + x[0] + '">' + t(x[1]) + '</button>'; }).join('') + '</div></div>' +
-      group('offline', t(SHOP ? 'opH' : 'offH'), t(SHOP ? 'opS' : 'offS'), A.offline.html()) + group('backup', t('backup'), t('bkS'), '<p>' + t('backupNote') + '</p><div class="row"><button class="btn" id="sv">' + t('save') + '</button><label class="btn">' + t('load') + '<input type="file" accept="application/json,.json" id="ld" class="sr"></label><span id="lm" role="status"></span></div>') +
+      group('offline', t(SHOP ? 'opH' : 'offH'), t(SHOP ? 'opS' : 'offS'), A.offline.html()) + group('backup', t('backup'), t('bkS'), '<p>' + t('backupNote') + '</p><div class="row"><button class="btn" id="sv">' + t('save') + '</button><label class="btn">' + t('load') + '<input type="file" accept="application/json,.json" id="ld" class="sr"></label><span id="lm" role="status">' + esc(filed) + '</span></div>') +
       '<p class="small muted">' + (window.MusicNative && /^\d/.test(MusicNative.version || '') ? t('verApp', { v: esc(MusicNative.version) }) + '\u00a0· ' : '') + t('ver', { n: A.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d).*/, '$1.$2$3.$4$5') }) + '</p>' + (SHOP ? A.links() : ''));
     all('.setg', function (d) { d.ontoggle = function () { opened[d.id] = d.open; }; });
     all('[data-look]', function (b) { b.onclick = function () { S.theme = b.dataset.look; Store.settings(); A.route(true); }; });
@@ -104,11 +107,11 @@
     } else {
       $('#syf').onsubmit = function (e) { e.preventDefault(); var m = $('#sym'), b = this.querySelector('button'); m.textContent = t('loading'); b.disabled = true; Sync.connect($('#tk').value.trim(), $('#rp').value).then(function () { A.route(true); }, function (x) { b.disabled = false; m.innerHTML = '<span class="bad-ink">' + why(x) + '</span>'; }); };
     }
-    $('#sv').onclick = function () { A.download(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' }), 'music-self-study-progress.json'); $('#lm').textContent = picks ? '' : '✓ ' + t('savedFile'); };
+    $('#sv').onclick = function () { A.download(new Blob([JSON.stringify({ app: 'music-self-study', v: 1, profiles: Family.profiles })], { type: 'application/json' }), 'music-self-study-progress.json'); file1(picks ? '' : '✓ ' + t('savedFile')); };
     $('#ld').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (x) { var o = JSON.parse(x); if (o.app !== 'music-self-study' || !o.profiles) throw 0; 
       // on a new device the loaded learner takes the place of the empty one
       Store.absorb({ profiles: o.profiles }); var me = S.who, from = Store.live().filter(function (id) { return id !== me && o.profiles[id] && !o.profiles[id].del; })[0], pr = Family.profiles[me]; if (from && !o.profiles[me] && !pr.name && Store.idle(pr.data)) { Store.pick(from); Store.remove(me); }
-      Store.progress(); return A.route(true); }).then(function () { $('#lm').textContent = '✓ ' + t('loaded'); }).catch(function () { $('#lm').textContent = t('loadBad'); }); };
+      Store.progress(); return A.route(true); }).then(function () { file1('✓ ' + t('loaded')); }).catch(function () { file1(t('loadBad')); }); };
     if (A.goto) { var g = document.getElementById(A.goto); A.goto = ''; if (g) { g.open = true; setTimeout(function () { g.scrollIntoView(); }, 60); } }
   };
   function why(x) { return t(!x ? 'syErr_net' : x.classic ? 'syClassic' : x.bad ? 'syBad' : x.open ? 'syOpen' : x.perm ? 'syPerm' : x.gone ? 'syNoRepo' : x.auth ? 'syErr_auth' : x.limit ? 'syErr_wait' : 'syErr_net'); }
