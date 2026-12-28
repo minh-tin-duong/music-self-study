@@ -156,8 +156,9 @@
     Store.pick(id); Store.progress(); A.route(true);
   }
   // the goal, picked with one press; asked at the top of the page until a learner has chosen how long and on which days
-  // the usual lengths, with the one of the course and the learner's own among them. "asked": nothing is chosen yet, so nothing is marked
-  function goalPick(i, asked) { var n = asked ? 0 : goalFor(i).min, l = [15, 30, 45, 60]; [(i.goal || Day.start).min, n].forEach(function (m) { if (m && l.indexOf(m) < 0) l.push(m); }); l.sort(function (a, b) { return a - b; }); return '<div class="gpick' + (l.length > 4 ? ' many' : '') + '" style="--n:' + l.length + '" role="group" aria-label="' + t('goalAsk') + '">' + l.map(function (m) { return '<button class="btn sm' + (m === n ? ' primary' : '') + '" aria-pressed="' + (m === n) + '" data-goal="' + m + '">' + t('min', { n: m }).split(/[ \u00a0]/).map(function (x) { return '<span>' + x + '</span>'; }).join(' ') + '</button>'; }).join('') + '</div>'; }
+  // the usual lengths, with the one of the course and the learner's own among them. Marked is the learner's own, also on the page of another course.
+  // "asked": nothing is chosen yet, so nothing is marked
+  function goalPick(i, asked) { var n = asked ? 0 : Day.goal().min, l = [15, 30, 45, 60]; [(i.goal || Day.start).min, n].forEach(function (m) { if (m && l.indexOf(m) < 0) l.push(m); }); l.sort(function (a, b) { return a - b; }); return '<div class="gpick' + (l.length > 4 ? ' many' : '') + '" style="--n:' + l.length + '" role="group" aria-label="' + t('goalAsk') + '">' + l.map(function (m) { return '<button class="btn sm' + (m === n ? ' primary' : '') + '" aria-pressed="' + (m === n) + '" data-goal="' + m + '">' + t('min', { n: m }).split(/[ \u00a0]/).map(function (x) { return '<span>' + x + '</span>'; }).join(' ') + '</button>'; }).join('') + '</div>'; }
   function goalAsk(i) {
     if (P.set.min && P.set.wd) return '';
     return '<div class="goalq">' + (P.set.min ? '<p><b>' + t('wdAsk') + '</b></p>' + Week.pick(P) + '<p data-wks>' + Week.goal(P) + '</p><p class="small muted">' + t('wdTip') + '</p><button class="btn sm primary" data-wdok>' + t('wdOk') + '</button>'
