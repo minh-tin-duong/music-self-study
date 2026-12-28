@@ -1,7 +1,8 @@
 /* A practice session heard through the microphone, for devices that cannot read the piano's keys (iPhone, iPad, an acoustic piano).
    One press starts it; it never starts by itself. The sound is turned into notes on this device, a few seconds at a time, and the notes go the same way
    as the keys of a connected piano (js/real.js): minutes with real playing, pieces found, grades. The sound itself is thrown away, except for
-   the best whole run of each piece, which becomes a normal recording. Talking in the room is not kept. */
+   the best whole run of each piece, which becomes a normal recording. Talking in the room is not kept.
+   On the pages of a guitar only the time with playing is counted (Music.Ear): no notes and no sound are kept. */
 (function () {
   'use strict';
   var V = (document.currentScript.src.match(/v=([^&]+)/) || [0, '1'])[1], RATE = 16000, KEEP = 20 * 60, IDLE = 15 * 60000;
@@ -24,10 +25,18 @@
   function videoOn() { var l = document.querySelectorAll('.yt iframe'); if (l.length) askVideos(); return [].some.call(l, function (f) { var v = video[f.src]; return !v || v.el !== f || v.on; }); }
   function askVideos() { [].forEach.call(document.querySelectorAll('.yt iframe'), function (f) { if (!video[f.src] || video[f.src].el !== f) try { f.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}', 'https://www.youtube-nocookie.com'); } catch (e) { /* not loaded yet */ } }); }
 
+  // the page belongs to an instrument that no cable can hear
+  function strings() { return !!Clock.course && Clock.course.view !== 'keyboard'; }
+  var ear = null;
+
   // ------------------------------------------------------------------ sound in, a block of 4096 samples at a time
   function block(b, at, sr) {
     var ms = b.length / sr * 1000, r = 0, i, deaf = Date.now() < deafTo || noisy(); if (deaf && Date.now() >= deafTo - 200) deafTo = Date.now() + 500;
     if (lastEnd && at - lastEnd > 250) { flush(true); lim = at; q = []; } else if (!lastEnd) lim = at; lastEnd = at + ms; seen = Date.now();
+    if (strings()) {
+      if (lim < at && (hadLoud || q.length)) flush(); q = []; hadLoud = false; lim = lastEnd; ear = ear || new Music.Ear(); var heard = ear.push(deaf ? new Float32Array(b.length) : b, sr, lastEnd);
+      if (heard) { loudAt = heard; musicAt = Date.now(); Real.touch(heard, true); } return;
+    }
     if (deaf) b = new Float32Array(b.length); else { for (i = 0; i < b.length; i += 2) r += b[i] * b[i]; r = Math.sqrt(r / (b.length / 2)); }
     if (!deaf) { floor = Math.min(.008, r < floor ? Math.max(r, .0004) : floor * 1.002); if (r > Math.max(.0025, floor * 3)) { hadLoud = true; loudAt = lastEnd; } }
     q.push({ b: b, at: at, sr: sr }); var len = lastEnd - lim;
@@ -84,11 +93,11 @@
   }
   function unwire() { if (src) src.disconnect(); if (node) { node.port.onmessage = null; node.disconnect(); } if (st) st.getTracks().forEach(function (x) { x.onended = null; x.stop(); }); src = node = st = track = null; }
   function start() {
-    if (state === 'on' || state === 'ask') return; if (!navigator.mediaDevices || !window.AudioWorkletNode) return MicPick.open(new Error('unsupported'));
-    var again = state === 'cut'; stopSound(); state = 'ask'; Music.audio(); Music.setMic(true); Real.strip(); Grade.load().catch(function () {});
+    if (state === 'on' || state === 'ask') return; if (!navigator.mediaDevices || !window.AudioWorkletNode) return MicPick.open(new Error('unsupported'), null, t('clkNoMic'));
+    var again = state === 'cut'; stopSound(); state = 'ask'; Music.audio(); Music.setMic(true); Real.strip(); if (!strings()) Grade.load().catch(function () {});
     MicPick.stream().then(function (s) { st = s; return wire(); }).then(function () {
       state = 'on'; who = S.who; if (!again) { startAt = Date.now(); tape = []; } musicAt = Date.now(); q = []; hadLoud = false; keepAwake(true); Real.strip();
-    }).catch(function (e) { console.warn(e); unwire(); state = ''; Music.setMic(false); Real.strip(); MicPick.open(e); });
+    }).catch(function (e) { console.warn(e); unwire(); state = ''; Music.setMic(false); Real.strip(); MicPick.open(e, null, t('clkNoMic')); });
   }
   // the system took the microphone away (screen locked, another app, a phone call): keep what was played, wait for a press
   function lost() { if (state !== 'on') return; state = 'cut'; flush().then(function () { Real.flush(); }); unwire(); Music.setMic(false); keepAwake(isPractising() || Clock.on); Real.strip(); }
@@ -98,7 +107,7 @@
   }
   setInterval(function () {
     if (state === 'cut' && Date.now() - seen > IDLE) return stop('lsAway');
-    if (state !== 'on') return; askVideos(); if (S.who !== who) return stop(); if (Midi.ready()) return stop('lsPiano');
+    if (state !== 'on') return; askVideos(); if (S.who !== who) return stop(); if (Midi.ready() && !strings()) return stop('lsPiano');
     var ctx = Music.audio();                             // starts the sound again after a call or an alarm
     if (!document.hidden && Date.now() - seen > 4000) return lost();
     if (Date.now() - Math.max(musicAt, startAt) > IDLE) stop('lsQuiet');
@@ -112,21 +121,24 @@
 
   window.Listen = {
     can: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.AudioWorkletNode),
-    on: function () { return state === 'on'; }, hears: function () { return state === 'on' || state === 'end'; }, video: videoOn, busy: function () { return !!state; }, start: start, stop: stop, clip: clip, block: block, flush: flush, cut: cut, wait: function () { return busy || Promise.resolve(); },
+    on: function () { return state === 'on'; }, hears: function () { return state === 'on' || state === 'end'; }, video: videoOn, noisy: noisy, strings: strings, busy: function () { return !!state; }, start: start, stop: stop, clip: clip, block: block, flush: flush, cut: cut, wait: function () { return busy || Promise.resolve(); },
     // playing right now, for the practice clock
     active: function () { return state === 'on' && performance.now() - loudAt < 4000 && Date.now() - musicAt < 25000; },
     // another part of the app wants the microphone too: a second request would end the first one on iPhone and iPad
     share: function () { try { return state === 'on' && st ? st.clone() : null; } catch (e) { return null; } },
-    button: function (cls) { return '<button class="btn ' + (cls || 'sm primary') + '" data-listen="start">' + Ic('mic') + ' ' + t('lsStart') + '</button>'; },
+    button: function (cls) { return '<button class="btn ' + (cls || 'sm primary') + '" data-listen="start">' + Ic('mic') + ' ' + Listen.word() + '</button>'; },
+    // what the button says that turns it on
+    word: function () { return t(strings() ? 'micOn' : 'lsStart'); },
     small: function () {
       if (state === 'on') return '<button class="btn sm pcon" data-listen="stop" title="' + t('lsFin') + '"><i class="dotr"></i>' + Ic('stop') + '<span class="lg">' + t('lsFin') + '</span></button>';
       if (state === 'cut') return '<button class="btn sm primary" data-listen="start">' + Ic('mic') + t('lsGo') + '</button><button class="btn sm" data-listen="stop">' + Ic('stop') + '<span class="lg">' + t('lsFin') + '</span></button>'; return '<span class="small">' + Ic('mic') + '…</span>';
     },
     html: function () {
-      if (state === 'ask') return '<span>' + Ic('mic') + ' ' + t('micAsk') + '</span>'; if (state === 'end') return '<span>' + Ic('mic') + ' ' + t('lsEnd') + '</span>';
+      var got = strings() ? Day.secs() : Day.reals();
+      if (state === 'ask') return '<span>' + Ic('mic') + ' ' + t('micAsk') + '</span>'; if (state === 'end') return '<span>' + Ic('mic') + ' ' + t(strings() ? 'lsEndG' : 'lsEnd') + '</span>';
       if (state === 'cut') return '<span>' + Ic('mic') + ' ' + t('lsCut') + '</span> <button class="btn sm primary" data-listen="start">' + t('lsGo') + '</button> <button class="btn sm" data-listen="stop">' + t('lsFin') + '</button>';
-      if (state === 'on') return '<span class="on"><i class="dotr"></i>' + t('lsOn') + '</span> <span>' + (Date.now() < deafTo ? t('lsDeaf') : t('lsNote')) + (Day.reals() >= 60 ? ' · <b>' + t('lsMin', { n: Real.mins(Day.reals()) }) + '</b>' : '') + '</span> <button class="btn sm" data-listen="stop">' + Ic('stop') + ' ' + t('lsFin') + '</button>';
-      return note && Date.now() - noteT < 20000 ? '<span class="on">' + (Day.reals() >= 60 || note === 'lsPiano' ? t(note, { n: Real.mins(Day.reals()) }) : t(note, { n: '#' }).replace(/ [^.]*#[^.]*\./, '')) + '</span> ' + Listen.button('sm') : '';
+      if (state === 'on') return '<span class="on"><i class="dotr"></i>' + t('lsOn') + '</span> <span>' + (Date.now() < deafTo ? t('lsDeaf') : t(strings() ? 'lsNoteG' : 'lsNote')) + (got >= 60 ? ' · <b>' + t('lsMin', { n: Real.mins(got) }) + '</b>' : '') + '</span> <button class="btn sm" data-listen="stop">' + Ic('stop') + ' ' + t('lsFin') + '</button>';
+      return note && Date.now() - noteT < 20000 ? '<span class="on">' + (got >= 60 || note === 'lsPiano' ? t(note, { n: Real.mins(got) }) : t(note, { n: '#' }).replace(/ [^.]*#[^.]*\./, '')) + '</span> ' + Listen.button('sm') : '';
     }
   };
 })();

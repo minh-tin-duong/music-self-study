@@ -348,7 +348,8 @@
   // the same in the slim bar of a sheet page
   function small(r) {
     function b(at, ic, txt, cls) { return '<button class="btn sm ' + (cls || '') + '" ' + at + ' aria-label="' + txt + '" title="' + txt + '">' + Ic(ic) + '<span class="lg">' + txt + '</span></button>'; }
-    if (Listen.busy()) return Listen.small(); if (!(Clock.course && Clock.course.view === 'keyboard')) return '';
+    if (Listen.busy()) return Listen.small(); if (Listen.strings()) return Listen.can ? '<button class="btn sm primary" data-listen="start" aria-label="' + t('micOn') + '" title="' + t('micOn') + '">' + Ic('mic') + '<span class="lg">' + t('micT') + '</span></button>' : '';
+    if (!Clock.course) return '';
     if (r) return '<button class="btn sm pcon" data-chip aria-label="' + t('miOn') + (on() ? '. ' + t(Sync.on() ? 'rlSaving' : 'rlSave1') : '') + '" title="' + (on() ? t(Sync.on() ? 'rlSaving' : 'rlSave1') : t('rlOff')) + '">' + Ic('piano') + '<span class="lg">' + t('pcOn') + '</span>' + (on() ? '<i class="dotr"></i>' : '') + '</button>';
     return (Midi.can ? b(S.midi !== false && S.via ? 'data-quick' : 'data-chip', 'piano', t('miB')) : '') + (Listen.can ? b('data-listen="start"', 'mic', t('lsStart'), 'primary') : '');
   }
@@ -356,6 +357,7 @@
     var el = document.getElementById('ps'); if (!el) return; var here = !!document.querySelector('.lsrow'), hear = function (c) { return Listen.can && !here ? ' ' + Listen.button(c) : ''; }, c = course(), r = Midi.ready(), h = '', mini = el.classList.contains('mini');
     if (mini) h = small(r); else
     if (Listen.busy()) h = Listen.html();
+    else if (Listen.strings()) h = Listen.html() || (here || !document.querySelector('.steps') ? '' : '<span>' + Ic('mic') + ' <span class="tabL">' + t('clkHowG') + '</span><span class="tabS">' + t('lsOff') + '</span></span>' + hear());
     else if (c && Clock.course && Clock.course.view === 'keyboard' && (r || Midi.freed || !here || S.midi !== false && S.via && Midi.can)) {
       if (r) h = '<span class="on">' + Ic('piano') + ' ' + Ic('check') + ' <span class="tabL">' + t('miOn') + '</span><span class="tabS">' + t('pcOn') + '</span></span> <span>' + (on() ? '<i class="dotr"></i><span class="tabL">' + t(Sync.on() ? 'rlSaving' : 'rlSave1') + '</span><span class="tabS">' + t('rlSavS') + '</span>' + (Day.reals() >= 60 ? '<span class="tabL"> · <b>' + mins(Day.reals()) + '</b></span>' : '') : t('rlOff')) + '</span> ' + Midi.offButton('sm');
       else if (Midi.freed) h = '<span>' + Ic('piano') + ' ' + t('miFree') + (Midi.freed === 'miFree' ? '' : ' ' + t(Midi.freed)) + '</span> <button class="btn sm" data-quick>' + t('miB') + '</button>' + hear('sm');
@@ -364,7 +366,7 @@
       if (!r) h = Listen.html() || h || (Midi.can && hear() ? '<span>' + t('lsOffer') + '</span>' : '') + hear();
     }
     // the same button elsewhere on the page: while the microphone is on it finishes
-    document.querySelectorAll('.app [data-listen], main [data-listen]').forEach(function (b) { if (el.contains(b)) return; var on1 = Listen.busy(), k = on1 ? 'stop' : 'start'; if (b.dataset.listen === k) return; b.dataset.listen = k; b.innerHTML = Ic(on1 ? 'stop' : 'mic') + ' ' + t(on1 ? 'lsFin' : 'lsStart'); });
+    document.querySelectorAll('.app [data-listen], main [data-listen]').forEach(function (b) { if (el.contains(b)) return; var on1 = Listen.busy(), k = on1 ? 'stop' : 'start'; if (b.dataset.listen === k) return; b.dataset.listen = k; b.innerHTML = Ic(on1 ? 'stop' : 'mic') + ' ' + (on1 ? t('lsFin') : Listen.word()); });
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
   }
   // with the app open in two tabs, only one saves the playing: the one in view, or the one that holds the Bluetooth piano

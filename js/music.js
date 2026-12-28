@@ -508,8 +508,44 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
     for (tau = minLag; tau < maxLag; tau++) if (y[tau] < .15) { while (tau + 1 < maxLag && y[tau + 1] < y[tau]) tau++; var a = y[tau - 1], b = y[tau], c = y[tau + 1], den = a + c - 2 * b; return sr / (tau + (den ? (a - c) / (2 * den) : 0)); }
     return 0;
   }
+  // Is this an instrument? The partials of a plucked or struck string stay on their pitch and fade, or go on when it is struck again; those of a voice glide, and a click, a knock or
+  // noise has none that last. A frame says yes when a third of its energy or more lies in partials that have been steady for a quarter of a second,
+  // and playing is reported (true) once three frames within two and a half seconds say yes. A tone that never fades, like the hum of a lamp,
+  // and the echo of this app's metronome (1000 and 1500 Hz) are left out
+  function Ear() {
+    var N = 4096, H = N / 2, re = new Float32Array(N), im = new Float32Array(N), pw, win = new Float32Array(N), co = new Float32Array(H), si = new Float32Array(H), rev = new Uint16Array(N), i, b, lines = [], yes = [], ring = new Float32Array(N), full = 0, since = 0;
+    for (i = 0; i < N; i++) { win[i] = .5 - .5 * Math.cos(2 * Math.PI * i / N); for (b = 0; b < 12; b++) if (i >> b & 1) rev[i] |= 1 << 11 - b; }
+    for (i = 0; i < H; i++) { co[i] = Math.cos(2 * Math.PI * i / N); si[i] = -Math.sin(2 * Math.PI * i / N); }
+    function fft() {
+      for (var s = 2; s <= N; s *= 2) for (var h = s / 2, st = N / s, a = 0; a < N; a += s) for (var j = 0, k = 0; j < h; j++, k += st) { var p = a + j, q = p + h, x = re[q] * co[k] - im[q] * si[k], y = re[q] * si[k] + im[q] * co[k]; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; }
+    }
+    // d: the last 4096 samples, sr: samples in a second, at: the time of their end in ms. Music.Ear.last tells what it heard, for tests on a real device
+    function frame(d, sr, at) {
+      var e = 0, k; for (k = 0; k < N; k++) { re[rev[k]] = d[k] * win[k]; im[rev[k]] = 0; e += d[k] * d[k]; } e = Math.sqrt(e / N); Ear.last = { level: e, share: 0, playing: false }; if (e < .0002) { lines = []; return false; } fft();
+      var lo = Math.floor(75 * N / sr), hi = Math.ceil(2600 * N / sr), max = 0, sum = 0, tops = [], next = [], firm = 0; pw = pw || new Float32Array(H + 1);
+      for (k = lo - 1; k <= hi + 1; k++) { pw[k] = re[k] * re[k] + im[k] * im[k]; if (k >= lo && k <= hi) { sum += pw[k]; max = Math.max(max, pw[k]); } }
+      for (k = lo; k <= hi; k++) if (pw[k] > pw[k - 1] && pw[k] >= pw[k + 1] && pw[k] > max * .003) { var x = Math.log(pw[k - 1] + 1e-20), y = Math.log(pw[k]), z = Math.log(pw[k + 1] + 1e-20); tops.push({ f: (k + .5 * (x - z) / (x - 2 * y + z)) * sr / N, e: pw[k - 1] + pw[k] + pw[k + 1] }); }
+      tops.sort(function (a, b) { return b.e - a.e; }); tops.length = Math.min(tops.length, 14); lines.sort(function (a, b) { return b.e - a.e; });
+      lines.forEach(function (l) {
+        var t = null, off = Math.max(4, l.f * .012); tops.forEach(function (q) { if (!q.used && Math.abs(q.f - l.f) < off) { off = Math.abs(q.f - l.f); t = q; } });
+        if (!t) { if (!l.gone) { l.gone = true; next.push(l); } return; } t.used = true; l.gone = false; l.f = t.f; l.e = t.e; l.h.push([at, t.f, t.e]); while (l.h[0][0] < at - 600) l.h.shift(); if (at - l.at > 1000 && !l.e1) l.e1 = t.e; next.push(l);
+      });
+      tops.forEach(function (q) { if (!q.used) next.push({ f: q.f, e: q.e, at: at, h: [[at, q.f, q.e]] }); }); lines = next;
+      lines.forEach(function (l) {
+        if (l.gone || at - l.at < 215) return; if (at - l.at > 5000 && l.e1 && l.e > .6 * l.e1 || Math.abs(l.f - 1000) < 5 || Math.abs(l.f - 1500) < 6) { sum -= l.e; return; }
+        var h = l.h.filter(function (q) { return q[0] >= at - 265; }), a = Infinity, z = 0, was = l.h.filter(function (q) { return q[0] >= at - 135; })[0]; h.forEach(function (q) { a = Math.min(a, q[1]); z = Math.max(z, q[1]); });
+        if (z - a <= Math.max(2.5, l.f * .008) && (l.e <= was[2] * 1.15 || at - l.at > 600 && l.h.every(function (q) { return Math.abs(q[1] - l.f) <= Math.max(2.5, l.f * .006); }))) firm += l.e;
+      });
+      Ear.last.share = sum > 0 ? firm / sum : 0; if (Ear.last.share < .33) return false; yes.push(at); while (yes[0] < at - 2500) yes.shift(); return Ear.last.playing = yes.length > 2;
+    }
+    this.frame = frame;
+    // sound in blocks of any length; "at" is the time of the last sample. Tells the time of the last playing in it, or 0
+    this.push = function (b, sr, at) {
+      var got = 0, k = 0; while (k < b.length) { var n = Math.min(b.length - k, H - since); ring.copyWithin(0, n); ring.set(b.subarray(k, k + n), N - n); k += n; since += n; full = Math.min(N, full + n); if (since === H) { since = 0; var end = at - (b.length - k) / sr * 1000; if (full === N && frame(ring, sr, end)) got = end; } } return got;
+    };
+  }
   function Mic(onFrame) {
-    var stream, node, an, raf, d, self = this; this.on = false;
+    var stream, node, an, raf, d, ear = new Ear(), self = this; this.on = false;
     // given: a stream that is being recorded already; it is only listened to
     var lent = false; this.start = function (given) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('unsupported'));
@@ -522,6 +558,8 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
           an.getFloatTimeDomainData(d); var tail = d.subarray(d.length - 2048), e = 0, r = 0, i;
           for (i = d.length - 1024; i < d.length; i++) r += d[i] * d[i]; r = Math.sqrt(r / 1024);
           e = r > .004 ? yin(d.subarray(d.length - 2048), ctx.sampleRate) : 0;
+          // whatever the microphone is open for, a tuner, a recording or waiting for the right note: playing that is heard is practice time
+          var now = performance.now(); if (ear.frame(d, ctx.sampleRate, now) && !Listen.hears() && !Listen.noisy()) Real.touch(now, true);
           onFrame(e, r); raf = setTimeout(f, 33);
         }; f();
       });
@@ -529,5 +567,5 @@ clicks.forEach(function (k) { if (k.at >= inPass - 1e-6 && k.at < inPass + w - 1
     this.stop = function () { self.want = false; self.on = false; if (node) node.disconnect(); node = null; if (!lent) micOn = false; clearTimeout(raf); if (stream && !lent) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; };
   }
 
-  window.Music = { no: no, out: function () { audio(); return out; }, between: between, warm: warm, pluck: pluck, soundAt: soundAt, passOf: passOf, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, piano: piano, lamps: lamps, late: function () { return ctx ? Math.round((ctx.outputLatency || 0) * 1000) : 0; }, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, awake: awake, Player: Player, Metronome: Metronome, Mic: Mic };
+  window.Music = { no: no, out: function () { audio(); return out; }, between: between, warm: warm, pluck: pluck, soundAt: soundAt, passOf: passOf, sounding: function () { return live.some(function (s) { return !!s.buffer; }); }, barOf: barOf, setMic: function (v) { micOn = v; if (ctx) audio(); }, OPEN: OPEN, SOLFA: SOLFA, midiOf: midiOf, nameOf: nameOf, spell: spell, normalize: normalize, score: score, staffNote: staffNote, fretboard: fretboard, keyboard: keyboard, piano: piano, lamps: lamps, late: function () { return ctx ? Math.round((ctx.outputLatency || 0) * 1000) : 0; }, playNote: playNote, voice: voice, source: source, pedal: pedal, path: path, order: order, ready: function (set, m) { audio(); return sample(set, m); }, chime: chime, audio: audio, awake: awake, Player: Player, Metronome: Metronome, Ear: Ear, Mic: Mic };
 })();

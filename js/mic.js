@@ -26,7 +26,7 @@
     },
     button: function (cls) { return '<button class="btn ' + (cls || 'sm ghost') + '" data-mic>' + Ic('mic') + ' ' + t('micSet') + '</button>'; },
     // the panel: permission, choice, live level, try again, and what to do when it is blocked
-    open: function (err, after) {
+    open: function (err, after, more) {
       var modal = document.getElementById('modal'), st = null, raf = 0, dead = false, node;
       stopSound(); dialog('<h2>' + t('micT') + '</h2><div class="micbox"></div><div class="row center"><button class="btn" data-again>' + Ic('redo') + ' ' + t('micAgain') + '</button><button class="btn primary" data-x>' + t('micDone') + '</button></div><p class="small muted">' + t('micNote') + '</p>');
       var dlg = modal.firstChild, box = modal.querySelector('.micbox');
@@ -34,7 +34,7 @@
       var watch = new MutationObserver(function () { if (!dlg.isConnected) close(); }); watch.observe(modal, { childList: true });
       modal.querySelector('[data-x]').onclick = function () { modal.innerHTML = ''; close(); if (after) after(); };
       modal.querySelector('[data-again]').onclick = function () { start(); };
-      function fail(e) { box.innerHTML = help(why(e)); }
+      function fail(e) { box.innerHTML = (more ? '<p>' + more + '</p>' : '') + help(why(e)); }
       function start() {
         cancelAnimationFrame(raf); if (node) node.disconnect(); stopS(st); st = null; box.innerHTML = '<p>' + t('micAsk') + '</p>'; Music.setMic(true);
         Rec.stream().then(function (s) { if (dead) return stopS(s); st = s; return navigator.mediaDevices.enumerateDevices().then(show); }).catch(fail);

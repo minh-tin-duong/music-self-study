@@ -51,7 +51,7 @@
       kept = me; me.insertAdjacentHTML('beforeend', '<span class="row"><a class="btn sm primary" href="' + href + '">' + t('open') + '</a><button class="btn sm">' + t('close') + '</button></span>');
       me.querySelector('a').onclick = function () { kept = null; off(); if (stay.call) stay(true); go(); }; me.querySelector('button').onclick = function () { kept = null; off(); if (stay.call) stay(false); }; return;
     }
-    me.onclick = function () { off(); go(); }; noteT = setTimeout(off, href ? 9000 : Math.max(1600, Math.min(3500, 55 * me.textContent.length))); // a short word goes again soon
+    me.onclick = function () { off(); go(); }; noteT = setTimeout(off, href || /<button/.test(html) ? 9000 : Math.max(1600, Math.min(3500, 55 * me.textContent.length))); // a short word goes again soon
   };
 
   // the title above a sheet: when it is too long for its place, first three lines, then four, then smaller letters in as many lines as it needs, so that its end (which bars) is never cut off
@@ -561,7 +561,7 @@
         // a new pluck is a clear rise in loudness over the recent quietest level
         if (rms > .012 && rms > wait.floor * 1.7) wait.armed = true;
         wait.floor = Math.min(rms, wait.floor * 1.06 + 1e-5);
-        if (!hz) { wait.hits = 0; return; } if (rms > .012) Clock.heard = Date.now();
+        if (!hz) { wait.hits = 0; return; }
         var m = Math.round(69 + 12 * Math.log2(hz / 440)), h = $('.heard'); if (h) h.textContent = t('heard', { n: noteLabel(Music.nameOf(m).replace('#', '♯')) });
         var want = wait.list[wait.k].need, prev = wait.k ? wait.list[wait.k - 1].need : [];
         var same = function (n) { return n.midi % 12 === m % 12 && Math.abs(n.midi - m) <= 12; };
@@ -666,7 +666,7 @@
       function near(m, set) { return set[m] ? m : set[m + 12] ? m + 12 : set[m - 12] ? m - 12 : 0; }
       var ear = new Music.Mic(function (hz, rms) {
         var me = now1(), at = performance.now(); if (!me) return;
-        if (k++ > 5 && rms > 5e-5) base = Math.min(base, rms); if (rms > .004 && rms > base * 3) { loud = at; if (me.from != null) Clock.heard = Date.now(); } // some devices begin with a moment of digital silence: that is not the noise of the room
+        if (k++ > 5 && rms > 5e-5) base = Math.min(base, rms); if (rms > .004 && rms > base * 3) loud = at; // some devices begin with a moment of digital silence: that is not the noise of the room
         // quiet for five seconds after the time of the music, repeats included, or for nine seconds anywhere
         var been = me.from == null ? 0 : at - me.t0 - me.from * 1000, still = been > span[0] ? 5 : 9;
         if (me.from != null && loud > me.t0 + me.from * 1000 && at - Math.max(loud, note) > still * 1000) return atEnd ? me.stop() : cut('recIdle', still, been > span[1]);

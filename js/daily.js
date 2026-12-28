@@ -9,36 +9,32 @@
   function nice(d, o) { return new Date(d + 'T12:00').toLocaleDateString(loc(), o || { weekday: 'long', day: 'numeric', month: 'long' }); }
 
   // ------------------------------------------------------------------ practice clock: only the learner's own playing counts.
-  // Keys of a connected piano and notes heard by the microphone are counted where they arrive (js/real.js); here are the seconds in which a recording
-  // or "Wait for me" hears playing, and, where nothing can hear the learner, the clock itself. The app's own playing and videos never count
+  // Keys of a connected piano, keys tapped on the screen and playing heard by the microphone all come from one place (js/real.js, time). Nothing else adds
+  // to it: not the app's own playing, not a video, not a lesson block that is running, and not a tap on the clock. "on" is only the timer of a lesson block
   var last = Date.now(), Clock = window.Clock = {
-    on: false, hand: false, heard: 0, last: function () { return last; },
+    on: false, last: function () { return last; },
     // seconds of playing
     count: function (n) { var was = Day.state(Store.day()); Day.tick(n); settle(); paint(); if (was !== 'full' && Day.state(Store.day()) === 'full') dispatchEvent(new Event('dayfull')); },
-    // a microphone that is open for something else hears this loudness: is it more than the room?
-    ear: function (o, rms) { if ((o.k = (o.k || 0) + 1) > 5 && rms > 5e-5) o.low = Math.min(o.low || 1, rms); if (rms > .004 && rms > (o.low || 1) * 3) Clock.heard = Date.now(); },
-    set: function (v, hand) { Clock.on = v; Clock.hand = !!(v && hand); last = Date.now(); keepAwake(v || isPractising()); paint(); },
+    set: function (v) { Clock.on = v; last = Date.now(); keepAwake(v || isPractising()); paint(); },
     pill: function () { return '<button class="clock" id="clock" title="' + t('clock') + '"></button>'; }
   };
   function paint() {
-    var b = document.getElementById('clock'); if (!b) return; var s = Day.secs(), g = Day.goal().min, run = runs() || Real.active();
-    b.className = 'clock' + (run ? ' run' : '') + (s >= g * 60 ? ' full' : ''); b.setAttribute('aria-label', mm(s) + ':' + ('0' + s % 60).slice(-2) + ' / ' + t('min', { n: g }) + '. ' + t(Clock.on ? 'clockStop' : 'clockStart'));
+    var b = document.getElementById('clock'); if (!b) return; var s = Day.secs(), g = Day.goal().min, run = Real.active();
+    b.className = 'clock' + (run ? ' run' : '') + (s >= g * 60 ? ' full' : ''); b.setAttribute('aria-label', mm(s) + ':' + ('0' + s % 60).slice(-2) + ' / ' + t('min', { n: g }) + '. ' + t('clkKeys'));
     b.innerHTML = '<i>' + Ic('clock') + '</i> <b>' + mm(s) + ':' + ('0' + s % 60).slice(-2) + '</b><span> / ' + t('min', { n: g }) + '</span>';
   }
   Clock.paint = paint;
   function keys() { return !Clock.course || Clock.course.view === 'keyboard'; }
   function measured() { return Listen.hears() || Real.keys() || Midi.ready() && keys(); }
-  function runs() {
-    if (document.hidden || measured() || App.video || Listen.video() || Out.busy() || Real.sounding() || isPractising('app') || [].some.call(document.querySelectorAll('audio,video'), function (a) { return !a.paused && !a.muted; })) return false;
-    return Date.now() - Clock.heard < 2500 || Clock.on && (Clock.hand || !keys());
-  }
-  // a block of a piano lesson began and nothing can hear the learner: say once a day how the time is counted
-  Clock.hint = function () { if (!keys() || measured() || Listen.busy() || S.clockTold === Store.day()) return; S.clockTold = Store.day(); Store.settings(); Note(t('clkHow')); };
-  document.addEventListener('click', function (e) { if (!(e.target.closest && e.target.closest('#clock'))) return; Clock.set(!Clock.on, true); if (Clock.on && measured()) Note(t('clkKeys')); });
+  // what counts, with a button for the microphone where that is what is missing
+  function tell() { Note(measured() ? t('clkKeys') : t(keys() ? 'clkHow' : 'clkHowG') + (Listen.can && !Listen.busy() ? ' <span class="row"><button class="btn sm" data-listen="start">' + Ic('mic') + ' ' + t('micOn') + '</button></span>' : '')); }
+  // a block of a lesson began and nothing can hear the learner: say so once a day
+  Clock.hint = function () { if (measured() || Listen.busy() || S.clockTold === Store.day()) return; S.clockTold = Store.day(); Store.settings(); tell(); };
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#clock')) tell(); });
   ['pointerdown', 'keydown', 'scroll', 'midikey'].forEach(function (n) { addEventListener(n, function () { last = Date.now(); }, { passive: true, capture: true }); });
   var rest = 0; setInterval(function () {
     if (Clock.off) return; if (isPractising() || Real.active()) last = Date.now(); else if (Clock.on && Date.now() - last > 20 * 60000) Clock.set(false);
-    if (runs()) Clock.count(1); else paint();
+    paint();
     if (!isPractising() && !Real.active() && ++rest > 4) { rest = 0; Cheer.week(); }
   }, 1000);
 
@@ -194,7 +190,7 @@
         // the plan stands first: what to do now matters more than the numbers, which come after it (beside it on a wide screen)
         var planBox = (st === 'full' || rest ? '<h2>' + t(rest ? 'offPlan' : 'todayPlan') + '</h2>' : '') + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + Lang.mark(': ') + esc(Whole(L(nx.d.title))) + '</a></p>' : '');
         $('#dp').innerHTML = '<div class="hero"><h4>' + esc(Lang.big(nice(day))) + '</h4><h1>' + (st === 'full' ? t('dayDone') : fresh1 ? t('hello') : rest ? t('offDay') : t('todayPlan')) + '</h1>' + (fresh1 && items[0] && items[0].w ? '<p class="muted">' + t('helloP', { n: items[0].min }) + '</p>' : rest ? '<p class="muted">' + t('offText') + '</p>' : '') + '</div><div class="dcols' + (items.length < 3 ? ' few' : '') + '"><div>' + planBox + '</div><div><div class="card today' + (st === 'full' ? ' full' : '') + '"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + mm(secs) + '" aria-label="' + t('today') + '"><i style="width:' + Math.min(100, secs / goal / .6) + '%"></i></div><ul class="need"><li class="' + (secs >= goal * 57 ? 'ok' : '') + '">' + t('minOf', { a: mm(secs), b: goal }) + '</li><li class="' + (recOk ? 'ok' : '') + '">' + (rec ? t('recMade') : l.norec ? t('noRecNeeded') : t('recTodo')) + '</li></ul>' +
-          mixed(i) + '<div class="wk7">' + Week.html(P) + '</div>' + goalAsk(i) + (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">' + Ic('rec') + ' ' + t('goRecord') + '</a> ' : '') + (i.view === 'keyboard' && Listen.can && !Midi.ready() && !Listen.busy() ? '<div class="row lsrow">' + Listen.button('primary') + '<span class="small muted">' + t('lsWhy') + '</span></div>' : '') + (i.view === 'keyboard' && Midi.ready() ? '' : '<div class="row">' + MicPick.button('x') + (i.view === 'keyboard' ? Midi.button('x') : '') + '</div>') + '</div>' +
+          mixed(i) + '<div class="wk7">' + Week.html(P) + '</div>' + goalAsk(i) + (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">' + Ic('rec') + ' ' + t('goRecord') + '</a> ' : '') + (Listen.can && !(i.view === 'keyboard' && Midi.ready()) && !Listen.busy() ? '<div class="row lsrow">' + Listen.button('primary') + '<span class="small muted">' + t(i.view === 'keyboard' ? 'lsWhy' : 'lsWhyG') + '</span></div>' : '') + (i.view === 'keyboard' && Midi.ready() ? '' : '<div class="row">' + MicPick.button('x') + (i.view === 'keyboard' ? Midi.button('x') : '') + '</div>') + '</div>' +
           posture(i) + (A.known() ? '' : '<div class="card jnl"><p class="small muted nomt">' + t('jnCard') + '</p><div class="row nomt"><button class="btn sm" data-join>' + t('jnJoin') + '</button> <button class="btn sm ghost" data-solo>' + t('jnSolo') + '</button></div></div>') + '</div></div>';
         var pb = $('#post'); if (pb) pb.ontoggle = function () { postOpen = pb.open; };
         var rd = Review.score(P, day) != null || Day.reals() ? day : Review.last(S.who), rh = rd ? Review.html(S.who, P, rd, function (k, m) { return (m && m.name) || names(k); }) : ''; if ($('#rv').dataset.h !== rh) { $('#rv').innerHTML = rh ? '<div class="card">' + rh + '</div>' : ''; $('#rv').dataset.h = rh; }
