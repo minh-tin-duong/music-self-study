@@ -104,10 +104,11 @@
     S.who = id; F.profiles[id].data = fill(F.profiles[id].data); window.P = F.profiles[id].data;
   }
   pick(S.who);
+  function tidy() { return Object.keys(F.profiles).filter(function (id) { var x = F.profiles[id]; return !x.del && x.data && x.data.set && x.data.set.min && Day.tidy(x.data); }).length; }
   // take over a joined copy without replacing the objects that pages hold on to
   function adopt(m) {
     Object.keys(m.profiles).forEach(function (id) { var x = m.profiles[id], y = F.profiles[id]; if (!y) { F.profiles[id] = x; return; } y.name = x.name; y.t = x.t; if (x.c) y.c = x.c; if (x.del) y.del = x.del; else delete y.del; y.data = y.data || {}; Object.keys(x.data).forEach(function (k) { y.data[k] = x.data[k]; }); });
-    window.Family = F; pick(S.who);
+    tidy(); window.Family = F; pick(S.who);
   }
   // another tab may have saved in the meantime: join with it instead of writing over it
   var saveT, mineRaw = localStorage.getItem('study.family');
@@ -201,10 +202,16 @@
     // a learner's own numbers, else those of the learner's course, else (nothing chosen yet) those of the course on screen
     // The main goal is the week: a number of minutes, on days that the learner chooses. With an hour a day four days are enough, else five.
     // One rule for every instrument and every level, from beginner to professional: a new course gets it without a line of its own.
-    goal: function (p) {
-      p = p || P; var c = p.set.course, f = (window.INSTRUMENTS || []).filter(function (x) { return x.id === c; })[0], min = p.set.min || ((f || {}).goal || Day.def || Day.start).min, wd = p.set.wd && p.set.wd.length ? p.set.wd : Day.usual(Day.suggest(min));
+    // raw: as it is saved, also when that is a number from before the choices were the same everywhere
+    goal: function (p, raw) {
+      p = p || P; var c = p.set.course, f = (window.INSTRUMENTS || []).filter(function (x) { return x.id === c; })[0], min = p.set.min || ((f || {}).goal || Day.def || Day.start).min, wd; if (!raw) min = Day.near(min); wd = p.set.wd && p.set.wd.length ? p.set.wd : Day.usual(Day.suggest(min));
       return { min: min, days: wd.length, wd: wd, total: min * wd.length };
     },
+    // the minutes to choose from, the same for every instrument, level and learner
+    mins: [15, 30, 45, 60],
+    near: function (n) { return Day.mins.reduce(function (a, b) { return Math.abs(b - n) < Math.abs(a - n) ? b : a; }); },
+    // a learner who still has another number goes on with the nearest choice; past days and weeks keep the goal they had. The time stamp hardly moves, so that a newer choice from another device stays
+    tidy: function (p) { var m = p.set.min; if (!m || Day.mins.indexOf(m) >= 0) return false; ['log', 'plan'].forEach(function (k) { p[k] = p[k] || {}; }); Day.keepGoal(p); p.set = Object.assign({}, p.set, { min: Day.near(m), t: (p.set.t || 0) + 1 }); return true; },
     // for a course that names no minutes of its own
     start: { min: 30 },
     suggest: function (min) { return min >= 60 ? 4 : 5; },
@@ -241,8 +248,8 @@
     has: function (item, d) { d = d || Store.day(); if (!((P.log[d] || {}).i || {})[item]) return false; var l = Object.keys(P.takes).map(function (k) { return P.takes[k]; }).filter(function (m) { return m.key === item && Store.day(new Date(m.at)) === d; }); return !l.length || l.some(function (m) { return !m.gone; }); },
     goalOn: function (d, p) { var l = (p || P).log[d] || {}; return l.g && d !== Store.day() ? l.g[1] : Day.goal(p).min; },
     // before the goal changes: the days so far keep the one they had
-    keepGoal: function (p) { p = p || P; var n = Day.goal(p).min, d = Store.day(), mon = Store.addDays(-Day.dow(d)), past = p.set.past || [];
-      if (!past.length || past[past.length - 1][0] !== mon) p.set = Object.assign({}, p.set, { past: past.concat([[mon, Day.goal(p).total]]).slice(-30) });
+    keepGoal: function (p) { p = p || P; var n = Day.goal(p, true).min, d = Store.day(), mon = Store.addDays(-Day.dow(d)), past = p.set.past || [];
+      if (!past.length || past[past.length - 1][0] !== mon) p.set = Object.assign({}, p.set, { past: past.concat([[mon, Day.goal(p, true).total]]).slice(-30) });
       Object.keys(p.log).forEach(function (k) { if (k < d && !p.log[k].g) p.log[k].g = [Date.now(), n]; });
       // nothing was practiced yet today: the plan is made anew for the new goal
       if (Day.secs(d, p) < 60 && !Day.recs(d, p)) Object.keys(p.plan[d] || {}).forEach(function (k) { p.plan[d][k] = { items: [], t: Date.now() }; }); },
@@ -254,6 +261,7 @@
     // full: the time goal and a recording; "norec": the lesson had nothing to record; without a recording a day stays "part", whatever the reason
     state: function (d, p) { var s = Day.secs(d, p), l = (p || P).log[d] || {}; if (s >= Day.goalOn(d, p) * 57 && (Day.recs(d, p) || (l.i || {}).norec)) return 'full'; return s >= 60 || Day.recs(d, p) ? 'part' : 'none'; }
   };
+  if (tidy()) { pick(S.who); Store.progress(true); }
 
   // pages glide only for those who want movement
   window.When = function (x) { var d = new Date(x); return S.lang === 'vi' ? d.toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' }) + ', ' + d.toLocaleDateString('vi') : d.toLocaleString(Lang.loc, { dateStyle: 'medium', timeStyle: 'short' }); };

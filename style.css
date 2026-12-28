@@ -422,7 +422,6 @@ body:has(.px.big) .cheer > b { top:calc(5px + env(safe-area-inset-top)); padding
 .dlg.roomy > .row:last-child { position:sticky; bottom:-17px; margin:10px -24px -24px; padding:12px 24px 24px; background:var(--card); border-top:1px solid var(--line); border-radius:0 0 12px 12px; } .dlg.roomy > .row:last-child[hidden] { display:none; }
 @media (max-height:500px) { .dlg.roomy > .row:last-child { bottom:-9px; margin:8px -20px -14px; padding:8px 20px 14px; } }
 /* five choices beside each other on a phone: the number with its unit under it */
-@media (max-width:480px) { .gpick.many .btn { flex-direction:column; gap:0; line-height:1.25; padding-block:6px; } }
 /* phones: the buttons of a short exercise stand under their sentence */
 @media (max-width:560px) { .drill .db { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; } .drill .db .btn { margin-left:0; } }
 /* a phone held upright: the title of a sheet and the row of buttons under it have little room, so their letters grow by a tenth at most */

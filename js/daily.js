@@ -76,6 +76,11 @@
       due.concat(weak).forEach(function (id) { add(id, 5, 'pReview'); });
       seen.slice().reverse().filter(function (p) { return P.log && !g(p.id); }).slice(0, 2).forEach(function (p) { add(p.id, 5, 'pReview'); });
       libs.forEach(function (p) { add(p.id, 10, 'pNew'); });
+    } else if (goal < 30 && sum < goal) {
+      // a short lesson and a little time left: something learned before once more, due or weak pieces first, or else today's own
+      var due1 = Object.keys(P.review).filter(function (x) { return P.review[x].due <= day && x.indexOf(i.id + '/') === 0; }).map(function (x) { return x.slice(i.id.length + 1); }).filter(function (id) { return all0[id]; }), old1 = [];
+      A.sessions(ix).forEach(function (x) { if (P.done[A.key(i, x.w, x.s)] && !list.some(function (y) { return y.w === x.w && y.s === x.s; })) old1 = x.d.exercises.concat(old1); });
+      due1.concat(old1).forEach(function (id) { add(id, 5, 'pReview'); }); used = {}; list.forEach(function (x) { x.d.exercises.forEach(function (id) { add(id, 5, 'pAgain'); }); });
     }
     if (items.length) { P.plan[day] = P.plan[day] || {}; P.plan[day][i.id] = { items: items, t: Date.now() }; var past = Object.keys(P.plan).sort(); while (past.length > 60) delete P.plan[past.shift()]; Store.progress(); }
     return items;
@@ -116,7 +121,7 @@
   function month(p, y, m, pick) {
     var first = new Date(y, m, 1), pad = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate(), names = Lang.days(true), today = Store.day(), h = names.map(function (x) { return '<span class="cn">' + x + '</span>'; }).join('');
     for (var k = 0; k < pad; k++) h += '<span></span>';
-    for (k = 1; k <= n; k++) { var d = Store.day(new Date(y, m, k)), st = d > today ? 'none' : Day.state(d, p); h += '<button class="cd ' + st + (d === today ? ' today' : '') + (d === pick ? ' dsel' : '') + '" data-day="' + d + '"' + (d > today ? ' disabled' : '') + ' aria-label="' + esc(nice(d)) + Lang.mark(': ') + t(offOn(d, p, st) ? 'offDay' : 'st_' + st) + '">' + k + (st === 'full' ? '<i>' + Ic('check') + '</i>' : '') + '</button>'; }
+    for (k = 1; k <= n; k++) { var d = Store.day(new Date(y, m, k)), st = d > today ? 'none' : Day.state(d, p); h += '<button class="cd ' + st + (d === today ? ' today' : '') + (d === pick ? ' dsel' : '') + '" aria-pressed="' + (d === pick) + '" data-day="' + d + '"' + (d > today ? ' disabled' : '') + ' aria-label="' + esc(nice(d)) + Lang.mark(': ') + t(offOn(d, p, st) ? 'offDay' : 'st_' + st) + '">' + k + (st === 'full' ? '<i>' + Ic('check') + '</i>' : '') + '</button>'; }
     return h;
   }
   function dayText(p, d, names) {
@@ -132,7 +137,7 @@
         var full = 0; for (var k = 1; k <= 31; k++) { var d = new Date(y, m, k); if (d.getMonth() === m && Day.state(Store.day(d), p) === 'full') full++; }
         box.innerHTML = '<div class="row between calh"><button class="btn icon" data-mv="-1" aria-label="' + t('prev') + '">‹</button><b>' + Lang.big(new Date(y, m, 1).toLocaleDateString(loc(), { month: 'long', year: 'numeric' })) + '</b><button class="btn icon" data-mv="1" aria-label="' + t('nextM') + '">›</button></div><div class="cal">' + month(p, y, m, pickd) + '</div><p class="legend small"><span class="c-full">' + t('st_full') + '</span><span class="c-part">' + t('st_part') + '</span><span class="c-now">' + t('today') + '</span></p><p class="small muted">' + t('fullDays', { n: full }) + '</p><p class="small dayinfo" role="status">' + dayText(p, pickd, names) + '</p>';
         box.querySelectorAll('[data-mv]').forEach(function (b) { b.onclick = function () { m += +b.dataset.mv; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } chosen(); draw(); }; });
-        box.querySelectorAll('[data-day]').forEach(function (b) { b.onclick = function () { pickd = b.dataset.day; chosen(); box.querySelectorAll('.dsel').forEach(function (z) { z.classList.remove('dsel'); }); b.classList.add('dsel'); box.querySelector('.dayinfo').innerHTML = dayText(p, pickd, names); if (onpick) onpick(pickd); }; });
+        box.querySelectorAll('[data-day]').forEach(function (b) { b.onclick = function () { pickd = b.dataset.day; chosen(); box.querySelectorAll('.dsel').forEach(function (z) { z.classList.remove('dsel'); z.setAttribute('aria-pressed', false); }); b.classList.add('dsel'); b.setAttribute('aria-pressed', true); box.querySelector('.dayinfo').innerHTML = dayText(p, pickd, names); if (onpick) onpick(pickd); }; });
       } draw(); return draw;
     }
   };
@@ -156,13 +161,12 @@
     Store.pick(id); Store.progress(); A.route(true);
   }
   // the goal, picked with one press; asked at the top of the page until a learner has chosen how long and on which days
-  // the usual lengths, with the one of the course and the learner's own among them. Marked is the learner's own, also on the page of another course.
-  // "asked": nothing is chosen yet, so nothing is marked
-  function goalPick(i, asked) { var n = asked ? 0 : Day.goal().min, l = [15, 30, 45, 60]; [(i.goal || Day.start).min, n].forEach(function (m) { if (m && l.indexOf(m) < 0) l.push(m); }); l.sort(function (a, b) { return a - b; }); return '<div class="gpick' + (l.length > 4 ? ' many' : '') + '" style="--n:' + l.length + '" role="group" aria-label="' + t('goalAsk') + '">' + l.map(function (m) { return '<button class="btn sm' + (m === n ? ' primary' : '') + '" aria-pressed="' + (m === n) + '" data-goal="' + m + '">' + t('min', { n: m }).split(/[ \u00a0]/).map(function (x) { return '<span>' + x + '</span>'; }).join(' ') + '</button>'; }).join('') + '</div>'; }
-  function goalAsk(i) {
+  // the same choices for every course. Marked is the learner's own number, also on the page of another course; "asked": nothing is chosen yet, so nothing is marked
+  function goalPick(asked) { var n = asked ? 0 : Day.goal().min, l = Day.mins; return '<div class="gpick" style="--n:' + l.length + '" role="group" aria-label="' + t('goalAsk') + '">' + l.map(function (m) { return '<button class="btn sm' + (m === n ? ' primary' : '') + '" aria-pressed="' + (m === n) + '" data-goal="' + m + '">' + t('min', { n: m }).split(/[ \u00a0]/).map(function (x) { return '<span>' + x + '</span>'; }).join(' ') + '</button>'; }).join('') + '</div>'; }
+  function goalAsk() {
     if (P.set.min && P.set.wd) return '';
     return '<div class="goalq">' + (P.set.min ? '<p><b>' + t('wdAsk') + '</b></p>' + Week.pick(P) + '<p data-wks>' + Week.goal(P) + '</p><p class="small muted">' + t('wdTip') + '</p><button class="btn sm primary" data-wdok>' + t('wdOk') + '</button>'
-      : '<p><b>' + t('goalAsk') + '</b></p>' + goalPick(i, true) + '<p class="small muted">' + t('goalLess') + '</p>') + '</div>';
+      : '<p><b>' + t('goalAsk') + '</b></p>' + goalPick(true) + '<p class="small muted">' + t('goalLess') + '</p>') + '</div>';
   }
   function kept() { Store.progress(); Promise.resolve(A.route(true)).then(function () { Note('✓ ' + t('saved') + Lang.mark(': ') + Week.goal(P)); }); }
   app.addEventListener('click', function (e) {
@@ -176,7 +180,7 @@
   function page(i) {
     return A.load([A.indexOf(i), A.sheets(i), A.names()]).then(function (r) {
       var ix = r[0], lib = r[1], names = r[2], byId = {}; ix.pieces.concat(lib).forEach(function (p) { byId[p.id] = p; });
-      A.frame(i, 'daily', '<div id="dp"></div><div id="fav"></div><div id="rv"></div><div id="gm"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card" id="goal"><h3>' + t('goalT') + '</h3><p>' + Week.goal(P) + '</p>' + goalPick(i) + '<h4>' + t('goalDays') + '</h4>' + Week.pick(P) + '<p class="small muted">' + t('wdTip') + '</p></div></div></div>'); $('#gm').innerHTML = Game.html(i, ix, lib);
+      A.frame(i, 'daily', '<div id="dp"></div><div id="fav"></div><div id="rv"></div><div id="gm"></div><div class="grid2"><div class="card"><div id="cal"></div></div><div><div class="card"><h3>' + t('remind') + '</h3><p class="small muted">' + t('remindNote') + '</p><div class="row"><label class="barsel">' + t('remindAt') + ' <input type="time" id="rt" value="' + esc(S.remind || '21:00') + '"></label><button class="btn" id="ics">' + t('remindBtn') + '</button></div></div><div class="card" id="goal"><h3>' + t('goalT') + '</h3><p>' + Week.goal(P) + '</p>' + goalPick() + '<h4>' + t('goalDays') + '</h4>' + Week.pick(P) + '<p class="small muted">' + t('wdTip') + '</p></div></div></div>'); $('#gm').innerHTML = Game.html(i, ix, lib);
       function favs() { var b = $('#fav'); if (b) A.own.mine(i).then(function (l) { b.innerHTML = l.length ? '<div class="card"><h3>' + t('ownT') + '</h3><p class="small muted">' + t('ownFav') + '</p><div data-fav></div></div>' : ''; if (l.length) A.own.picks(b.querySelector('[data-fav]'), i); }); }
       favs(); addEventListener('sheetsnew', favs); A.cleanup.push(function () { removeEventListener('sheetsnew', favs); });
       var redraw = Calendar.mount($('#cal'), P, names);
@@ -194,7 +198,7 @@
         // the plan stands first: what to do now matters more than the numbers, which come after it (beside it on a wide screen)
         var planBox = (st === 'full' || rest ? '<h2>' + t(rest ? 'offPlan' : 'todayPlan') + '</h2>' : '') + (rows ? '<ol class="plan">' + rows + '</ol>' : '<div class="card"><p>' + t('alldone') + '</p></div>') + (nx ? '<p><a class="btn" href="' + A.href(i.id, 'week', nx.w, nx.s) + '">' + t('moreToday') + Lang.mark(': ') + esc(Whole(L(nx.d.title))) + '</a></p>' : '');
         $('#dp').innerHTML = '<div class="hero"><h4>' + esc(Lang.big(nice(day))) + '</h4><h1>' + (st === 'full' ? t('dayDone') : fresh1 ? t('hello') : rest ? t('offDay') : t('todayPlan')) + '</h1>' + (fresh1 && items[0] && items[0].w ? '<p class="muted">' + t('helloP', { n: items[0].min }) + '</p>' : rest ? '<p class="muted">' + t('offText') + '</p>' : '') + '</div><div class="dcols' + (items.length < 3 ? ' few' : '') + '"><div>' + planBox + '</div><div><div class="card today' + (st === 'full' ? ' full' : '') + '"><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal + '" aria-valuenow="' + mm(secs) + '" aria-label="' + t('today') + '"><i style="width:' + Math.min(100, secs / goal / .6) + '%"></i></div><ul class="need"><li class="' + (secs >= goal * 57 ? 'ok' : '') + '">' + t('minOf', { a: mm(secs), b: goal }) + '</li><li class="' + (recOk ? 'ok' : '') + '">' + (rec ? t('recMade') : l.norec ? t('noRecNeeded') : t('recTodo')) + '</li></ul>' +
-          mixed(i) + '<div class="wk7">' + Week.html(P) + '</div>' + goalAsk(i) + (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + Lang.mark(' ') + t('clkKeys') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">' + Ic('rec') + ' ' + t('goRecord') + '</a> ' : '') + (Listen.can && !(i.view === 'keyboard' && Midi.ready()) && !Listen.busy() ? '<div class="row lsrow">' + Listen.button('primary') + '<span class="small muted">' + t(i.view === 'keyboard' ? 'lsWhy' : 'lsWhyG') + '</span></div>' : '') + (i.view === 'keyboard' && Midi.ready() ? '' : '<div class="row">' + MicPick.button('x') + (i.view === 'keyboard' ? Midi.button('x') : '') + '</div>') + '</div>' +
+          mixed(i) + '<div class="wk7">' + Week.html(P) + '</div>' + goalAsk() + (st === 'full' ? '<p>' + t('dayDoneText') + '</p>' : '<p class="small muted">' + t('dayRule') + Lang.mark(' ') + t('clkKeys') + '</p>') + (!recOk && recKey && all ? '<a class="btn primary" href="' + A.href(i.id, 'play', recKey) + '">' + Ic('rec') + ' ' + t('goRecord') + '</a> ' : '') + (Listen.can && !(i.view === 'keyboard' && Midi.ready()) && !Listen.busy() ? '<div class="row lsrow">' + Listen.button('primary') + '<span class="small muted">' + t(i.view === 'keyboard' ? 'lsWhy' : 'lsWhyG') + '</span></div>' : '') + (i.view === 'keyboard' && Midi.ready() ? '' : '<div class="row">' + MicPick.button('x') + (i.view === 'keyboard' ? Midi.button('x') : '') + '</div>') + '</div>' +
           posture(i) + (A.known() ? '' : '<div class="card jnl"><p class="small muted nomt">' + t('jnCard') + '</p><div class="row nomt"><button class="btn sm" data-join>' + t('jnJoin') + '</button> <button class="btn sm ghost" data-solo>' + t('jnSolo') + '</button></div></div>') + '</div></div>';
         var pb = $('#post'); if (pb) pb.ontoggle = function () { postOpen = pb.open; };
         var rd = Review.score(P, day) != null || Day.reals() ? day : Review.last(S.who), rh = rd ? Review.html(S.who, P, rd, function (k, m) { return (m && m.name) || names(k); }) : ''; if ($('#rv').dataset.h !== rh) { $('#rv').innerHTML = rh ? '<div class="card">' + rh + '</div>' : ''; $('#rv').dataset.h = rh; }

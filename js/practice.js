@@ -222,7 +222,8 @@
     var again1 = $('.again'); if (again1) again1.onclick = function () { opts.loop = !opts.loop; loopUi(); if (!part()) { S.loop = opts.loop; Store.settings(); } showPick(); if (player.playing) again(); };
     // the metronome too, where there is room for it
     var clickB = $('.mtb'); if (clickB) clickB.onclick = function () { $('[data-o=click]').click(); loopUi(); };
-    function loopUi() { if (clickB) clickB.setAttribute('aria-pressed', !!opts.click); $('[data-o=loop]').checked = opts.loop; if (again1) { again1.setAttribute('aria-pressed', opts.loop); again1.setAttribute('aria-label', t('loop')); again1.title = t(opts.loop ? 'loopOn' : 'loopOff'); } }
+    // what is switched on shows everywhere it can be switched; speeding up slowly needs the repeat, so it goes off with it
+    function loopUi() { if (!opts.loop) opts.trainer = false; $('[data-o=trainer]').checked = opts.trainer; $('[data-o=click]').checked = opts.click; if (clickB) clickB.setAttribute('aria-pressed', !!opts.click); $('[data-o=loop]').checked = opts.loop; if (again1) { again1.setAttribute('aria-pressed', opts.loop); again1.setAttribute('aria-label', t('loop')); again1.title = t(opts.loop ? 'loopOn' : 'loopOff'); } }
     function part() { return opts.from > 0 || opts.to < ex.bars - 1; }
     function rowOf(gs) {
       var b = gs[0].getBoundingClientRect(), o0 = sheet.getBoundingClientRect(), dy = sheet.scrollTop - o0.top; if (!ex.osmd) { var s = gs[0].ownerSVGElement.getBoundingClientRect(); return [s.top + dy, s.bottom + dy]; }
@@ -489,7 +490,7 @@
         opts.from = a; opts.to = b; opts.loop = true; loopUi(); opts.start = null; range_(); if (player.playing) again(); else seeBars();
       };
     });
-    if ($('[data-snd]')) $('[data-snd]').onchange = function () { opts.sound = this.value; if (this.value === 'none') { opts.click = true; $('[data-o=click]').checked = true; } };
+    if ($('[data-snd]')) $('[data-snd]').onchange = function () { opts.sound = this.value; if (this.value === 'none') { opts.click = true; loopUi(); } };
     // a tap on the music starts there: at once while the app plays, else with the next press of a button. Holding and dragging
     // (or dragging the mouse) chooses the bars to repeat.
     // the beat of the printed note next to a point
