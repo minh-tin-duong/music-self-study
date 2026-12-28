@@ -251,13 +251,34 @@
     if (f.length < 3) return 0; var m = f.slice().sort(function (a, b) { return a - b; })[f.length >> 1]; f = f.map(function (x) { var b = 9; [1 / 3, .5, 2 / 3, 1, 1.5, 2, 3].forEach(function (q) { if (Math.abs(x * q / m - 1) < Math.abs(b - 1)) b = x * q / m; }); return b; }).sort(function (a, b) { return a - b; });
     var sp = f[Math.floor(.9 * (f.length - 1))] - f[Math.ceil(.1 * (f.length - 1))]; return sp <= .05 ? 1 : sp >= .12 ? 2 : 0;
   }
+  // a room, or a string that rings on, lets the microphone hear one key twice or three times within a moment: only the first one, unless it comes back louder
+  function single(l) {
+    var was = {}; return l.slice().sort(function (x, y) { return x[0] - y[0]; }).filter(function (n) { var z = was[n[2]], yes = !z || n[0] - z[0] > 320 || n[3] > 1.15 * z[1]; if (yes) was[n[2]] = [n[0], n[3]]; return yes; });
+  }
+  // through the microphone the sheet on the screen comes first: when nearly all of it was played, from the first line to the last, it is that piece, also where another one has the same bars
+  function open(notes, l) {
+    Object.keys(lib).filter(shown).forEach(function (k) {
+      var ex = lib[k].ex, B = ex.bars - 1; if (l.some(function (r) { return r.k === k && r.w; }) || notes.length < LEAST) return;
+      var r = Grade.heard(notes.map(function (n) { return [n[0] / 1000, n[1] / 1000, n[2], n[3] / 100]; }), ex, 0, B, ''), on = r.play.filter(function (x) { return x.i >= 0; }); if (on.length < LEAST || r.notes < 75 || r.timing < 65 || r.score < 40) return;
+      var t0 = on[0].at, z = on[on.length - 1], o = { k: k, o: Math.floor(t0), d: Math.ceil(z.at + z.dur - t0), a: ex.firstBar, b: ex.firstBar + B, w: 1, n: r.score, v: Grade.V, q: Coach.quality(r, ex, 0, B), sum: Coach.facts(r, ex, 0, B, true) }; if (ex.own) o.name = L(ex.title);
+      if (r.play.filter(function (x) { return x.at >= t0 && x.at <= z.at; }).length > 3 * r.total) return; Object.defineProperty(o, 'full', { value: { r: r, ex: ex, a: 0, b: B }, enumerable: false });
+      l = l.filter(function (x) { return Math.min(x.o + x.d, o.o + o.d) - Math.max(x.o, o.o) <= .3 * Math.min(x.d, o.d); }).concat(o).sort(function (x, y) { return x.o - y.o; });
+    }); return l;
+  }
   // the known pieces first; what is left over is compared with the whole library
   function find(notes, mic, had) {
     // hands that move in octaves look like overtones: when nothing was found without those, look once more with them
-    function go() { return match(notes, null, mic, false, had).then(function (l) { return l.length || !mic ? l : match(notes, null, mic, true, had); }); }
-    return go().then(function more(l, n) {
+    var once = mic ? single(notes) : notes, twice = mic && notes.length - once.length >= .15 * notes.length;
+    function go() {
+      return match(notes, null, mic, false, had).then(function (l) { return l.length || !mic ? l : match(notes, null, mic, true, had); }).then(function (l) {
+        return !twice ? l : match(once, null, mic, false, had).then(function (m) { return most(m) > most(l) ? m : l; });
+      });
+    }
+    function most(l) { return l.reduce(function (s, r) { return s + r.d; }, 0); }
+    function first() { return go().then(function (l) { return mic ? open(notes, l) : l; }); }
+    return first().then(function more(l, n) {
       var left = (mic ? clear(notes) : notes).filter(function (n) { return !l.some(function (r) { return n[0] >= r.o * 1000 && n[0] <= (r.o + r.d) * 1000; }); }), g = -999; left = left.map(function (n) { if (n[0] - g > 45) g = n[0]; return [n[0], n[1], n[2], n[3], g]; });
-      return wider(left).then(function (yes) { return !yes ? l : go().then(function (l) { return n === 1 ? l : more(l, 1); }); });
+      return wider(left).then(function (yes) { return !yes ? l : first().then(function (l) { return n === 1 ? l : more(l, 1); }); });
     });
   }
   function count(c, r) {
